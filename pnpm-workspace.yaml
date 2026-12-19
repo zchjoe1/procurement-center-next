@@ -1,0 +1,48 @@
+# pnpm workspace 根配置。
+#
+# 两个包：apps/web（Next.js 应用，含接口层）、
+# packages/contracts（共享的 Zod schema 与类型）。
+#
+# pnpm 只读这一份工作区配置，且**不支持嵌套工作区** —— apps/ 与 packages/
+# 下任何子目录都不要再放 pnpm-workspace.yaml / pnpm-lock.yaml，否则 pnpm
+# 会用最近的那份，把整个仓库切成互不相认的两半。
+#
+# pnpm 12 遇到不认识的 key 会直接让命令失败，加新 key 前先对一遍 pnpm 12
+# 的 settings 文档。
+packages:
+  - apps/*
+  - packages/*
+
+# 允许执行安装脚本的依赖。pnpm 12 默认拦下依赖的 postinstall（供应链防护），
+# 未列在这里的会以 ERR_PNPM_IGNORED_BUILDS 报错并点名。
+#   - unrs-resolver：eslint-import-resolver-typescript 背后的原生解析器，
+#     其 postinstall 检查并下载本平台二进制。
+#   - prisma / @prisma/client / @prisma/engines：下载 SQLite 查询引擎，
+#     不放行则 api 启动即报「找不到 query engine」。
+#   - @scarf/scarf：只是安装统计上报，刻意关掉。
+allowBuilds:
+  unrs-resolver: true
+  prisma: true
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@scarf/scarf': false
+
+# pnpm 的「新版本冷却期」默认会拦下刚发布的包。这几项是当前锁定的版本，
+# 已确认可用，显式豁免。
+
+# eslint-plugin-react、eslint-plugin-import、eslint-plugin-jsx-a11y 经
+# eslint-config-next 引入，peer 仍只声明到 eslint 9；实际跑在 ESLint 10 上
+# （apps/web/eslint.config.mjs 里用 fixupConfigRules 补齐了被删掉的 context
+# 方法）。这份豁免只是消掉解析期的 unmet-peer 噪音。等三家原生支持 ESLint 10
+# 后，连同那个 wrapper 一起删掉。
+peerDependencyRules:
+  allowedVersions:
+    eslint-plugin-react>eslint: "10"
+    eslint-plugin-import>eslint: "10"
+    eslint-plugin-jsx-a11y>eslint: "10"
+
+# TypeScript 锁在 6.x；理由见 docs/DECISIONS.md。这两行防 `pnpm up --latest`
+# 把 hold 冲掉，也让 typescript 不出现在 `pnpm outdated` 里。
+update:
+  ignoreDeps:
+    - typescript

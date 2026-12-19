@@ -1,0 +1,88 @@
+import {
+  type AuditEvent,
+  type Outcome,
+} from "@/features/transactions/components/data-types"
+import { supplierSummaryOf } from "@/features/transactions/components/supplier-summary"
+import type { SupplierDetails, SupplierRecord } from "@/lib/supplier-data"
+
+/**
+ * 真实供应商 → ReUI solution-dev-ops-2 审计事件结构。
+ * 块本身一行不改（表格 / 图表 / 详情面板全 registry 原生），只换数据源。
+ *
+ * 口径（全部来自真实库，不编数）：
+ * - id      = 供应商编号（SUP-<库 id>）
+ * - at      = 真实建档时间 supplier.created_at；缺失时退回模板基准日仅供
+ *             内部排序占位，列表/卡片/详情一律显示「未记录」
+ * - actor   = 联系人（映射到已有 actor，姓名由 summary 承载真值）
+ * - action  = supplier.record（统一动作名，不编造业务动作）
+ * - outcome = 已定点 → success；非定点 → denied
+ * - resource= 供应商档案，name=供应商名，id=库 id
+ * - summary = 真实分级 / 资质 / 考察 / 定点 / 联系人 / 地址
+ * - 其余审计专有字段（ip / session / request / trace / auth）留模板占位值，
+ *   不参与供应商业务口径。
+ */
+
+const REFERENCE_AT = "2026-11-04T14:12:08Z"
+const SUMMARY_ACTOR = "supplier"
+
+/** 供应商编号取自库 id，保证与档案面板一一对应。 */
+const eventIdOf = (row: SupplierRecord) => `SUP-${row.id}`
+
+export function supplierToEvent(row: SupplierRecord, details?: SupplierDetails): AuditEvent {
+  const outcome: Outcome = row.designated === "已定点" ? "success" : "denied"
+  const summary = supplierSummaryOf(row)
+
+  return {
+    id: eventIdOf(row),
+    at: row.createdAt || REFERENCE_AT,
+    actorId: SUMMARY_ACTOR,
+    action: "已建档",
+    category: "access",
+    resource: { type: "account", name: row.name, id: String(row.id) },
+    environment: "us",
+    source: "import",
+    ip: "—",
+    authMethod: "service_key",
+    sessionId: "—",
+    requestId: "—",
+    traceId: "—",
+    outcome,
+    summary,
+    supplier: {
+      id: String(row.id),
+      name: row.name,
+      grade: row.grade,
+      designated: row.designated,
+      version: row.version,
+      certCount: row.certCount,
+      visitCount: row.visitCount,
+      expiringSoon: row.expiringSoon,
+      contact: row.contact,
+      phone: row.phone,
+      address: row.address,
+      materials: row.materials,
+      createdAt: row.createdAt,
+      certs: (details?.certs ?? []).map((cert) => ({
+        id: cert.id,
+        type: cert.type,
+        name: cert.name,
+        certNo: cert.certNo,
+        expiryDate: cert.expiryDate,
+        expired: cert.expired,
+        expiring: cert.expiring,
+      })),
+      visits: (details?.visits ?? []).map((visit) => ({
+        id: visit.id,
+        visitDate: visit.visitDate,
+        title: visit.title,
+      })),
+    },
+  }
+}
+
+export function suppliersToEvents(
+  rows: SupplierRecord[],
+  details?: Record<string, SupplierDetails>
+): AuditEvent[] {
+  return rows.map((row) => supplierToEvent(row, details?.[row.id]))
+}

@@ -1,0 +1,261 @@
+import { Badge } from "@/components/reui/badge"
+import { Frame, FramePanel } from "@/components/reui/frame"
+import { cn } from "cn"
+
+import { BudgetForecast } from "./budget-forecast"
+import {
+  actualOf,
+  budgetOf,
+  forecastOf,
+  overUnderOf,
+  vendorNameOf,
+} from "./budget-math"
+import { budgetUsedOf, dayNumber, forecastEndOf } from "./burn-math"
+import { WORKSTREAMS, type Line } from "./data"
+import { formatMoney, formatShort, formatSigned, plural } from "./format"
+import { FramedSection } from "./line-sheet-parts"
+import { CAP_BOX, CAP_TRUNCATE, LineMark, toneOf } from "./value-faces"
+
+const percentOfBudget = (amount: number, budget: number) =>
+  budget === 0 ? 0 : Math.round((Math.abs(amount) / budget) * 100)
+
+// ── Overview ──
+
+/** What the line has spent against its budget, where the forecast lands on
+ *  the same bar, and when it finishes. */
+function SpendCard({ line }: { line: Line }) {
+  const budget = budgetOf(line)
+  const actual = actualOf(line)
+  const forecast = forecastOf(line)
+  const overUnder = budget - forecast
+  const finish = forecastEndOf(line)
+  const slipDays = dayNumber(finish) - dayNumber(line.end)
+  const top = Math.max(1, budget, forecast)
+  const at = (value: number) => `${(value / top) * 100}%`
+  const over = overUnder < 0
+
+  return (
+    <Frame dense spacing="default" className="min-w-0">
+      <FramePanel className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <span className={cn("text-sm font-medium", CAP_BOX)}>Spend</span>
+          <span
+            className={cn(
+              "text-xs tabular-nums",
+              slipDays > 0
+                ? "text-destructive/70 dark:text-destructive"
+                : "text-muted-foreground",
+              CAP_BOX
+            )}
+          >
+            {`Finish ${formatShort(finish)}`}
+            {slipDays === 0
+              ? ""
+              : `, ${plural(Math.abs(slipDays), "day")} ${slipDays > 0 ? "late" : "early"}`}
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span
+            className={cn(
+              "text-2xl font-semibold tracking-tight tabular-nums",
+              CAP_BOX
+            )}
+          >
+            {formatMoney(actual)}
+          </span>
+          {overUnder !== 0 ? (
+            <Badge
+              variant={over ? "destructive-light" : "success-light"}
+              size="lg"
+              className="tabular-nums"
+            >
+              {`${over ? "+" : "−"}${percentOfBudget(overUnder, budget)}% vs. budget`}
+            </Badge>
+          ) : null}
+        </div>
+        {/* Spent against the budget; the forecast only when it says more
+            than the figures above it. The gap itself is the note below. */}
+        <p
+          className={cn("text-sm text-muted-foreground tabular-nums", CAP_BOX)}
+        >
+          {`${Math.round(budgetUsedOf(line) * 100)}% of ${formatMoney(budget)} spent`}
+          {forecast !== actual && forecast !== budget ? (
+            <>
+              {", forecast "}
+              <span
+                className={cn(
+                  "font-medium",
+                  over
+                    ? "text-destructive/70 dark:text-destructive"
+                    : toneOf(overUnder)
+                )}
+              >
+                {formatMoney(forecast)}
+              </span>
+            </>
+          ) : null}
+        </p>
+        {/* The track is the budget: spent solid, still to come a soft tint,
+            and any overrun runs past the track's end in red. */}
+        <div aria-hidden="true" className="relative h-2">
+          <span
+            className="absolute inset-y-0 start-0 rounded-full bg-muted"
+            style={{ width: at(budget) }}
+          />
+          {forecast > actual ? (
+            <span
+              className={cn(
+                "absolute inset-y-0 start-0 bg-info/30",
+                over ? "rounded-s-full" : "rounded-full"
+              )}
+              style={{ width: at(Math.min(forecast, budget)) }}
+            />
+          ) : null}
+          {over ? (
+            <span
+              className="absolute inset-y-0 rounded-e-full bg-destructive/30"
+              style={{
+                insetInlineStart: at(budget),
+                width: at(forecast - budget),
+              }}
+            />
+          ) : null}
+          <span
+            className={cn(
+              "absolute inset-y-0 start-0 bg-info",
+              actual > budget ? "rounded-s-full" : "rounded-full"
+            )}
+            style={{ width: at(Math.min(actual, budget)) }}
+          />
+          {actual > budget ? (
+            <span
+              className="absolute inset-y-0 bg-destructive"
+              style={{
+                insetInlineStart: at(budget),
+                width: at(actual - budget),
+              }}
+            />
+          ) : null}
+        </div>
+        {/* A key only for what the bar draws: a closed line has nothing
+            left to forecast, and a forecast on budget hides the track. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground tabular-nums">
+          {actual > 0 ? (
+            <span className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full bg-info" />
+              <span className={CAP_BOX}>Actual</span>
+            </span>
+          ) : null}
+          {forecast > actual ? (
+            <span className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full bg-info/30" />
+              <span className={CAP_BOX}>Forecast</span>
+            </span>
+          ) : null}
+          {over ? (
+            <span className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full bg-destructive/30" />
+              <span className={CAP_BOX}>Over</span>
+            </span>
+          ) : null}
+          {forecast !== budget ? (
+            <span className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full bg-muted" />
+              <span className={CAP_BOX}>Budget</span>
+            </span>
+          ) : null}
+        </div>
+      </FramePanel>
+    </Frame>
+  )
+}
+
+export function OverviewTab({
+  line,
+  related,
+  relatedTitle,
+  onOpenLine,
+  onDecide,
+}: {
+  line: Line
+  related: Line[]
+  relatedTitle: string
+  onOpenLine: (lineId: string) => void
+  /** Opens the Decision tab from the forecast note. */
+  onDecide: () => void
+}) {
+  return (
+    <>
+      <SpendCard line={line} />
+
+      <FramedSection
+        title="Budget vs Forecast"
+        hint="Planned, actual and forecast to date"
+      >
+        <BudgetForecast line={line} onDecide={onDecide} />
+      </FramedSection>
+
+      {related.length > 0 ? (
+        <FramedSection
+          title={relatedTitle}
+          hint={`${plural(related.length, "other line")}, forecast and balance`}
+          flush
+        >
+          <ul className="flex flex-col">
+            {related.map((item) => {
+              const balance = overUnderOf(item)
+              return (
+                <li key={item.id} className="border-b last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => onOpenLine(item.id)}
+                    className="grid w-full grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 px-4 py-3 text-start text-sm outline-none hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <LineMark line={item} />
+                      {/* Cap boxes only, so the text block is its ink and
+                          the mark and the badge centre on it. */}
+                      <span className="flex min-w-0 flex-col gap-2">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className={CAP_TRUNCATE}>{item.name}</span>
+                          <span
+                            className={cn("shrink-0 tabular-nums", CAP_BOX)}
+                          >
+                            {formatMoney(forecastOf(item))}
+                          </span>
+                        </span>
+                        {/* What differs down the list: workstream or vendor. */}
+                        <span
+                          className={cn(
+                            "text-xs text-muted-foreground/70",
+                            CAP_TRUNCATE
+                          )}
+                        >
+                          {relatedTitle === "Same Vendor"
+                            ? WORKSTREAMS[item.workstream].label
+                            : vendorNameOf(item)}
+                        </span>
+                      </span>
+                    </span>
+                    <Badge
+                      variant={
+                        balance < 0
+                          ? "destructive-light"
+                          : balance > 0
+                            ? "success-light"
+                            : "outline"
+                      }
+                      className="justify-self-end tabular-nums"
+                    >
+                      {formatSigned(balance)}
+                    </Badge>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </FramedSection>
+      ) : null}
+    </>
+  )
+}

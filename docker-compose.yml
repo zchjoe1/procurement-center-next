@@ -1,0 +1,72 @@
+# 飞牛 NAS 部署：单容器（Next 全栈一体，页面 + 接口 + 数据库访问都在一个进程里）。
+#
+# 启动：
+#   cp .env.deploy.example .env.deploy
+#   docker compose --env-file .env.deploy up -d --build     # 飞牛上直接构建
+#   # 或者先拉 CI 构建好的镜像：
+#   docker compose --env-file .env.deploy pull && docker compose --env-file .env.deploy up -d
+#
+# ⛔ 端口默认避开老采购中心的 3000：这里用 3010。改端口只改 .env.deploy。
+
+name: pcn-next
+
+services:
+  web:
+    image: ${DOCKERHUB_USER:-zchjoe}/pcn-web:${TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.web
+    restart: unless-stopped
+    # ⛔ host 网络模式：桥只让宿主机本机访问（老系统同款），容器必须与宿主
+    #    共用网络栈才能用 127.0.0.1:18080。bridge 模式下 host.docker.internal
+    #    解析到 172.17.0.1，实测 fetch 超时 ⇒ 四个同步任务全 fetch failed。
+    #    host 模式下 ports 映射失效，容器直接监听宿主端口，所以下面用 PORT
+    #    把 Next 从默认 3000 改到 PUBLISH_WEB_PORT（3000 被老系统占着）。
+    network_mode: host
+    environment:
+      # Next standalone 读 PORT；Dockerfile 里的 ENV PORT=3000 由这里覆盖。
+      PORT: ${PUBLISH_WEB_PORT:-3012}
+      # ⛔ 时区必须显式给。容器默认 UTC，而这个项目大量按月聚合
+      #    （台账月度、质量同步的「本月/上月」窗口、`new Date()` 取月），
+      #    UTC 会让每月最后一天 16:00 之后的数据落到下个月。
+      TZ: Asia/Shanghai
+      # ⛔ 必须用绝对路径：相对路径是按 schema.prisma 的构建期位置解析的，
+      #    而镜像是 COPY 到 /app 跑的，两边对不上会读到一个不存在的库。
+      DATABASE_URL: "file:/app/apps/web/data/app.db"
+      # host 模式下容器与宿主共用回环，直接用 127.0.0.1（与老系统一致）。
+      NC_BRIDGE_URL: ${NC_BRIDGE_URL:-http://127.0.0.1:18080}
+      # 写操作开关：默认全关，要在 .env.deploy 显式设 1 才开（生产开启须老板批准）。
+      ALLOW_USER_WRITES: ${ALLOW_USER_WRITES:-}
+      ALLOW_STANDARD_WRITES: ${ALLOW_STANDARD_WRITES:-}
+      ALLOW_SUPPLIER_DOC_WRITES: ${ALLOW_SUPPLIER_DOC_WRITES:-}
+      # 台账写操作（附件上传/删除）；凭证认领/邮件绑定同受此开关控制。
+      ALLOW_LEDGER_WRITES: ${ALLOW_LEDGER_WRITES:-}
+      # ⚠️ 供应商编辑生产早已开启（实测 PATCH 走校验而非 503）：默认保持 1，
+      #    别因为这里漏透传把已开的功能打回 503；要关显式设 0。
+      ALLOW_SUPPLIER_WRITES: ${ALLOW_SUPPLIER_WRITES:-1}
+    volumes:
+      # SQLite 库文件；不挂这里容器重建即丢数据。
+      - ./data:/app/apps/web/data
+    # ⛔ host 模式下 ports / extra_hosts 都不允许配置（compose 会直接报错）。
+    # 容器直接监听宿主 PUBLISH_WEB_PORT，无需端口映射。
+    # 探 /sign-in：它不查库、不查桥，只证明 Next 进程活着。
+    # 用 node 自带 fetch，基础镜像里没有 curl。
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:'+process.env.PORT+'/sign-in').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # Next 冷启动要编译路由，给足 40 秒再开始判死。
+      start_period: 40s
+    logging:
+      # 不打上限，日志能把 NAS 磁盘吃满。
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

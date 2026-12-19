@@ -1,0 +1,21 @@
+{
+  "name": "procurement-center-next",
+  "version": "0.2.0",
+  "type": "module",
+  "private": true,
+  "packageManager": "pnpm@12.6.0",
+  "engines": {
+    "node": "^22.22.3 || ^24.16.0 || >=26.3.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @pcn/web dev",
+    "build": "pnpm build:contracts && pnpm build:web",
+    "build:contracts": "pnpm --filter @pcn/contracts build",
+    "build:web": "pnpm --filter @pcn/web build && node scripts/prepare-standalone.mjs",
+    "lint": "pnpm --filter @pcn/web lint",
+    "test": "pnpm --filter @pcn/web test",
+    "typecheck": "pnpm --filter @pcn/contracts typecheck && pnpm --filter @pcn/web typecheck",
+    "db:push": "pnpm --filter @pcn/web prisma:push",
+    "prepare:standalone": "node scripts/prepare-standalone.mjs"
+  }
+}

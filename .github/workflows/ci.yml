@@ -1,0 +1,157 @@
+name: CI
+
+# 触发：
+#   1) 对 main 开 PR      —— typecheck + build + 构建镜像并冒烟验证 prisma（不推送）
+#   2) push 到 main       —— 校验 + 构建 + 冒烟 + 推送镜像（单镜像 pcn-web）
+#   3) 手动触发           —— 校验 + 构建 + 冒烟（不推送）
+#
+# ⛔ images job 的「冒烟」步骤在镜像内真跑 prisma --version + migrate diff，
+#    确保 CI 绿 = 镜像里自动建表用的 CLI 真能跑，杜绝「CI 绿但生产启动崩」。
+#
+# ⛔ 这个仓库此前没有 CI，2026-11-29 补上。只需配一个 Secret：
+#   DOCKERHUB_TOKEN = Docker Hub Access Token（Read & Write）
+#   用户名 zchjoe 直接写在下面的 login 步骤里，不用配置。
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 类型检查 · 构建 · 测试
+    runs-on: ubuntu-latest
+    steps:
+      # fetch-depth: 0 —— 文档同步检查要拿 base..HEAD 的完整 diff（见 scripts/check-docs-sync.mjs）。
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.6.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      # ⛔ 必须有这一步。schema 在 apps/web/prisma，不在 @prisma/client 的默认
+      #    查找路径里，install 时它的 postinstall 只会打印「找不到 schema」然后跳过；
+      #    缺了 client，tsc 里 PrismaClient 退化成 any，所有 .map(row => …) 全报
+      #    TS7006 隐式 any —— 本地看不出，因为开发机手动 generate 过。
+      - name: 生成 Prisma 客户端
+        run: pnpm --filter @pcn/web exec prisma generate
+
+      - name: 类型检查
+        run: pnpm typecheck
+
+      # 文档同步提醒：只打 warning、退出码恒为 0，不拦合并。
+      # 改了外壳/手机端相关路径却没动 AGENTS.md 或 docs/ 时在 job 上标一条提醒。
+      - name: 文档同步提醒
+        run: node scripts/check-docs-sync.mjs
+        env:
+          DOCS_SYNC_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+
+      - name: 构建
+        run: pnpm build
+
+      # CI 环境没有真实业务库（data/ 被 .gitignore/.dockerignore 排除），但
+      # 「库打不开」会让十余个用例连锁失败。这里 db push 生成空 schema 库：
+      # 接口/契约/口径自洽类用例在 CI 真跑；断言真实业务数据的对账型用例
+      # 由 lib/test-guard.ts 的 hasBusinessData() 自动 skip（本地真库全跑）。
+      - name: 生成测试空库
+        run: pnpm --filter @pcn/web exec prisma db push --skip-generate
+        env:
+          DATABASE_URL: file:/tmp/pcn-ci-test.db
+
+      # 单测是门禁（2026-12-04 起阻塞）：空库 + test-guard 分层后全部用例可判定。
+      # ⛔ 将来若某条集成测试因环境缺真实 NC 桥失败，应单独隔离那一条，
+      #    不要再把整个门禁关掉。
+      - name: 单元测试
+        run: pnpm --filter @pcn/web test
+        env:
+          # ⛔ 与上面「生成测试空库」同一个库。step 级 env 不跨步骤继承，
+          #    漏了这行测试会回退 vitest.config 的 file:../data/app.db → 打不开。
+          DATABASE_URL: file:/tmp/pcn-ci-test.db
+
+  images:
+    name: 构建镜像 · 冒烟验证
+    needs: verify
+    # ⛔ PR 也要跑：上次事故就是 PR 不构建镜像、CI 绿但生产启动崩。
+    #   这里在镜像里真跑 prisma（--version + migrate diff），断言成功才算绿。
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: 登录 Docker Hub
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          # ⛔ 用户名写死：它不是秘密，写在这里就省掉一项仓库配置。
+          #    换 Docker Hub 账号时改这一行 + 换 DOCKERHUB_TOKEN 即可。
+          #    （原本用 vars.DOCKERHUB_USER，因为 GitHub Actions 的 if 里不能引用 secret，
+          #      为了「没配就跳过」才拆成两处，得不偿失。）
+          username: zchjoe
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # 先构建到本地（不推），供冒烟验证用。cache 仍写 gha，下面的推送步骤能复用。
+      - name: 构建镜像（本地）
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.web
+          push: false
+          load: true
+          tags: pcn-web:smoke
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      # ⭐ 冒烟：在真正的镜像里跑 entrypoint 依赖的 prisma CLI 两条命令。
+      #    上次事故就是「CI 绿但生产启动崩」——因为 PR 不构建、push 构建后也没验证
+      #    entrypoint 里 prisma 能不能跑（镜像缺 @prisma/engines、fast-check，
+      #    本地验证因源 node_modules 还在而是假阳性）。这一步把假阳性彻底堵死：
+      #    脱离构建机、在镜像内跑，断了就 CI 红、不推镜像。
+      - name: 冒烟：镜像内 prisma CLI 必须能跑
+        run: |
+          docker run --rm --entrypoint /bin/sh pcn-web:smoke -c '
+            set -eu
+            cd /app
+            echo "[smoke] prisma --version"
+            node node_modules/prisma/build/index.js --version
+            echo "[smoke] prisma migrate diff（安全闸同款命令）"
+            DATABASE_URL="file:/tmp/pcn-smoke.db" \
+              node node_modules/prisma/build/index.js migrate diff \
+                --from-empty \
+                --to-schema-datamodel apps/web/prisma/schema.prisma \
+                --script > /tmp/pcn-smoke.sql
+            grep -qi "CREATE TABLE" /tmp/pcn-smoke.sql
+            echo "[smoke] ✓ 镜像内 prisma CLI + schema engine 可用"
+          '
+
+      # 冒烟过了才推。push 事件推 latest + sha；PR / dispatch 只验证不推。
+      - name: 推送镜像
+        if: github.event_name == 'push'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.web
+          push: true
+          tags: |
+            zchjoe/pcn-web:latest
+            zchjoe/pcn-web:sha-${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web

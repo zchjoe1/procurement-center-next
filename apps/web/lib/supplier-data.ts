@@ -1,0 +1,338 @@
+import { Prisma } from "@prisma/client"
+
+import { prisma } from "@/lib/db"
+import { certNoOf } from "@/lib/supplier-certs"
+
+/**
+ * 供应商管理取数：直读本地 supplier / supplier_doc / supplier_visit。
+ * 口径全部来自真实库，不为填充版式编数：
+ * - 分级 = supplier.category（A/B/C，空为「未分级」）
+ * - 定点 = supplier.status（已定点/非定点）
+ * - 资质数 = supplier_doc 里该供应商未替代的证件数
+ * - 考察报告数 = supplier_visit 里按名字关联的行数
+ * - 到期预警 = 30 天内到期的未被替代证件数（同 cert-alerts 口径）
+ * - details 给行详情抽屉：资质列表 + 考察记录，全部真实行
+ */
+
+export type SupplierGrade = "A级" | "B级" | "C级" | "未分级"
+export type SupplierDesignation = "已定点" | "非定点"
+
+export interface SupplierCertItem {
+  id: number
+  type: string
+  name: string
+  /** 证号从 note 里解析，解析不到为空串 */
+  certNo: string
+  expiryDate: string
+  /** 30 天内到期（含已过期） */
+  expiring: boolean
+  /** 到期日已过 */
+  expired: boolean
+}
+
+export interface SupplierVisitItem {
+  id: number
+  visitDate: string
+  title: string
+  conclusion: string
+  rating: number
+}
+
+export interface SupplierRecord {
+  id: string
+  name: string
+  grade: SupplierGrade
+  materials: string
+  contact: string
+  phone: string
+  address: string
+  certCount: number
+  visitCount: number
+  designated: SupplierDesignation
+  expiringSoon: number
+  /** 乐观锁版本号（编辑用） */
+  version: number
+  /** 建档时间（ISO）；历史数据是 2026-12-07 基线，不是真实建档日 */
+  createdAt: string
+}
+
+export interface SupplierDetails {
+  certs: SupplierCertItem[]
+  visits: SupplierVisitItem[]
+}
+
+export interface SupplierStats {
+  total: number
+  designated: number
+  expiringSoon: number
+  /** 未被替代的资质证件总数（含已过期；有效 = 总数 - 已过期） */
+  certDocs: number
+  /** 其中到期日已过 */
+  certExpired: number
+  gradeCounts: { grade: SupplierGrade; n: number }[]
+  /** 有地址的家数（其余是「地址待完善」） */
+  withAddress: number
+}
+
+export interface SupplierInitial {
+  stats: SupplierStats
+  rows: SupplierRecord[]
+  details: Record<string, SupplierDetails>
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function gradeOf(raw: string): SupplierGrade {
+  const value = String(raw ?? "").trim().toUpperCase()
+  if (value === "A" || value === "A级") return "A级"
+  if (value === "B" || value === "B级") return "B级"
+  if (value === "C" || value === "C级") return "C级"
+  return "未分级"
+}
+
+function expiringIn(dateStr: string) {
+  const expiry = Date.parse(dateStr)
+  if (Number.isNaN(expiry)) return false
+  const left = Math.ceil((expiry - Date.now()) / DAY_MS)
+  return left <= 30
+}
+
+export interface SupplierCoverage {
+  /** 供应商总数 */
+  total: number
+  /** 定点家数 */
+  designated: number
+  /** 定点里至少有一张未被替代 cert 的家数 */
+  designatedWithCert: number
+  /** 定点里有考察记录的家数 */
+  designatedWithVisit: number
+  /** 定点里地址非空的家数 */
+  designatedWithAddress: number
+  /** 定点里联系人非空的家数 */
+  designatedWithContact: number
+  /** 未分级 + 无地址 + 无联系人的家数（几乎是同一批） */
+  nameOnly: number
+  /** 至少有一张 cert 的供应商家数（全量） */
+  certCoverage: number
+  /** 有考察记录的供应商家数（全量） */
+  visitCoverage: number
+}
+
+/**
+ * 两个模块的取数：定点档案覆盖与资料缺口。
+ * 全部直读库，不用估算；定点判定沿用 supplier.status（与档案页一致）。
+ */
+export async function getSupplierCoverage(): Promise<SupplierCoverage> {
+  const [suppliers, docs, visits] = await Promise.all([
+    prisma.supplier.findMany({
+      select: { id: true, name: true, status: true, category: true, address: true, contact: true },
+    }),
+    prisma.supplierDoc.findMany({
+      where: { docKind: "cert", supersededAt: "" },
+      select: { supplierId: true },
+    }),
+    prisma.supplierVisit.findMany({ select: { supplier: true } }),
+  ])
+
+  const certIds = new Set(docs.map((doc) => doc.supplierId))
+  // 考察记录按名字关联；只算能匹配到供应商表的名字，避免把查无此人的
+  // 旧考察名字算进「有考察记录」的家数（列表的考察列本来就是按名字匹配）。
+  const supplierNames = new Set(suppliers.map((row) => row.name))
+  const visitNames = new Set(
+    visits
+      .map((visit) => visit.supplier)
+      .filter((name) => supplierNames.has(name))
+  )
+  const designated = suppliers.filter((row) => row.status === "已定点")
+
+  return {
+    total: suppliers.length,
+    designated: designated.length,
+    designatedWithCert: designated.filter((row) => certIds.has(row.id)).length,
+    designatedWithVisit: designated.filter((row) => visitNames.has(row.name)).length,
+    designatedWithAddress: designated.filter((row) => row.address.trim() !== "").length,
+    designatedWithContact: designated.filter((row) => row.contact.trim() !== "").length,
+    nameOnly: suppliers.filter(
+      (row) => !row.category.trim() && !row.address.trim() && !row.contact.trim()
+    ).length,
+    certCoverage: certIds.size,
+    visitCoverage: visitNames.size,
+  }
+}
+
+/**
+ * 生产库容错：新版生产库还没跑 prisma db push，supplier 表缺 created_at /
+ * version 两列。Prisma 的 findMany()（无 select）会 SELECT 全部声明列而抛
+ * P2022，导致供应商页整页落到错误态。
+ *
+ * 策略：先完整查（本地库行为不变），捕获「列不存在」后用只取生产库既有列
+ * 的白名单重查，缺失列降级为 createdAt=null / version=0（展示层已有「未记录」
+ * 兜底）。用模块级标志记住缺列状态，避免每次请求都先抛一次错误。
+ * 编辑接口（PATCH）仍被 ALLOW_SUPPLIER_WRITES 开关挡在 503，不在此修复范围。
+ */
+let supplierColumnsMissing = false
+let supplierCreatedAtMissing = false
+
+const SUPPLIER_BASE_SELECT = {
+  id: true,
+  name: true,
+  category: true,
+  status: true,
+  designated: true,
+  materials: true,
+  address: true,
+  phone: true,
+  contact: true,
+} as const
+
+const SUPPLIER_SELECT_WITH_CREATED_AT = {
+  ...SUPPLIER_BASE_SELECT,
+  createdAt: true,
+} as const
+
+function isMissingColumnError(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2022"
+  ) || (error instanceof Error && /does not exist in the current database/.test(error.message))
+}
+
+async function findSuppliersForRead() {
+  if (!supplierColumnsMissing) {
+    try {
+      return await prisma.supplier.findMany()
+    } catch (error) {
+      if (!isMissingColumnError(error)) throw error
+      supplierColumnsMissing = true
+    }
+  }
+  // 生产库形状：只取既有列，缺 version 给默认值；created_at 若存在就照常
+  // 带上（本地库有该列、只缺 version），连 created_at 都没有时再降级为 null。
+  if (!supplierCreatedAtMissing) {
+    try {
+      const rows = await prisma.supplier.findMany({
+        select: SUPPLIER_SELECT_WITH_CREATED_AT,
+      })
+      return rows.map((row) => ({ ...row, version: 0 }))
+    } catch (error) {
+      if (!isMissingColumnError(error)) throw error
+      supplierCreatedAtMissing = true
+    }
+  }
+  const rows = await prisma.supplier.findMany({ select: SUPPLIER_BASE_SELECT })
+  return rows.map((row) => ({ ...row, version: 0, createdAt: null }))
+}
+
+export async function getSupplierInitial(): Promise<SupplierInitial> {
+  const [suppliers, docs, visits] = await Promise.all([
+    findSuppliersForRead(),
+    // 资质数取所有有效 cert（到期日可为空）；到期预警才需要到期日。
+    prisma.supplierDoc.findMany({
+      where: { supersededAt: "", docKind: "cert" },
+      orderBy: [{ expiryDate: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        supplierId: true,
+        type: true,
+        name: true,
+        note: true,
+        expiryDate: true,
+      },
+    }),
+    prisma.supplierVisit.findMany({
+      orderBy: [{ visitDate: "desc" }, { id: "desc" }],
+      select: {
+        id: true,
+        supplier: true,
+        visitDate: true,
+        title: true,
+        conclusion: true,
+        rating: true,
+      },
+    }),
+  ])
+
+  const certBySupplier = new Map<number, { count: number; expiring: number }>()
+  const details: Record<string, SupplierDetails> = {}
+  for (const doc of docs) {
+    const entry = certBySupplier.get(doc.supplierId) ?? { count: 0, expiring: 0 }
+    entry.count += 1
+    if (expiringIn(doc.expiryDate)) entry.expiring += 1
+    certBySupplier.set(doc.supplierId, entry)
+
+    const key = String(doc.supplierId)
+    details[key] ??= { certs: [], visits: [] }
+    details[key].certs.push({
+      id: doc.id,
+      type: doc.type ?? "",
+      name: doc.name || doc.type || "资质",
+      certNo: certNoOf(doc.note) ?? "",
+      expiryDate: doc.expiryDate ?? "",
+      expiring: expiringIn(doc.expiryDate),
+      expired: doc.expiryDate ? Date.parse(doc.expiryDate) < Date.now() : false,
+    })
+  }
+
+  const visitByName = new Map<string, number>()
+  for (const visit of visits) {
+    visitByName.set(visit.supplier, (visitByName.get(visit.supplier) ?? 0) + 1)
+  }
+
+  const rows: SupplierRecord[] = suppliers.map((s) => {
+    const cert = certBySupplier.get(s.id) ?? { count: 0, expiring: 0 }
+    const key = String(s.id)
+    details[key] ??= { certs: [], visits: [] }
+    details[key].visits = visits
+      .filter((visit) => visit.supplier === s.name)
+      .map((visit) => ({
+        id: visit.id,
+        visitDate: visit.visitDate ?? "",
+        title: visit.title ?? "",
+        conclusion: visit.conclusion ?? "",
+        rating: visit.rating ?? 0,
+      }))
+    return {
+      id: key,
+      name: s.name,
+      grade: gradeOf(s.category),
+      materials: s.materials || "—",
+      contact: s.contact || "—",
+      phone: s.phone || "—",
+      address: s.address || "",
+      certCount: cert.count,
+      visitCount: visitByName.get(s.name) ?? 0,
+      designated: s.status === "已定点" ? "已定点" : "非定点",
+      expiringSoon: cert.expiring,
+      version: s.version,
+      createdAt: s.createdAt ? s.createdAt.toISOString() : "",
+    }
+  })
+
+  // 按数据丰富度排序：有资质/有考察/已定点的在前，避免首屏全是空记录。
+  rows.sort(
+    (a, b) =>
+      b.certCount + b.visitCount - (a.certCount + a.visitCount) ||
+      Number(b.designated === "已定点") - Number(a.designated === "已定点") ||
+      a.name.localeCompare(b.name, "zh-CN")
+  )
+
+  const gradeCounts = (["A级", "B级", "C级", "未分级"] as SupplierGrade[]).map(
+    (grade) => ({ grade, n: rows.filter((r) => r.grade === grade).length })
+  )
+
+  return {
+    stats: {
+      total: rows.length,
+      designated: rows.filter((r) => r.designated === "已定点").length,
+      expiringSoon: docs.filter((d) => expiringIn(d.expiryDate)).length,
+      certDocs: docs.length,
+      certExpired: docs.filter(
+        (d) => d.expiryDate !== "" && Date.parse(d.expiryDate) < Date.now()
+      ).length,
+      gradeCounts,
+      withAddress: rows.filter((r) => r.address.trim() !== "").length,
+    },
+    rows,
+    details,
+  }
+}

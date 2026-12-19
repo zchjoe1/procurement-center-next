@@ -1,0 +1,185 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const mocks = vi.hoisted(() => ({
+  bridgeGet: vi.fn(),
+  upsertTest: vi.fn(async () => ({})),
+  upsertTesting: vi.fn(async () => ({})),
+  aggregate: vi.fn(async () => ({ _max: { id: 0 } })),
+  findManyTest: vi.fn(async (_args: { where?: { id?: { gt?: number } }; take?: number }): Promise<{ id: number; month: string; entrustNo: string; sampleNo: string }[]> => []),
+  updateTest: vi.fn(async () => ({})),
+  findManyTesting: vi.fn(async (_args: { where?: { entrustNo?: { gt?: string } }; take?: number }): Promise<{ entrustNo: string }[]> => []),
+  deleteTesting: vi.fn(async (_args: { where: { entrustNo: { notIn: string[] } } }) => ({ count: 0 })),
+}))
+
+vi.mock("./quality-bridge", () => ({
+  qualityBridgeGet: mocks.bridgeGet,
+  rowsOf: (payload: { rows?: unknown[][] }) => payload.rows ?? [],
+}))
+vi.mock("./db", () => ({
+  prisma: {
+    qualityTest: {
+      aggregate: mocks.aggregate,
+      findMany: mocks.findManyTest,
+      update: mocks.updateTest,
+      upsert: mocks.upsertTest,
+      create: vi.fn(async () => ({})),
+    },
+    qualityTesting: {
+      upsert: mocks.upsertTesting,
+      findMany: mocks.findManyTesting,
+      deleteMany: mocks.deleteTesting,
+    },
+  },
+}))
+
+import { syncQuality } from "./quality-sync"
+
+const CHUNK = 100
+const ZH = ["委托编号", "样品名称"]
+
+/** list 桥返回空 → 已判定段什么也不做；只有 intest 段产生写入。 */
+function mockBridge(intestRows: unknown[][]) {
+  mocks.bridgeGet.mockImplementation(async (url: string) => {
+    if (url.includes("/lims/list")) return { rows: [] }
+    if (url.includes("/lims/batch")) return []
+    if (url.includes("/lims/intest")) return { rows: intestRows, zh_columns: ZH }
+    return {}
+  })
+}
+
+beforeEach(() => {
+  mocks.bridgeGet.mockReset()
+  mocks.upsertTest.mockClear()
+  mocks.upsertTesting.mockClear()
+  mocks.aggregate.mockClear()
+  mocks.findManyTest.mockReset().mockImplementation(async () => [])
+  mocks.updateTest.mockClear()
+  mocks.findManyTesting.mockReset().mockImplementation(async () => [])
+  mocks.deleteTesting.mockReset().mockImplementation(async () => ({ count: 0 }))
+})
+
+afterEach(() => vi.clearAllMocks())
+
+describe("syncQuality 在检队列写入", () => {
+  it("全部行都写入且并发峰值不超过 CHUNK", async () => {
+    const total = CHUNK * 2 + 17
+    const rows = Array.from({ length: total }, (_, i) => [`E${i}`, `样品${i}`])
+    mockBridge(rows)
+
+    let inFlight = 0
+    let peak = 0
+    mocks.upsertTesting.mockImplementation(async () => {
+      inFlight++
+      peak = Math.max(peak, inFlight)
+      await new Promise((r) => setTimeout(r, 0))
+      inFlight--
+      return {}
+    })
+
+    const result = await syncQuality()
+    expect(result.ok).toBe(true)
+    expect(mocks.upsertTesting).toHaveBeenCalledTimes(total)
+    expect(peak).toBeLessThanOrEqual(CHUNK)
+    expect(peak).toBeGreaterThan(1) // 批内确实并行，不是全串行
+  })
+
+  it("当月 stale 对账按游标分页读完，不一次性取全量", async () => {
+    const SCAN_PAGE = 500
+    const total = SCAN_PAGE + 7
+    // list 回传一批当月行，让 seenByMonth 非空（否则 stale 判定被跳过）
+    const today = new Date()
+    const ym = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`
+    mocks.bridgeGet.mockImplementation(async (url: string) => {
+      if (url.includes("/lims/list")) {
+        return {
+          rows: [
+            {
+              batch: "A100",
+              customer: "品管中心",
+              name: "测试料",
+              judgeDate: `${ym}-15`,
+              result: "合格",
+              rowid: "R1",
+            },
+          ],
+        }
+      }
+      if (url.includes("/lims/batch")) return [{ detail: { samples: [{ id: "S1" }], items: [] } }]
+      if (url.includes("/lims/intest")) return { rows: [], zh_columns: ZH }
+      return {}
+    })
+    // 模拟质量表已有 total 行（id 1..total），全部不在 seen 里 ⇒ 都应被标 stale
+    const allRows = Array.from({ length: total }, (_, i) => ({
+      id: i + 1,
+      month: ym,
+      entrustNo: "OLD",
+      sampleNo: `S${i}`,
+    }))
+    mocks.findManyTest.mockImplementation(async (args: { where?: { id?: { gt?: number } }; take?: number }) => {
+      const cursor = args.where?.id?.gt ?? 0
+      const take = args.take ?? SCAN_PAGE
+      return allRows.filter((r) => r.id > cursor).slice(0, take)
+    })
+
+    const result = await syncQuality()
+    expect(result.ok).toBe(true)
+    // 三次调用：两页有数据（500 + 7）+ 一次空页终止循环
+    expect(mocks.findManyTest).toHaveBeenCalledTimes(3)
+    expect(mocks.updateTest).toHaveBeenCalledTimes(total)
+    // 每批 take 都等于 SCAN_PAGE，证实没有一次性全量读取
+    for (const call of mocks.findManyTest.mock.calls) {
+      expect((call[0] as { take: number }).take).toBe(SCAN_PAGE)
+    }
+  })
+
+  it("在检离队判定按 entrustNo 游标分页读，不漏行", async () => {
+    const SCAN_PAGE = 500
+    const total = SCAN_PAGE + 3
+    const rows = [["KEEP1", "样品1"]]
+    mockBridge(rows)
+    const allTesting = Array.from({ length: total }, (_, i) => ({ entrustNo: `OLD${String(i).padStart(4, "0")}` }))
+    mocks.findManyTesting.mockImplementation(async (args: { where?: { entrustNo?: { gt?: string } }; take?: number }) => {
+      const cursor = args.where?.entrustNo?.gt ?? ""
+      const take = args.take ?? SCAN_PAGE
+      return allTesting.filter((r) => r.entrustNo > cursor).slice(0, take)
+    })
+
+    const result = await syncQuality()
+    expect(result.ok).toBe(true)
+    expect(mocks.findManyTesting).toHaveBeenCalledTimes(3)
+    for (const call of mocks.findManyTesting.mock.calls) {
+      expect((call[0] as { take: number }).take).toBe(SCAN_PAGE)
+    }
+    // 全部 OLD 行都进入离队处理（landLeaving 对每行打桥），加 KEEP1 共 total+1 次桥调用
+    const batchCalls = mocks.bridgeGet.mock.calls.filter(([url]) => String(url).includes("/lims/batch?batch="))
+    expect(batchCalls.length).toBeGreaterThanOrEqual(total)
+  })
+
+  it("保留 keep 清理语义：先写完再按 keep 删离队批", async () => {
+    const rows = [["E1", "样品1"], ["E2", "样品2"]]
+    mockBridge(rows)
+    mocks.findManyTesting.mockImplementation(async (args: { where?: { entrustNo?: { gt?: string } } }) => {
+      // 遵守游标：cursor 为空时返回 OLD，之后返回空（否则分页循环不会终止）
+      if (!args.where?.entrustNo?.gt) return [{ entrustNo: "OLD" }]
+      return []
+    })
+
+    const order: string[] = []
+    mocks.upsertTesting.mockImplementation(async () => {
+      order.push("upsert")
+      return {}
+    })
+    mocks.deleteTesting.mockImplementation(async () => {
+      order.push("delete")
+      return { count: 0 }
+    })
+
+    const result = await syncQuality()
+    expect(result.ok).toBe(true)
+    expect(order.filter((x) => x === "upsert")).toHaveLength(2)
+    expect(order.at(-1)).toBe("delete")
+    const del = mocks.deleteTesting.mock.calls[0][0]
+    // 在检批必须保留；OLD 离队批取数失败 → 留在 pending 下轮重试，同样不删。
+    expect(del.where.entrustNo.notIn).toEqual(expect.arrayContaining(["E1", "E2", "OLD"]))
+  })
+})

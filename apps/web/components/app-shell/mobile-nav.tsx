@@ -1,0 +1,196 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { Menu, X } from "lucide-react"
+import { motion, useReducedMotion } from "motion/react"
+
+import { ThemeToggle } from "@/components/theme-toggle"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
+import { SignOutDialog } from "@/features/auth/components/sign-out-dialog"
+
+import { isActiveHref, NAV_GROUPS } from "./data"
+import { DISPLAY_USER } from "./nav-user"
+import { NotificationsMenu } from "./notifications-menu"
+import { SearchMenu } from "./search-menu"
+
+const SPRING_PANEL = { type: "spring", stiffness: 420, damping: 40, mass: 0.5 } as const
+const PANEL_ID = "app-mobile-navigation"
+
+function groupsFor(role?: string | null) {
+  return NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !item.adminOnly || role === "admin"),
+  })).filter((group) => group.items.length > 0)
+}
+
+export function MobileNav({ role = null }: { role?: string | null }) {
+  const pathname = usePathname()
+  const reduce = useReducedMotion()
+  const [open, setOpen] = useState(false)
+  const [signOutOpen, setSignOutOpen] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
+  const groups = groupsFor(role)
+
+  useEffect(() => {
+    if (!open) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false)
+        buttonRef.current?.focus()
+      }
+    }
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node
+      if (panelRef.current?.contains(target)) return
+      if (buttonRef.current?.contains(target)) return
+      // 通知弹层挂在 body 上（portal），点它不算点面板外，否则面板会跟着被关掉。
+      const el = event.target as Element | null
+      if (el?.closest?.('[data-slot="popover-content"]')) return
+      setOpen(false)
+    }
+    function onResize() {
+      if (window.matchMedia("(min-width: 768px)").matches) setOpen(false)
+    }
+    document.addEventListener("keydown", onKeyDown)
+    document.addEventListener("pointerdown", onPointerDown)
+    window.addEventListener("resize", onResize)
+    return () => {
+      document.removeEventListener("keydown", onKeyDown)
+      document.removeEventListener("pointerdown", onPointerDown)
+      window.removeEventListener("resize", onResize)
+    }
+  }, [open])
+
+  return (
+    <>
+      <Button
+        ref={buttonRef}
+        type="button"
+        variant="ghost"
+        size="icon"
+        data-mobile-nav-toggle=""
+        aria-label={open ? "关闭导航" : "打开导航"}
+        aria-expanded={open}
+        aria-controls={PANEL_ID}
+        onClick={() => setOpen((value) => !value)}
+        className="size-9 rounded-full p-0 text-foreground hover:bg-muted md:hidden"
+      >
+        {open ? (
+          <X className="size-4" aria-hidden="true" />
+        ) : (
+          <Menu className="size-4" aria-hidden="true" />
+        )}
+      </Button>
+
+      <motion.nav
+        ref={panelRef}
+        id={PANEL_ID}
+        aria-label="主导航"
+        aria-hidden={!open}
+        inert={!open}
+        initial={false}
+        animate={open ? "open" : "closed"}
+        variants={{
+          open: {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            pointerEvents: "auto",
+            transition: reduce ? { duration: 0 } : SPRING_PANEL,
+          },
+          closed: {
+            opacity: 0,
+            y: -8,
+            scale: 0.98,
+            pointerEvents: "none",
+            transition: reduce
+              ? { duration: 0 }
+              : { duration: 0.12, ease: [0.4, 0, 1, 1] },
+          },
+        }}
+        className="absolute inset-x-3 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] origin-top overflow-y-auto rounded-[16px] border border-border bg-background p-2 md:hidden"
+      >
+        {/* 手机端搜索/消息入口：从顶栏移进面板顶部一行（2026-12-18 老板定点单）。
+            搜索整行触发现有 ⌘K 搜索面板并收起导航；铃铛 44×44 带未读数字，
+            打开现有通知弹层（popover 在 body 上，上面的 pointerdown 判定已放行）。 */}
+        <div className="mb-3 flex items-center gap-2 border-b border-border px-1 pb-3">
+          <SearchMenu variant="panel" onOpen={() => setOpen(false)} />
+          <NotificationsMenu
+            variant="panel"
+            onNavigate={() => setOpen(false)}
+          />
+        </div>
+        <div className="grid gap-3">
+          {groups.map((group) => {
+            const headingId = `mobile-nav-${group.label}`
+            return (
+              <section
+                key={group.label}
+                aria-labelledby={headingId}
+                className="border-t border-border pt-3 first:border-t-0 first:pt-0"
+              >
+                <p
+                  id={headingId}
+                  className="px-3 pb-2 text-xs font-medium text-muted-foreground"
+                >
+                  {group.label}
+                </p>
+                <div className="grid grid-cols-2 gap-1">
+                  {group.items.map((item) => {
+                    const active = isActiveHref(pathname, item.href)
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setOpen(false)}
+                        className="flex h-10 min-w-0 items-center gap-2.5 truncate rounded-lg px-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-muted-foreground [&_svg]:size-3.5"
+                        >
+                          <item.icon aria-hidden="true" />
+                        </span>
+                        <span className="truncate">{item.title}</span>
+                      </Link>
+                    )
+                  })}
+                </div>
+              </section>
+            )
+          })}
+        </div>
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border px-3 pt-3 pb-1">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Avatar className="size-8">
+              <AvatarFallback className="text-xs">
+                {DISPLAY_USER.initials}
+              </AvatarFallback>
+            </Avatar>
+            <span className="truncate text-sm font-semibold text-foreground">
+              {DISPLAY_USER.name}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle size="panel" />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-full px-5"
+              onClick={() => setSignOutOpen(true)}
+            >
+              退出
+            </Button>
+          </div>
+        </div>
+      </motion.nav>
+      <SignOutDialog open={signOutOpen} onOpenChange={setSignOutOpen} />
+    </>
+  )
+}

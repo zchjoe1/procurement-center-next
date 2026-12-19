@@ -1,0 +1,24 @@
+# 构建上下文排除项。仓库里有 230MB 的 SQLite 库和 .next 产物，
+# 不排掉会让每次 docker build 都传一遍。
+.git
+.github
+node_modules
+**/node_modules
+.next
+**/.next
+dist
+**/dist
+data
+**/data
+!apps/web/features/reports-plan/data
+!apps/web/features/reports-plan/data/**
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.*
+!.env.example
+!.env.deploy.example
+docs
+*.md
+!README.md

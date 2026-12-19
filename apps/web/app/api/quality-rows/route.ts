@@ -1,0 +1,32 @@
+import { NextRequest, NextResponse } from "next/server"
+
+import { getQualityBatches } from "@/lib/quality-data"
+
+/**
+ * 质量分析明细的翻页/筛选口。
+ * 与首屏共用 lib/quality-data.ts 的本地快照口径（prisma 直查，stale_at IS NULL）。
+ */
+export async function GET(request: NextRequest) {
+  const params = request.nextUrl.searchParams
+  const status = params.get("status")
+  const verdict = params.get("verdict")
+  try {
+    const payload = await getQualityBatches({
+      page: Number(params.get("page")) || 1,
+      pageSize: Number(params.get("pageSize")) || 20,
+      status: status === "judged" || status === "testing" ? status : "all",
+      search: params.get("search") ?? undefined,
+      verdict:
+        verdict === "合格" || verdict === "不合格" || verdict === "未判定"
+          ? verdict
+          : undefined,
+    })
+    return NextResponse.json(payload, {
+      headers: { "Cache-Control": "no-store" },
+    })
+  } catch (error) {
+    console.error("质量行取数失败", error)
+    const message = "取数失败，请稍后重试"
+    return NextResponse.json({ error: message }, { status: 502 })
+  }
+}

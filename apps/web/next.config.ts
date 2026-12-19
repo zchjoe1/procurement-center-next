@@ -1,0 +1,68 @@
+import type { NextConfig } from "next"
+
+const nextConfig: NextConfig = {
+  // Prisma 带原生查询引擎（.node 文件），不能进 webpack/turbopack 打包，
+  // 必须让它在服务端按 Node 模块原样加载。
+  serverExternalPackages: ["@prisma/client"],
+  // standalone 的文件追踪只跟着 import 走，看不到 query engine 这种运行时
+  // 才 require 的 .node。不显式带上，容器里第一次查库就报
+  // "Query engine library for current platform could not be found"。
+  outputFileTracingIncludes: {
+    "/api/**": ["./node_modules/.prisma/**/*", "./prisma/**/*"],
+  },
+  // 生产镜像用：把 server 运行时依赖抽到 .next/standalone，容器里不用装
+  // 整个 node_modules（monorepo 下产出在 apps/web/.next/standalone/apps/web）。
+  output: "standalone",
+  // Next.js 16.3's `next dev` writes an agent-rules block into AGENTS.md
+  // whenever it detects an AI coding agent. It is off here so that file only
+  // changes when someone edits it. Remove this line (the default is true) to
+  // let Next generate and maintain the block.
+  //
+  // Since 16.4, `false` also makes every `next dev` delete whatever sits
+  // between the `nextjs-agent-rules` BEGIN/END comment markers. The hand-written
+  // block at the top of AGENTS.md therefore carries no markers; adding them
+  // back gets it deleted on the next dev run.
+  agentRules: false,
+  // Next.js 16 blocks the dev HMR WebSocket unless the page's Origin host is
+  // allowlisted. Browsing the dev server by LAN IP (not localhost) sends that
+  // IP as the Origin, so without this the HMR client never connects, React
+  // never hydrates, and every button on the page stops responding.
+  allowedDevOrigins: ["192.168.1.48"],
+  // `next dev` injects a dev-tools badge (the "N" bubble, bottom-left by
+  // default) into a <nextjs-portal> on every page. It lands on top of the
+  // sidebar's user card and shows up in every review screenshot, which reads
+  // as a stray button that belongs to the app. Off. Dev-only either way:
+  // `next build` never renders it, so production is unaffected.
+  devIndicators: false,
+  // 旧链接兜底：5 个财务模板残留路由改成业务语义路径后，旧路径 301 到新路径，
+  // 保住收藏夹/外部链接。原「/reports → 报表中心」那条已不需要——/reports 现在
+  // 就是报表中心的新路径本身，旧链接直接命中真实页面。
+  async redirects() {
+    return [
+      { source: "/cash/cash-flow", destination: "/inventory/product", statusCode: 301 },
+      { source: "/cash/receivables", destination: "/inventory/material", statusCode: 301 },
+      { source: "/plan/pnl", destination: "/analysis/procurement", statusCode: 301 },
+      { source: "/plan/budgets", destination: "/analysis/quality", statusCode: 301 },
+      { source: "/plan/scenarios", destination: "/reports", statusCode: 301 },
+      // 分区页旧地址：落到新分区的第一个页面。
+      { source: "/cash", destination: "/inventory/product", statusCode: 301 },
+      { source: "/plan", destination: "/analysis/procurement", statusCode: 301 },
+    ]
+  },
+  // 三个无副作用的安全响应头。不上 CSP：页面用内联样式与 ReUI 图表，
+  // 直接上严格策略会白屏，需单独做策略审计后再加。
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ]
+  },
+}
+
+export default nextConfig

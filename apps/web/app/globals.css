@@ -1,0 +1,522 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Block order matters. The shadcn CLI writes `@theme inline` first and the
+   token blocks after it, so keeping that order means a later `shadcn add` or a
+   ReUI `/init` re-run produces a clean diff instead of reshuffling the file.
+
+   The ReUI `/init` invocation this file was generated from, kept verbatim so it
+   can be replayed. Every parameter mirrors components.json, and `theme` is
+   required or the request 400s:
+
+     pnpm dlx shadcn@latest add "https://reui.io/init?base=base&style=mira\
+       &iconLibrary=lucide&baseColor=neutral&theme=neutral&font=inter\
+       &menuColor=default&menuAccent=subtle&radius=default&template=next" */
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  /* next/font exposes Inter as --font-inter (see app/layout.tsx). This is the
+     only line in the token layer that differs between the four framework
+     bases; the Vite ones point at a @fontsource face instead. */
+  --font-sans: var(--font-inter);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  /* The ReUI extended set. Mapped here, valued in :root and .dark below. */
+  --color-invert-foreground: var(--invert-foreground);
+  --color-invert: var(--invert);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning: var(--warning);
+  --color-info-foreground: var(--info-foreground);
+  --color-info: var(--info);
+  --color-success-foreground: var(--success-foreground);
+  --color-success: var(--success);
+  --color-destructive-foreground: var(--destructive-foreground);
+}
+
+/* `--radius` is deliberately NOT declared inside `@theme inline`. Declared
+   there it shadows the `:root` value below and the winner depends on block
+   order, which is how a radius change stops taking effect for no visible
+   reason. */
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.148 0.004 228.8);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.148 0.004 228.8);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.148 0.004 228.8);
+  --primary: oklch(0.218 0.008 223.9);
+  --primary-foreground: oklch(0.987 0.002 197.1);
+  --secondary: oklch(0.963 0.002 197.1);
+  --secondary-foreground: oklch(0.218 0.008 223.9);
+  --muted: oklch(0.963 0.002 197.1);
+  --muted-foreground: oklch(0.56 0.021 213.5);
+  --accent: oklch(0.963 0.002 197.1);
+  --accent-foreground: oklch(0.218 0.008 223.9);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.925 0.005 214.3);
+  --input: oklch(0.925 0.005 214.3);
+  --ring: oklch(0.723 0.014 214.4);
+  --chart-1: oklch(0.872 0.007 219.6);
+  --chart-2: oklch(0.56 0.021 213.5);
+  --chart-3: oklch(0.45 0.017 213.2);
+  --chart-4: oklch(0.378 0.015 216);
+  --chart-5: oklch(0.275 0.011 216.9);
+  --radius: 0;
+  --sidebar: oklch(0.987 0.002 197.1);
+  --sidebar-foreground: oklch(0.148 0.004 228.8);
+  --sidebar-primary: oklch(0.218 0.008 223.9);
+  --sidebar-primary-foreground: oklch(0.987 0.002 197.1);
+  --sidebar-accent: oklch(0.963 0.002 197.1);
+  --sidebar-accent-foreground: oklch(0.218 0.008 223.9);
+  --sidebar-border: oklch(0.925 0.005 214.3);
+  --sidebar-ring: oklch(0.723 0.014 214.4);
+
+  /* The ReUI extended set. Two things to know about these nine.
+     1. They arrive with individual components (alert.json, badge.json), not
+        with the base preset, so a `shadcn add` or a ReUI `/init` re-run wipes
+        them. Restore them after every re-run. A missing one renders
+        transparent rather than erroring, so nothing tells you.
+     2. In ReUI a `*-foreground` is readable text on a LIGHT TINT of that hue,
+        which is why these are -900 in light and -600 in dark. That is not
+        shadcn's meaning (text on a solid fill, usually white). Substitute
+        white here and `badge/destructive-light` goes invisible. */
+  --destructive-foreground: var(--color-red-800);
+  --success: var(--color-emerald-500);
+  --success-foreground: var(--color-emerald-900);
+  --info: var(--color-violet-500);
+  --info-foreground: var(--color-violet-900);
+  --warning: var(--color-yellow-500);
+  --warning-foreground: var(--color-yellow-900);
+  --invert: var(--color-zinc-900);
+  --invert-foreground: var(--color-zinc-50);
+
+  /* 分类色：只用于「分级」这一个身份维度（A / B / C），表达身份不表达好坏，
+     所以不用红绿（A 级用绿会被读成「合格」）。映射固定，不随排序或筛选变。
+     用法：底色 color-mix(… 12%, transparent)，字色用变量本身；
+     分级之外的地方不要引用。 */
+  --category-a: #2563eb;
+  --category-b: #7c3aed;
+  --category-c: #b45309;
+  /* 供应商地图的 5 档热力（docs/design/supplier-heat-colors-2026-12-07.md）。
+     为什么是单色相 violet：--chart-1…5 全是灰阶（chroma 0）做不了彩色，
+     红/绿/蓝已被警示、合格、选中占用，唯一空着的彩色是 --info。
+     所以以 --info 为基准沿明度展开，不新增色系、不与状态色打架。
+     档位固定：0 家 / 1–2 / 3–5 / 6–10 / 11+；亮色越深越多，暗色反过来越亮越多。
+     数据侧只给档位 class，颜色全在这里，不在 JS 里拼。 */
+  --heat-1: var(--muted);
+  --heat-2: color-mix(in oklab, var(--info) 25%, var(--background));
+  --heat-3: color-mix(in oklab, var(--info) 41%, var(--background));
+  --heat-4: color-mix(in oklab, var(--info) 69%, var(--background));
+  --heat-5: color-mix(in oklab, var(--info) 77%, var(--foreground));
+}
+
+.dark {
+  --background: oklch(0.148 0.004 228.8);
+  --foreground: oklch(0.987 0.002 197.1);
+  --card: oklch(0.218 0.008 223.9);
+  --card-foreground: oklch(0.987 0.002 197.1);
+  --popover: oklch(0.218 0.008 223.9);
+  --popover-foreground: oklch(0.987 0.002 197.1);
+  --primary: oklch(0.925 0.005 214.3);
+  --primary-foreground: oklch(0.218 0.008 223.9);
+  --secondary: oklch(0.275 0.011 216.9);
+  --secondary-foreground: oklch(0.987 0.002 197.1);
+  --muted: oklch(0.275 0.011 216.9);
+  --muted-foreground: oklch(0.723 0.014 214.4);
+  --accent: oklch(0.275 0.011 216.9);
+  --accent-foreground: oklch(0.987 0.002 197.1);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.56 0.021 213.5);
+  --chart-1: oklch(0.872 0.007 219.6);
+  --chart-2: oklch(0.56 0.021 213.5);
+  --chart-3: oklch(0.45 0.017 213.2);
+  --chart-4: oklch(0.378 0.015 216);
+  --chart-5: oklch(0.275 0.011 216.9);
+  --sidebar: oklch(0.218 0.008 223.9);
+  --sidebar-foreground: oklch(0.987 0.002 197.1);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.987 0.002 197.1);
+  --sidebar-accent: oklch(0.275 0.011 216.9);
+  --sidebar-accent-foreground: oklch(0.987 0.002 197.1);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.56 0.021 213.5);
+
+  --destructive-foreground: var(--color-red-600);
+  --success: var(--color-emerald-500);
+  --success-foreground: var(--color-emerald-600);
+  --info: var(--color-violet-500);
+  --info-foreground: var(--color-violet-600);
+  --warning: var(--color-yellow-500);
+  --warning-foreground: var(--color-yellow-600);
+  --invert: var(--color-zinc-700);
+  --invert-foreground: var(--color-zinc-50);
+
+  /* 分类色暗色档：同色相提亮，保证在 #171717 卡片上仍可辨。 */
+  --category-a: #60a5fa;
+  --category-b: #a78bfa;
+  --category-c: #fbbf24;
+  /* 暗色热力：同色相、方向相反，越亮越多；不做去饱和，暗底上降饱和会看不出深浅。 */
+  --heat-1: var(--muted);
+  --heat-2: color-mix(in oklab, var(--info) 32%, var(--background));
+  --heat-3: color-mix(in oklab, var(--info) 51%, var(--background));
+  --heat-4: color-mix(in oklab, var(--info) 77%, var(--background));
+  --heat-5: color-mix(in oklab, var(--info) 65%, var(--foreground));
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    /* `antialiased` is load-bearing, not taste. Without it macOS and WebKit
+       apply subpixel smoothing and every ReUI surface reads a weight heavier
+       than the reui.io reference it was designed against. */
+    @apply bg-background text-foreground antialiased;
+  }
+  html {
+    @apply font-sans;
+  }
+  /* 首屏起就锁住缩放：iOS Safari 忽略 user-scalable=no，而 ZoomLock 的手势
+     监听要等水合后才挂上，刷新后那段窗口里双指仍能放大。touch-action 随
+     首屏 CSS 立即生效，pan-x pan-y 禁掉捏合/双击缩放，保留滚动与点击。 */
+  html,
+  body {
+    touch-action: pan-x pan-y;
+  }
+
+  /* The shell scrolls the document at every width (app-shell.tsx, ReUI
+     app-shell-1's model), so html must stay scrollable — it used to be locked
+     with overflow: hidden back when the shell was the screen's height and
+     scrolled each page in its own box. iOS Safari collapses its floating bottom
+     bar only while the document scrolls; that is still the point of it.
+     The page's scroll padding lives here: it keeps a focused element clear of
+     the 48px sticky header and the 40px foot shade that used to sit on the
+     shell's inner scroller. Popups are still portalled into <body> and
+     positioned absolutely, and the browser scrolls the document to keep a
+     focused one in view — the padding steers where it lands. */
+  html {
+    scroll-padding-top: calc(var(--spacing) * 16);
+    scroll-padding-bottom: calc(var(--spacing) * 10);
+  }
+}
+
+/* The sidebar's text size.
+
+   base-mira sets the sidebar's nav items, group labels and the account's
+   email in text-xs, 12px. The developer asked for 13px: inside the sidebar
+   text-xs is 13px, on the same 16px line, which Inter's 13px glyphs fit, so
+   no row changes height. It is one rule because the primitive
+   (components/ui/sidebar.tsx) is CLI-owned and puts text-xs on each element,
+   and because the desktop sidebar and the phone drawer both carry
+   data-slot="sidebar". The brand and the account's name stay 14px; the
+   sidebar's tooltips render outside it and keep their size; the account
+   menu and the header's breadcrumb, also outside it, have the rule below. */
+[data-slot="sidebar"] {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1 / 0.8125);
+}
+
+/* The sidebar's 13px where the shell reaches past the sidebar: the account
+   menu and the header's breadcrumb.
+
+   base-mira sets both in text-xs, 12px, and neither is inside the sidebar:
+   the menu renders in a portal, the breadcrumb in the header. The developer
+   asked for each at the sidebar's size, as every ReUI template sets its
+   account menu and its breadcrumb at its sidebar items' size. So the same
+   13px for text-xs here. In the menu that is the items, the group labels,
+   the line under the name and the plan badge; the name is text-sm, 14px,
+   as on the account row. In the breadcrumb it is the section and the page.
+
+   Both lists are text-xs/relaxed, whose line is --leading-relaxed (1.625).
+   At 13px that line would be 21px and every menu row 29px; 1.5 keeps it at
+   19.5px, what it was at 12px, so the menu's rows stay 28px and the
+   breadcrumb's line 19.5px. Nothing else in either reads --leading-relaxed. */
+[data-slot="dropdown-menu-content"][data-account-menu],
+[data-slot="breadcrumb-list"][data-header-breadcrumb] {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1 / 0.8125);
+  --leading-relaxed: 1.5;
+}
+
+/* The phone drawer is the Sidebar primitive's own sheet, as the
+   base-mira registry ships it: flush to the viewport edge, square corners,
+   full height, and the sheet's own backdrop and motion. It used to carry a
+   floating panel rule here (255px, p-2, rounded, ring) left over from the
+   floating shell; the shell is inset now, and the registry's sheet is the
+   look the demo uses. Don't re-add padding or radius here. */
+@layer utilities {
+  /* Its backdrop and motion are the sheet's own, as the shadcn CLI installed
+     it for base-mira: an 80% black backdrop with a 4px blur, a 200ms fade
+     with a 40px nudge. The developer chose to keep that over reui.io's
+     ai-chat-12 preview, whose backdrop is 10%. Reduced motion drops the 40px
+     nudge, so the panel only fades. */
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot="sidebar"][data-mobile="true"][data-side][data-starting-style],
+    [data-slot="sidebar"][data-mobile="true"][data-side][data-ending-style] {
+      translate: none;
+    }
+  }
+}
+
+/* A Select popup's inset when its items sit in it with no group.
+
+   In base-mira the popup has no padding of its own: SelectGroup's p-1 is what
+   holds items 4px off its edges. ReUI's DataGridPagination lists the rows per
+   page sizes straight in the listbox, with no group, so the highlighted item
+   ran to the popup's edge (reui.io renders it that way too). The pagination is
+   CLI-owned and takes no prop for its portaled popup, so the group's p-1 goes
+   on any listbox whose items are its own children; a grouped listbox keeps
+   its padding at 0. */
+@layer utilities {
+  [data-slot="select-content"]
+    > [role="listbox"]:has(> [data-slot="select-item"]) {
+    @apply p-1;
+  }
+}
+
+/* The glass header's shade, only once there is something under it.
+
+   The header (components/app-shell/app-header.tsx) is sticky inside the
+   page's scroller and draws a 24px gradient below itself in ::after, as ReUI
+   ai-chat-12 does. There it is always on; here the page starts 16px below the
+   header, so at rest it would shade the top of the page title. This drives the
+   gradient's opacity from the scroller's own position, the way shadcn's
+   scroll-fade drives its mask: 0 at the top, full after 24px of scroll. No
+   JavaScript measures anything. The resting opacity is 0, because a page that
+   does not overflow has an inactive timeline, which applies no keyframe at
+   all. Where scroll timelines are unsupported the gradient stays on, as in
+   the block. */
+@utility scroll-shade-under {
+  &::after {
+    @supports (animation-timeline: scroll()) {
+      opacity: 0;
+      animation: scroll-shade-in linear both;
+      animation-timeline: scroll(nearest y);
+      animation-range: 0 calc(var(--spacing) * 6);
+    }
+  }
+}
+
+@keyframes scroll-shade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The page scroller's bottom edge: a gradient pinned to its foot
+   (components/app-shell/app-shell.tsx), shown while there is more below and
+   gone over the last 32px of scroll, as shadcn's scroll-fade times its bottom
+   stop. It is an overlay, not scroll-fade's mask, because a mask on the
+   scroller stops Chrome from drawing the glass header's backdrop blur. At rest
+   on a page that fits, the timeline is inactive and the resting opacity, 0,
+   holds. Where scroll timelines are unsupported it stays hidden, since it
+   could not tell a page that fits from one that does not. */
+@utility scroll-shade-end {
+  opacity: 0;
+
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-shade-out linear both;
+    animation-timeline: scroll(nearest y);
+    animation-range: calc(100% - calc(var(--spacing) * 8)) 100%;
+  }
+}
+
+@keyframes scroll-shade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* A ScrollArea that scrolls with no visible scrollbar and fades an edge only
+   while there is content past it: the header's notification feed
+   (components/app-shell/notifications-menu.tsx). It is Base UI's own
+   "gradient scroll fade": the viewport publishes how far it is from each
+   edge as --scroll-area-overflow-y-start and -end, and a mask grows the fade
+   with that distance, so it is 0 at an edge and full 40px in. Base UI sets
+   the values in script, so it needs no scroll timeline and works everywhere;
+   the end falls back to a full fade for the first frame, before they exist.
+   The fade is shadcn's scroll-fade-y size, min(12%, 40px), as the sidebar's.
+   The ScrollArea's own scrollbar is hidden; the viewport already hides the
+   native one. */
+@utility scroll-area-fade-y {
+  & > [data-slot="scroll-area-viewport"] {
+    --scroll-area-fade: min(12%, calc(var(--spacing) * 10));
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      #000
+        min(var(--scroll-area-fade), var(--scroll-area-overflow-y-start, 0px)),
+      #000
+        calc(
+          100% -
+            min(
+              var(--scroll-area-fade),
+              var(--scroll-area-overflow-y-end, var(--scroll-area-fade))
+            )
+        ),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      #000
+        min(var(--scroll-area-fade), var(--scroll-area-overflow-y-start, 0px)),
+      #000
+        calc(
+          100% -
+            min(
+              var(--scroll-area-fade),
+              var(--scroll-area-overflow-y-end, var(--scroll-area-fade))
+            )
+        ),
+      transparent 100%
+    );
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+
+  & > [data-slot="scroll-area-scrollbar"] {
+    display: none;
+  }
+}
+
+/* 全站副标题清理：卡片标题下不再显示描述行。 */
+[data-slot="frame-panel-description"],
+[data-slot="frame-panel-header"] p {
+  display: none;
+}
+
+/* 打印：去掉应用外壳，让页面按文档流分页。
+   外壳是固定 svh 高度 + 内层滚动容器，不解除这些约束，打印只会得到当前一屏。
+   考察报告详情另有纸面字号：标题 22pt、正文 12pt/1.7、照片两列不跨页。 */
+@media print {
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-inset"] header,
+  .scroll-shade-end {
+    display: none !important;
+  }
+
+  html,
+  body,
+  .h-svh {
+    height: auto !important;
+  }
+
+  [data-slot="sidebar-inset"] {
+    margin: 0 !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff;
+  }
+
+  [data-slot="sidebar-inset"] > div {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .visit-article h1 {
+    font-size: 22pt;
+    line-height: 1.25;
+  }
+
+  .visit-body p {
+    font-size: 12pt;
+    line-height: 1.7;
+  }
+
+  .visit-body h2 {
+    break-after: avoid;
+  }
+
+  .visit-photo-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  .visit-photo {
+    break-inside: avoid;
+  }
+}
+
+/* 全直角模式（2026-12-18，老板指定「圆点、开关这些也改成直角」）：
+   --radius 归零之后，Tailwind 的 rounded-full 不跟 --radius 走（固定
+   calc(infinity * 1px)），这里统一压掉：圆点、开关轨道/滑块、头像、
+   进度条、胶囊标签一律直角。只作用于元素类名；SVG 图表内部图形不在内。 */
+.rounded-full,
+.rounded-t-full,
+.rounded-r-full,
+.rounded-b-full,
+.rounded-l-full,
+.rounded-s-full,
+.rounded-e-full,
+.rounded-tl-full,
+.rounded-tr-full,
+.rounded-br-full,
+.rounded-bl-full,
+.rounded-ss-full,
+.rounded-se-full,
+.rounded-es-full,
+.rounded-ee-full {
+  border-radius: 0;
+}
+
+/* 伪元素上的 rounded-full 同样要压：头像的 ::after 描边用的是
+   after:rounded-full（选择器是 .after\:rounded-full::after，不命中上面
+   的元素类名），不压会留下「方底 + 圆框」。::before 一并处理。 */
+[class*="after:rounded-full"]::after,
+[class*="before:rounded-full"]::before {
+  border-radius: 0;
+}

@@ -1,0 +1,651 @@
+// 数据模型 —— 物资采购中心 新后端
+//
+// ⚠️ SQLite 的三条硬约束（见 docs/DECISIONS.md ADR-003），设计新表时必须遵守：
+//   1. 不用 enum          —— SQLite 不支持，枚举值用 String，取值范围由 packages/contracts 的 Zod 校验
+//   2. 不用 Decimal/Float —— SQLite 只有 REAL，会丢精度。金额存「分」，数量存「千克」，一律整数
+//   3. 不用 Json 类型      —— 存 String，读写时显式序列化
+//
+// 这三条是为了将来切 PostgreSQL 时只需改 datasource 与迁移，不必返工业务代码。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// 库存行（产品 + 原材料共用一张表，以 kind 区分）。
+/// 由 NC 桥直连同步整表替换，不再经老采购中心代理。
+/// 数量一律存千克整数（schema 铁律），读侧除以 1000 还原成吨给库存页。
+model InventoryItem {
+  id           String   @id @default(cuid())
+  /// product=产品库存，raw=原材料库存
+  kind         String
+  /// 物料编码（产品=物料编码，原材料=原材料编码）
+  code         String
+  name         String   @default("")
+  spec         String   @default("")
+  model        String   @default("")
+  unit         String   @default("")
+  category     String   @default("")
+  categoryCode String   @default("") @map("category_code")
+  /// 现存量-常规（kg）：库存页缺货判定与缺口都按它算（老系统 enrichRm 口径）
+  qtyKg        Int      @default(0) @map("qty_kg")
+  /// 现存量-含留货（kg）：桥「现存量」原值。老系统首页 KPI 的原材料现存量用这个，
+  /// 与 qtyKg 差一个留货量（实测约 507 吨），两个口径不能混。
+  qtyTotalKg   Int      @default(0) @map("qty_total_kg")
+  safetyKg     Int      @default(0) @map("safety_kg")
+  /// 缺口 = max(0, 安全库存 − 现存量)。原材料按「现存量-常规」算。
+  gapKg        Int      @default(0) @map("gap_kg")
+  /// 批量：产品=最小生产量，原材料=购买经济批量
+  batchKg      Int      @default(0) @map("batch_kg")
+  /// 本月出库（kg）：原材料由 NC 桥 /outbound 月度明细按物料编码回填（2026-12-01）；
+  /// 产品仍取桥「当月出库」。无数据时 0，前端显示「—」不冒充真数。
+  outQtyKg     Int      @default(0) @map("out_qty_kg")
+  /// 上月出库（kg）：原材料同上，供本月/上月对比；产品及无出库行恒 0。
+  outPrevMonthKg Int    @default(0) @map("out_prev_month_kg")
+  /// 六档：out/low/warn/watch/ok/na，同步时按老系统 gradeOf 算好
+  status       String   @default("na")
+  /// ISO 字符串（与 StockSnapshot.snapshotDate 同惯例；SQLite 无原生日期类型）
+  updatedAt    String   @default("") @map("updated_at")
+
+  /// 与老系统 raw_materials 一致用「编码+分类」组合键：桥上有同编码不同分类的行
+  /// （如竹粉 1701098 分属 1701/1801），按纯 code 去重会静默丢一行。
+  @@unique([kind, code, categoryCode])
+  @@index([kind, status])
+  @@index([kind, category])
+  @@map("inventory_item")
+}
+
+/// 库存日总量快照：首页 KPI「较昨日库存变化」用。
+/// 老系统按 kind+category+snap_date 存明细再求和；首页只消费总量，
+/// 这里按 kind+日期 存一行，少几千行写入、口径一致。
+model InventoryDayTotal {
+  id        String @id @default(cuid())
+  kind      String
+  snapDate  String @map("snap_date")
+  qtyTotalKg Int   @map("qty_total_kg")
+  source    String @default("nc-sync")
+
+  @@unique([kind, snapDate])
+  @@map("inventory_day_total")
+}
+
+/// 安全库存覆盖率快照：首页库存趋势的覆盖率折线用。
+/// ⚠️ 两种口径共存，用 scope 区分，绝不混算：
+///    - category=品类级（老项目 stock_snapshot 历史，2026-07~11，达标品类/参评品类）；
+///    - item=物料级（本系统同步时每日攒，达标物料/参评物料），口径与首页 KPI 卡一致。
+/// 覆盖率存万分比整数（7822 = 78.22%），避开 REAL 精度问题。
+model CoverageSnapshot {
+  id        String @id @default(cuid())
+  snapDate  String @map("snap_date")
+  scope     String
+  rated     Int
+  pass      Int
+  coverage  Int
+  /// 物料级缺口合计（kg）：scope=item 时由同步顺带攒，供首页「需补货」卡迷你趋势。
+  /// 口径与 getHomeKpi 的 gapTotal 一致（out/low 档且设安全线的行累加 max(安全−现存)）。
+  gapKg     Int    @default(0) @map("gap_kg")
+  /// warn 档物料数：scope=item 时攒，供首页「接近安全」卡迷你趋势。口径同 getHomeKpi.nearSafety。
+  warnCount Int    @default(0) @map("warn_count")
+  source    String @default("nc-sync")
+
+  @@unique([snapDate, scope])
+  @@index([scope, snapDate])
+  @@map("coverage_snapshot")
+}
+
+/// 检测记录快照。一次性从老项目 quality_tests 导入，之后由 LIMS 同步任务增量更新。
+/// stale_at 是对账留痕唯一索引：非空表示跨委托复制品/本轮未回传，所有统计必须排除。
+model QualityTest {
+  /// 沿用老库 id，便于导入与逐行核对
+  id           Int     @id
+  month        String
+  entrustNo    String  @map("entrust_no")
+  origin       String  @default("")
+  sampleName   String  @default("") @map("sample_name")
+  spec         String  @default("")
+  testDate     String  @default("") @map("test_date")
+  judgeBy      String  @default("") @map("judge_by")
+  sampleNo     String  @default("") @map("sample_no")
+  verdict      String  @default("")
+  failItems    String  @default("") @map("fail_items")
+  labVerdict   String  @default("") @map("lab_verdict")
+  importedAt   String  @default("") @map("imported_at")
+  src          String  @default("excel")
+  limsSyncedAt String  @default("") @map("lims_synced_at")
+  customer     String  @default("")
+  limsRowid    String  @default("") @map("lims_rowid")
+  staleAt      String? @map("stale_at")
+
+  @@unique([month, entrustNo, sampleNo])
+  @@index([month])
+  @@index([testDate])
+  @@index([labVerdict])
+  @@map("quality_tests")
+}
+
+/// 后台任务的通用状态：每个任务一行，不按任务建表。
+/// 生产镜像没有启动迁移步骤，所以调度器启动时会执行幂等的 CREATE TABLE IF NOT EXISTS。
+model JobState {
+  name       String  @id
+  lastAt     String  @default("") @map("last_at")
+  lastOkAt   String  @default("") @map("last_ok_at")
+  status     String  @default("")
+  runs       Int     @default(0)
+  lastMs     Int     @default(0) @map("last_ms")
+  error      String  @default("")
+  /// 0 = 用代码默认间隔；>0 = 页面设置的覆盖值（毫秒）。
+  intervalMs Int     @default(0) @map("interval_ms")
+  /// 停用后本轮结束不再排下一轮；重新启用等下轮检查。
+  enabled    Boolean @default(true)
+
+  @@map("job_state")
+}
+
+/// 系统设置键值（外部通道地址/Key 等）。读取顺序：库内覆盖 → 环境变量 → 代码默认。
+model AppSetting {
+  key       String   @id
+  value     String   @default("")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_setting")
+}
+
+/// LIMS 在检队列快照（桥 /lims/intest）。与已判定分开存，避免把未判定批计入合格率。
+model QualityTesting {
+  entrustNo String @id @map("entrust_no")
+  seq       Int    @default(0)
+  rowData   String @map("row_data")
+  zhColumns String @map("zh_columns")
+  /** 在检批次的逐项明细 JSON（items/samples/remark），空=尚未拉到。照老项目 lims_testing.detail。 */
+  detail         String @default("") @map("detail")
+  detailSyncedAt String @default("") @map("detail_synced_at")
+  syncedAt       String @default("") @map("synced_at")
+
+  @@index([seq])
+  @@map("quality_testing")
+}
+
+/// 质量页品类映射：老版 raw_materials 的名称 → NC 品类，独立于库存主数据。
+model QualityCategory {
+  name     String @id
+  category String
+
+  @@map("quality_category")
+}
+
+/// 检测项明细快照（2026-11-29 从老采购中心 quality_test_items 迁入）。
+///
+/// 主表 quality_tests 只有「谁、哪天、合格不合格」；检测项、标准区间、每个样品的
+/// 实测值都在这里的 detailJson 里（形状与 LIMS 桥 /lims/batch?detail=true 的
+/// detail 完全一致：{ items:[{name,standard}], samples:[{id,values[]}], remark }）。
+///
+/// 为什么要落库：明细页原先只靠桥实时取，而桥按 rowid 精确取才带明细，全库只有
+/// 1,288 行有 lims_rowid ⇒ 历史批次点进去就「读不到明细」。老库这 43,014 条是现成的，
+/// 迁过来后明细页先读库、桥只做兜底与刷新。
+model QualityTestItem {
+  batch      String @id
+  month      String @default("")
+  name       String @default("")
+  spec       String @default("")
+  factory    String @default("")
+  judgeDate  String @default("") @map("judge_date")
+  result     String @default("")
+  status     String @default("")
+  /// 桥的 detail 原样 JSON：items / samples / remark / result 等
+  detailJson String @default("") @map("detail_json")
+  syncedAt   String @default("") @map("synced_at")
+
+  @@index([month])
+  @@index([name])
+  @@map("quality_test_items")
+}
+
+/// 用户账号（2026-11-29 从老采购中心迁移）。
+/// 密码格式与老系统一致：scrypt 的 `<salt>:<hash>`（salt 16 字节 hex，hash 64 字节 hex），
+/// 所以迁移时原样搬 passwordHash，用户账号密码不变。
+/// 权限体系本轮不迁移：role/status 只留默认值，等后续单独设计。
+model User {
+  id           Int       @id @default(autoincrement())
+  username     String    @unique
+  passwordHash String    @map("password_hash")
+  name         String    @default("")
+  role         String    @default("viewer")
+  /// approved=已批准可用；pending=注册待审批（密码正确也不发会话）
+  status       String    @default("approved")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  sessions     Session[]
+
+  @@map("users")
+}
+
+/// 登录会话。迁移时不带老系统的 session，所有人重新登录。
+model Session {
+  token     String   @id
+  userId    Int      @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  expiresAt DateTime @map("expires_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 供应商档案与采购发票（2026-11-29 从老采购中心迁移）
+//
+// 金额按 ADR-003 存整数（分），数量与单价存原文文本：发票的单位混杂，跨行求和
+// 没有业务意义；单价是「金额 ÷ 数量」的商，会出现无限小数。这两类用文本保真，
+// 需要聚合时一律用金额（实测单行最大 553 万元，离 Prisma Int 上限还有 4 倍余量）。
+//
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// 供应商档案。269 家，来自老库 suppliers。
+/// 不建外键：考察报告里有 4 份、产地记录里有 26 个供应商名不在档案表中，
+/// 老系统本来就允许这种「先有考察、后有档案」的情况，加约束会把它们挤掉。
+model Supplier {
+  /// 沿用老库 id
+  id         Int    @id
+  name       String @unique
+  contact    String @default("")
+  /// 供应商分级（A / B / C）
+  category   String @default("")
+  rating     Int    @default(0)
+  leadTime   String @default("") @map("lead_time")
+  /// 定点状态，中文原文（已定点 / 非定点）
+  status     String @default("")
+  /// 与 status 同义的第二个字段，老系统两处各写一份，原样保留
+  designated String @default("")
+  /// 供货物资，顿号分隔的原文
+  materials  String @default("")
+  address    String @default("")
+  phone      String @default("")
+  /// 建档时间。历史数据以 2026-12-07 为基线回填，不是真实建档日。
+  createdAt  DateTime? @map("created_at")
+  /// 乐观锁版本号：每次成功编辑 +1，客户端带回旧值时服务端拒绝覆盖。
+  version    Int       @default(0)
+
+  @@index([name])
+  @@index([category])
+  @@index([status])
+  @@map("supplier")
+}
+
+/// 通用审计日志：写操作留谁、何时、旧值与新值（JSON 原文）。
+/// 供应商编辑试点引入；资质上传、考察编辑等后续写操作直接复用。
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  /// 实体名（supplier / supplier_doc / supplier_visit …）
+  entity    String
+  /// 实体的主键原文（供应商用字符串化 id）
+  entityId  String   @map("entity_id")
+  /// 动作（update / create / delete …）
+  action    String
+  actorId   Int      @map("actor_id")
+  actorName String   @map("actor_name")
+  at        DateTime @default(now())
+  /// 变更前快照（JSON 字符串；新建时为空对象）
+  before    String   @default("")
+  /// 变更后快照（JSON 字符串）
+  after     String   @default("")
+
+  @@index([entity, entityId])
+  @@index([at])
+  @@map("audit_log")
+}
+
+/// 供应商产地轨迹：某供应商的货从哪些产地来、最近一次是哪个月。
+model SupplierOrigin {
+  supplierName String @map("supplier_name")
+  origin       String
+  src          String @default("")
+  /// 出现次数
+  cnt          Int    @default(0)
+  lastMonth    String @default("") @map("last_month")
+  updatedAt    String @default("") @map("updated_at")
+
+  @@id([supplierName, origin])
+  @@index([supplierName])
+  @@map("supplier_origin")
+}
+
+/// 供应商资质与调查表。filename 是相对 uploads/ 的路径。
+model SupplierDoc {
+  id           Int    @id
+  supplierId   Int    @map("supplier_id")
+  /// 证件类型原文（营业执照 / ISO9001 / 危化品经营许可证 …）
+  type         String @default("")
+  name         String @default("")
+  issuedDate   String @default("") @map("issued_date")
+  expiryDate   String @default("") @map("expiry_date")
+  note         String @default("")
+  filename     String @default("")
+  uploadedAt   String @default("") @map("uploaded_at")
+  /// cert（资质证件）/ survey（调查评价表）
+  docKind      String @default("") @map("doc_kind")
+  /// 非空表示已被新证件替代，查证照到期时要排除
+  supersededAt String @default("") @map("superseded_at")
+
+  @@index([supplierId])
+  @@index([expiryDate])
+  @@map("supplier_doc")
+}
+
+/// 供应商实地考察报告。10 份，按供应商名关联档案（可能查不到档案）。
+model SupplierVisit {
+  id            Int    @id
+  visitDate     String @default("") @map("visit_date")
+  supplier      String @default("")
+  title         String @default("")
+  conclusion    String @default("")
+  rating        Int    @default(0)
+  filename      String @default("")
+  uploadedAt    String @default("") @map("uploaded_at")
+  visitTime     String @default("") @map("visit_time")
+  personnel     String @default("")
+  /// 考察背景 / 企业概况 / 现场情况，长文本原文
+  background    String @default("")
+  overview      String @default("")
+  siteSituation String @default("") @map("site_situation")
+
+  @@index([supplier])
+  @@index([visitDate])
+  @@map("supplier_visit")
+}
+
+/// 考察报告现场照片，filename 是相对 uploads/ 的路径。
+model SupplierVisitPhoto {
+  id       Int    @id
+  reportId Int    @map("report_id")
+  filename String @default("")
+  caption  String @default("")
+
+  @@index([reportId])
+  @@map("supplier_visit_photo")
+}
+
+/// 采购发票明细（用友 NC，250,825 行，2015-09 起）。
+/// 一条 = 一张发票的一行物料。金额单位「分」，数量与单价单位「微」（×1e6）。
+/// 老库里全空的历史列（合同号、到票日期、汇率、项目、客户、备注等 16 个）
+/// 没有迁移：NC 当前版本不回传它们，建列只会是永久空白。
+model PurchaseInvoice {
+  /// 沿用老库 id
+  id             Int    @id
+  invoiceNo      String @map("invoice_no")
+  /// 采购方式原文（友好协商 / 自主公开招标 / 询比价采购 …）
+  purchaseMethod String @map("purchase_method")
+  /// 开票日期 YYYY-MM-DD
+  invoiceDate    String @map("invoice_date")
+  /// 年月 YYYY-MM，直接取 NC 的会计期间，统计按月不必自己截
+  ym             String
+  supplier       String
+  receiptNo      String @default("") @map("receipt_no")
+  materialCode   String @map("material_code")
+  materialName   String @map("material_name")
+  spec           String @default("")
+  unit           String @default("")
+
+  /// 数量原文。发票的单位混杂（吨 / 张 / 只 / 个 / 公斤 / 根 …），跨行求和
+  /// 本身没有业务意义，所以不做整数化，原样存文本，保真且不会溢出。
+  qty               String @default("")
+  /// 单价原文。NC 的单价是「金额 ÷ 数量」算出来的，会出现无限小数，
+  /// 同样存文本；要算平均单价时用 金额合计 ÷ 数量合计，比平均单价更准。
+  netUnitPrice      String @default("") @map("net_unit_price")
+  taxUnitPrice      String @default("") @map("tax_unit_price")
+  localNetUnitPrice String @default("") @map("local_net_unit_price")
+  localTaxUnitPrice String @default("") @map("local_tax_unit_price")
+  /// 税率基点（13% → 1300）
+  taxRateBp         Int    @default(0) @map("tax_rate_bp")
+
+  /// 金额存「分」（ADR-003）。单行实测最大 552,924,999 分（约 553 万元），
+  /// 离 Prisma Int 的 2,147,483,647 还有约 4 倍余量。
+  netAmountCents        Int @default(0) @map("net_amount_cents")
+  taxAmountCents        Int @default(0) @map("tax_amount_cents")
+  totalAmountCents      Int @default(0) @map("total_amount_cents")
+  /// 本币金额（当前全部为人民币，与上面三个同值；保留是为了将来有外币时不再改表）
+  localNetAmountCents   Int @default(0) @map("local_net_amount_cents")
+  localTotalAmountCents Int @default(0) @map("local_total_amount_cents")
+
+  orderNo      String @default("") @map("order_no")
+  sourceFile   String @default("") @map("source_file")
+  importBatch  String @default("") @map("import_batch")
+  /// NC 主键与行号，增量同步时靠 nc_pk + nc_line 定位
+  ncPk         String @map("nc_pk")
+  ncLine       String @map("nc_line")
+  ncStatus     String @map("nc_status")
+  ncSupplierPk String @map("nc_supplier_pk")
+  src          String @default("nc")
+
+  @@index([invoiceDate])
+  @@index([ym])
+  @@index([supplier])
+  @@index([materialName])
+  @@index([materialCode])
+  @@index([invoiceNo])
+  /// NC 发票行唯一键：整月替换时按它去重，将来改增量 upsert 也靠它定位。
+  @@unique([ncPk, ncLine])
+  @@map("purchase_invoice")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 标准知识库（2026-11-29 从老采购中心迁移）
+//
+// 126 条原材料标准，每条对应一份原件（9 份 PDF/扫描件，多条标准引用同一份
+// 文件的指定页）。raw_vision_output 是视觉解析落库的 JSON 原文（含牌号对象、
+// 化学成分/粒度表），详情页优先用它渲染，解析失败退回 chem_composition 纯文本。
+// 按 ADR-003 不用 Json 类型，存 String，读写时显式序列化。
+// ─────────────────────────────────────────────────────────────────────────────
+
+model MaterialStandard {
+  /// 沿用老库 id
+  id              Int    @id
+  standardNo      String @default("") @map("standard_no")
+  materialName    String @map("material_name")
+  /// 牌号（部分标准为空）
+  grade           String @default("")
+  /// 品类：焊条 / 药芯焊丝
+  category        String @default("")
+  /// 子类：铁合金 / 化工原料 / 矿石 / 钛系列 …
+  subcategory     String @default("")
+  /// active（生效中）/ superseded（已废止）
+  status          String @default("active")
+  /// 被替代的标准号（版本沿革）
+  replaces        String @default("")
+  effectiveDate   String @default("") @map("effective_date")
+  updatedAt       String @default("") @map("updated_at")
+  applicableScope String @default("") @map("applicable_scope")
+  remark          String @default("")
+  mechanical      String @default("")
+  tolerance       String @default("")
+  dimension       String @default("")
+  otherIndicators String @default("") @map("other_indicators")
+  /// 化学成分表纯文本（视觉解析失败时的兜底）
+  chemComposition String @default("") @map("chem_composition")
+  particleSize    String @default("") @map("particle_size")
+  /// 视觉解析 JSON 原文
+  rawVisionOutput String @default("") @map("raw_vision_output")
+  /// 指向 standard_doc.id
+  docId           Int?   @map("doc_id")
+  /// 原件页码
+  docPage         String @default("") @map("doc_page")
+
+  @@index([materialName])
+  @@index([category])
+  @@index([subcategory])
+  @@index([status])
+  @@map("material_standard")
+}
+
+/// 标准原件（PDF / 扫描件）。filename 是相对 uploads/ 的路径。
+model StandardDoc {
+  id           Int    @id
+  title        String @default("")
+  filename     String @default("")
+  originalName String @default("") @map("original_name")
+  uploadedAt   String @default("") @map("uploaded_at")
+  sha256       String @default("")
+
+  @@map("standard_doc")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 台账：合同 / 发票 / 归档附件（2026-11-29 从老采购中心生产库迁移）
+//
+// 金额存「分」用 BigInt：实测发票有 9,858 行带小数、单张最大 3,267 万元
+// （= 3.27e9 分，超 Prisma Int 的 32 位上限 2.15e9），合同 182 行带小数、
+// 单份最大 5,000 万元。SQLite 底层是 64 位整数，BigInt 才是对的类型。
+//
+// ⛔ 不迁 `tax` 列：实测合同 8,138/8,138 行的 tax 恒等于 amount（桥把
+//    ntotaltaxmny 标成「税额」，实际是价税合计本币），老版的 CSV 导出也不导它。
+// ⛔ 不迁部门过滤：老版口径是两个部门 pk（`LEDGER_DEPT_PKS`）全部计入，
+//    库里也只有这两个部门，所以新库不再保留 dept 条件。
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// 合同台账。`billcode` 有 30 个重复（一个合同号多行），所以主键用 NC 的 `pk`。
+model LedgerContract {
+  pk          String @id
+  billcode    String @default("")
+  /// 签订日期时间原文（YYYY-MM-DD HH:mm:ss），展示时只取前 10 位
+  makedate    String @default("")
+  /// 合同名称
+  name        String @default("")
+  amountCents BigInt @map("amount_cents")
+  /// NC 状态码：0 自由 / 1 生效 / 2 审批中 / 3 审批通过（4/5/6 尚未定名，原样保留）
+  statusCode  String @default("") @map("status_code")
+  vendorPk    String @default("") @map("vendor_pk")
+  vendorName  String @default("") @map("vendor_name")
+  deptPk      String @default("") @map("dept_pk")
+  /// 会计期间 YYYY-MM
+  month       String @default("")
+  syncedAt    String @default("") @map("synced_at")
+  makerPk     String @default("") @map("maker_pk")
+  makerName   String @default("") @map("maker_name")
+  makerCode   String @default("") @map("maker_code")
+  /// 付款条件原文
+  payTerm     String @default("") @map("pay_term")
+  buyMethod   String @default("") @map("buy_method")
+  /// 付款协议原文
+  payProtocol String @default("") @map("pay_protocol")
+
+  @@index([month])
+  @@index([billcode])
+  @@index([vendorName])
+  @@index([makedate])
+  @@map("ledger_contract")
+}
+
+/// 发票台账。`billcode` 唯一（20,646 行无重复）。
+model LedgerInvoice {
+  pk           String @id
+  billcode     String @default("")
+  /// 开票日期时间原文
+  billdate     String @default("")
+  amountCents  BigInt @map("amount_cents")
+  /// 0 自由 / 2 正在审批 / 3 审批通过
+  statusCode   String @default("") @map("status_code")
+  supplierPk   String @default("") @map("supplier_pk")
+  supplierName String @default("") @map("supplier_name")
+  /// 币种，实测全部「人民币」
+  currency     String @default("")
+  buyMethod    String @default("") @map("buy_method")
+  month        String @default("")
+  syncedAt     String @default("") @map("synced_at")
+  bizPk        String @default("") @map("biz_pk")
+  bizName      String @default("") @map("biz_name")
+  bizCode      String @default("") @map("biz_code")
+  deptPk       String @default("") @map("dept_pk")
+
+  @@index([month])
+  @@index([billcode])
+  @@index([supplierName])
+  @@index([billdate])
+  @@map("ledger_invoice")
+}
+
+/// 归档附件。`relPath` 是相对 uploads/ 的路径，文件本体在生产的
+/// `data/uploads/ledger/{contracts,invoices}/…`，迁移时没有拷过来。
+model LedgerAttachment {
+  id           Int    @id @default(autoincrement())
+  /// contract / invoice
+  kind         String @default("")
+  billcode     String @default("")
+  relPath      String @map("rel_path")
+  fileName     String @default("") @map("file_name")
+  ext          String @default("")
+  size         Int    @default(0)
+  sha256       String @default("")
+  /// manual（人工上传）/ mail（邮件认领）
+  source       String @default("")
+  mailId       Int?   @map("mail_id")
+  uploaderId   Int?   @map("uploader_id")
+  uploaderName String @default("") @map("uploader_name")
+  createdAt    String @default("") @map("created_at")
+
+  @@index([billcode])
+  @@index([kind])
+  @@map("ledger_attachment")
+}
+
+/// 市场行情日点：报表中心「日报」的唯一数据源。
+///
+/// 老项目分 spot_quotes（现货 + 库存混在一张）与 futures_quotes 两张表，
+/// 这里合成一张：按 (日期, 板块, 品种) 唯一。现货与期货的差别用字段有无表达，
+/// 不靠表分家 —— 日报页四块读同一份行，卡片/表格/合计才不会各说各话。
+///
+/// ⛔ prevPrice 只做兜底：读取层以「同品种上一条更早日期」为准（老项目 2026-10-23
+///    补过这个坑：某品种停更 76 天后恢复，前端把两个月前那条当成「昨日」，
+///    涨跌算成 ▲200）。抓到当天就落 prevPrice，历史行由读取层推导。
+model MarketQuote {
+  id        String @id @default(cuid())
+  /// 业务日 YYYY-MM-DD（中国时区，不用本机时区）
+  quoteDate String @map("quote_date")
+  /// 板块：有色现货 / 钢铁原料 / 期货行情 / 库存速览
+  category  String
+  /// 展示名：铜 / 铝 / 钢坯 / 螺纹钢主连 …
+  name      String
+  /// 期货合约代码（RB0 / J0 / I0），现货为空
+  code      String @default("")
+  /// 规格或来源说明：Q235 方坯 / 青岛港 60.8%PB粉 / 区间 100710—101200
+  spec      String @default("")
+  price     Float
+  /// 上一交易日值；期货是昨结算价，现货是当日价减涨跌额
+  prevPrice Float  @default(0) @map("prev_price")
+  /// 涨跌幅（%）：期货按昨结算价算，现货按 prevPrice 算
+  changePct Float  @default(0) @map("change_pct")
+  /// 计入单位：报价元/吨，库存吨
+  unit      String @default("元/吨")
+  /// 抓取来源：eastmoney / ccmn / steelhome / manual
+  source    String @default("")
+  updatedAt String @default("") @map("updated_at")
+
+  @@unique([quoteDate, category, name])
+  @@index([category, name, quoteDate])
+  @@map("market_quote")
+}
+
+/// 单品库存日快照：日报「库存速览」的「昨日」从这里取。
+///
+/// ⛔ 为什么不用 inventory_day_total：那张表只存 kind+日期 的总量，
+///    「H08A 今天 738.9、昨天 741.2」这种单品增减它答不了。
+/// ⛔ 为什么不全表 500 行都攒：日报只用 H08A / H08A(Y) 两个品种，
+///    全表日增 500 行换不来当期收益；要扩品种改 lib/inventory-quote.ts 的
+///    DAILY_QUOTE_CODES 即可，表结构不用动。
+/// 口径：qty_kg 与 inventory_item.qty_kg 同源（现存量-常规），
+///    含留货的 qty_total_kg 一并留档但不参与日报计算。
+model InventoryItemDay {
+  id         String @id @default(cuid())
+  kind       String @default("raw")
+  code       String
+  snapDate   String @map("snap_date")
+  qtyKg      Int    @default(0) @map("qty_kg")
+  qtyTotalKg Int    @default(0) @map("qty_total_kg")
+
+  @@unique([kind, code, snapDate])
+  @@index([snapDate])
+  @@map("inventory_item_day")
+}

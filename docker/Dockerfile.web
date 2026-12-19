@@ -1,0 +1,73 @@
+# 物资采购中心 · 生产镜像（Next 全栈一体，单容器）
+#
+# 构建上下文必须是仓库根目录：
+#   docker build -f docker/Dockerfile.web -t pcn-web .
+#
+# 用 Next 的 standalone 产物：它按实际 import 裁剪 node_modules，
+# 本地实测 134M（含 Prisma 查询引擎），比全量依赖树的 1.1G 小一个量级。
+#
+# ⛔ 两个必须一起满足的前提，少一个运行时就会崩：
+#   1. static 与 public 不在 standalone 里，要单独拷到 apps/web 下；
+#   2. build 阶段必须装 openssl，否则 prisma generate 会产出
+#      debian-openssl-1.1.x 的引擎，bookworm 上找不到 3.0.x 那个。
+
+FROM node:22-bookworm-slim AS base
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+RUN corepack enable
+WORKDIR /repo
+
+# 只先拷清单：依赖没变时这层命中缓存，改业务代码不用重装。
+FROM base AS deps
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY packages/contracts/package.json packages/contracts/
+COPY apps/web/package.json apps/web/
+RUN pnpm install --frozen-lockfile
+
+FROM deps AS build
+# openssl 决定 Prisma 生成哪个平台的引擎，缺了会退到 1.1.x。
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl \
+ && rm -rf /var/lib/apt/lists/*
+ENV PRISMA_CLI_BINARY_TARGETS=debian-openssl-3.0.x
+COPY . .
+# prisma generate 必须在 next build 之前：路由里 import 的就是生成出来的 client。
+RUN pnpm -F @pcn/contracts build \
+ && pnpm -F @pcn/web exec prisma generate \
+ && pnpm -F @pcn/web build \
+ && node scripts/prepare-standalone.mjs \
+ && find /repo/apps/web/.next/standalone -path '*/@prisma/client/runtime/*wasm-base64*' \
+      ! -name '*sqlite*' -type f -delete
+# ⛔ 上面这行删 Prisma client 里 5 种数据库的 wasm 引擎（js/mjs 双份，共 16 文件 ~43MB）。
+# 本项目只用 SQLite，且没开 driverAdapters/queryCompiler preview —— 运行时走 native
+# libquery_engine-debian-openssl-3.0.x.so.node，实测进程 fd 不加载任何 wasm。
+# 必须在 build 阶段删（standalone 产物本身瘦身）；runner 阶段跨层删不减镜像体积。
+
+FROM node:22-bookworm-slim AS runner
+# Prisma 查询引擎要 openssl；tzdata 是时区用的 —— slim 默认不带，
+# 缺了它 TZ=Asia/Shanghai 是空设置，按月聚合会按 UTC 切。
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      openssl ca-certificates tzdata \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+ENV TZ=Asia/Shanghai
+# ⛔ 绝对路径：相对路径会按构建期的 schema 位置解析，容器里指向不存在的目录。
+ENV DATABASE_URL="file:/app/apps/web/data/app.db"
+
+# standalone 自带裁剪过的 node_modules（含 Prisma 引擎的 .node）。
+# static / public 与 prisma CLI 闭包都由 scripts/prepare-standalone.mjs 拷进 standalone，
+# 这里整目录拷一次（CLI 供启动时自动建表用）。
+COPY --from=build /repo/apps/web/.next/standalone ./
+# schema 很小，留着便于在容器里手工跑 prisma 命令 + 启动自动建表。
+COPY --from=build /repo/apps/web/prisma ./apps/web/prisma
+# 启动入口：安全闸 → db push 自动建表 → 起服务。
+COPY scripts/docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN chmod +x /app/docker-entrypoint.sh
+
+EXPOSE 3000
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
