@@ -6,6 +6,8 @@ import { Chart as Chart27 } from "@/components/blocks/chart-27/components/chart"
 import { Chart as Chart6 } from "@/components/blocks/chart-6/components/chart"
 import { TreasuryGridView as DataGrid2 } from "@/components/blocks/data-grid-expansion-2/components/data-grid-view"
 import { MostCalledAgents } from "@/components/blocks/dashboard-4/components/dashboard"
+import { SupplyStarMap } from "@/components/blocks/flow-4/components/supply-star-map"
+import { AnalysisTabs } from "@/features/purchase-analysis/analysis-tabs"
 import { toCategoryPeriods, toChart6Data, toKpiPeriods, toMethodLines, toSupplierRows } from "@/features/purchase-analysis/adapters"
 import { YearFilter } from "@/features/purchase-analysis/year-filter"
 import { getPurchaseAnalysis } from "@/lib/purchase-analysis"
@@ -22,9 +24,18 @@ export const metadata: Metadata = {
 export default async function PnlPage({
   searchParams,
 }: {
-  searchParams: Promise<{ year?: string }>
+  searchParams: Promise<{ year?: string; view?: string }>
 }) {
-  const { year } = await searchParams
+  const { year, view } = await searchParams
+  // 供应星图视图：整块 flow-4 画布（自带周期切换/面包屑/KPI 行），不取报表数据。
+  if (view === "starmap") {
+    return (
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-3">
+        <AnalysisTabs active="starmap" />
+        <SupplyStarMap />
+      </div>
+    )
+  }
   const data = await getPurchaseAnalysis(year).catch(() => null)
 
   if (!data) {
@@ -37,6 +48,7 @@ export default async function PnlPage({
 
   return (
     <div className="flex w-full flex-1 flex-col items-start gap-4">
+      <AnalysisTabs active="report" year={year} />
       <Chart1
         {...toKpiPeriods(data)}
         title="采购概览"
