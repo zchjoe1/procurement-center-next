@@ -31,6 +31,11 @@ const supplier: Supplier = {
   address: "辽宁省锦州市",
   materials: "钛铁",
   createdAt: "2026-12-07T00:00:00.000Z",
+  yearSupplyCents: 0,
+  yearInvoiceCount: 0,
+  yearMaterials: [],
+  yearMaterialAmounts: [],
+  yearTotals: [],
   certs: [],
   visits: [],
 }

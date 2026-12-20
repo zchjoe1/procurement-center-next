@@ -290,8 +290,10 @@ export function AuditGridView({
   onCancelEntry,
 }: AuditGridViewProps) {
   const newEntryRef = useRef<HTMLButtonElement>(null)
+  // 供应商页默认按资质张数降序（与列表的「数据丰富度优先」顺序一致），
+  // 表头显示排序箭头，点其他列可切换。
   const [sorting, setSorting] = useState<SortingState>(
-    supplierView ? [] : [{ id: "time", desc: true }]
+    supplierView ? [{ id: "cert", desc: true }] : [{ id: "time", desc: true }]
   )
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>(DEFAULT_VISIBILITY)
@@ -317,8 +319,8 @@ export function AuditGridView({
   const ruleCount = countFilterRules(query)
   const actorCount = new Set(gridEvents.map((event) => event.actorId)).size
   const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id])
-  const showBulkBar =
-    selectedIds.length > 0 && (!supplierView || (!showCards && !isMobile))
+  // 供应商页已去掉复选框列，台账页仍靠勾选驱动批量条。
+  const showBulkBar = !supplierView && selectedIds.length > 0
   const unreviewedSelected = selectedEvents.filter(
     (event) => !event.reviewedBy
   ).length
@@ -376,7 +378,7 @@ export function AuditGridView({
     // Pinning as an ordering lock only; the sticky affordance stays off.
     initialState: {
       columnPinning: {
-        start: supplierView ? ["select"] : ["select", "time"],
+        start: supplierView ? [] : ["select", "time"],
         end: ["actions"],
       },
     },

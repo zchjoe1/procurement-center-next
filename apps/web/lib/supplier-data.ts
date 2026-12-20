@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client"
 
 import { prisma } from "@/lib/db"
+import { ensureRecentInvoiceSuppliers } from "@/lib/supplier-auto-import"
+import { getSupplierAliasMap } from "@/lib/supplier-alias"
 import { certNoOf } from "@/lib/supplier-certs"
 
 /**
@@ -54,6 +56,16 @@ export interface SupplierRecord {
   version: number
   /** 建档时间（ISO）；历史数据是 2026-12-07 基线，不是真实建档日 */
   createdAt: string
+  /** 今年采购发票价税合计（分），按 purchase_invoice.ym 会计期间汇总 */
+  yearSupplyCents?: number
+  /** 今年采购发票张数（按 invoice_no 去重） */
+  yearInvoiceCount?: number
+  /** 今年供应过的材料名（按金额降序、去重）；无发票时为空数组 */
+  yearMaterials?: string[]
+  /** 今年各材料采购额（分），与 yearMaterials 同序 */
+  yearMaterialAmounts?: { name: string; cents: number }[]
+  /** 近 5 年（含今年）逐年供货额（分），年份倒序；无发票年份为 0 */
+  yearTotals?: { year: number; cents: number }[]
 }
 
 export interface SupplierDetails {
@@ -123,6 +135,7 @@ export interface SupplierCoverage {
  * 全部直读库，不用估算；定点判定沿用 supplier.status（与档案页一致）。
  */
 export async function getSupplierCoverage(): Promise<SupplierCoverage> {
+  await ensureRecentInvoiceSuppliers()
   const [suppliers, docs, visits] = await Promise.all([
     prisma.supplier.findMany({
       select: { id: true, name: true, status: true, category: true, address: true, contact: true },
@@ -223,8 +236,117 @@ async function findSuppliersForRead() {
   return rows.map((row) => ({ ...row, version: 0, createdAt: null }))
 }
 
+const INVOICE_BASE_FILTER =
+  "(COALESCE(src,'') != 'nc' OR COALESCE(nc_status,'') IN ('2','3'))"
+
+/**
+ * 今年按供应商汇总的采购发票金额（价税合计，分）与发票张数。
+ * 口径与采购分析「供应商 TOP」一致：purchase_invoice、BASE_FILTER、ym 前缀。
+ * 按供应商名精确匹配（与考察记录同规则）；发票表里查不到名称的档案记 0。
+ * 生产库若还没同步发票表/列，降级为空（金额显示「—」），不拖垮供应商页。
+ */
+async function getYearSupplyBySupplier(year: number) {
+  type YearSupply = {
+    cents: number
+    docs: number
+    materials: string[]
+    materialAmounts: { name: string; cents: number }[]
+    totals: { year: number; cents: number }[]
+  }
+  const empty = new Map<string, YearSupply>()
+  const firstYear = year - 4
+  const blankTotals = () =>
+    Array.from({ length: 5 }, (_, i) => ({ year: year - i, cents: 0 }))
+  try {
+    const [sums, materialRows, yearRows, aliasMap] = await Promise.all([
+      prisma.$queryRawUnsafe<
+        { name: string; cents: bigint | number; docs: bigint | number }[]
+      >(
+        `SELECT supplier AS name, SUM(total_amount_cents) AS cents,
+                COUNT(DISTINCT invoice_no) AS docs
+           FROM purchase_invoice
+          WHERE ${INVOICE_BASE_FILTER} AND ym LIKE ? AND supplier <> ''
+          GROUP BY supplier`,
+        `${year}-%`
+      ),
+      prisma.$queryRawUnsafe<
+        { name: string; material: string; cents: bigint | number }[]
+      >(
+        `SELECT supplier AS name, material_name AS material,
+                SUM(total_amount_cents) AS cents
+           FROM purchase_invoice
+          WHERE ${INVOICE_BASE_FILTER} AND ym LIKE ? AND supplier <> ''
+            AND material_name <> ''
+          GROUP BY supplier, material_name
+          ORDER BY cents DESC`,
+        `${year}-%`
+      ),
+      prisma.$queryRawUnsafe<
+        { name: string; year: string; cents: bigint | number }[]
+      >(
+        `SELECT supplier AS name, substr(ym, 1, 4) AS year,
+                SUM(total_amount_cents) AS cents
+           FROM purchase_invoice
+          WHERE ${INVOICE_BASE_FILTER} AND supplier <> ''
+            AND substr(ym, 1, 4) BETWEEN ? AND ?
+          GROUP BY supplier, substr(ym, 1, 4)`,
+        String(firstYear),
+        String(year)
+      ),
+      getSupplierAliasMap(),
+    ])
+    // 别名优先：发票抬头先归到绑定的档案供应商；未绑定的按原名。
+    const canonical = (name: string) => aliasMap.get(name) ?? name
+    const ensureEntry = (key: string): YearSupply => {
+      let entry = map.get(key)
+      if (!entry) {
+        entry = {
+          cents: 0,
+          docs: 0,
+          materials: [],
+          materialAmounts: [],
+          totals: blankTotals(),
+        }
+        map.set(key, entry)
+      }
+      return entry
+    }
+    const map = new Map<string, YearSupply>()
+    for (const row of sums) {
+      const entry = ensureEntry(canonical(row.name))
+      entry.cents += Number(row.cents ?? 0)
+      entry.docs += Number(row.docs ?? 0)
+    }
+    for (const row of materialRows) {
+      const entry = ensureEntry(canonical(row.name))
+      const cents = Number(row.cents ?? 0)
+      const existing = entry.materialAmounts.find((item) => item.name === row.material)
+      if (existing) {
+        existing.cents += cents
+      } else {
+        entry.materials.push(row.material)
+        entry.materialAmounts.push({ name: row.material, cents })
+      }
+    }
+    for (const row of yearRows) {
+      const entry = ensureEntry(canonical(row.name))
+      const slot = entry.totals.find((item) => String(item.year) === row.year)
+      if (slot) slot.cents += Number(row.cents ?? 0)
+    }
+    return map
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!isMissingColumnError(error) && !/no such table|no such column/i.test(message)) {
+      throw error
+    }
+    return empty
+  }
+}
+
 export async function getSupplierInitial(): Promise<SupplierInitial> {
-  const [suppliers, docs, visits] = await Promise.all([
+  await ensureRecentInvoiceSuppliers()
+  const supplyYear = new Date().getFullYear()
+  const [suppliers, docs, visits, yearSupply] = await Promise.all([
     findSuppliersForRead(),
     // 资质数取所有有效 cert（到期日可为空）；到期预警才需要到期日。
     prisma.supplierDoc.findMany({
@@ -250,6 +372,7 @@ export async function getSupplierInitial(): Promise<SupplierInitial> {
         rating: true,
       },
     }),
+    getYearSupplyBySupplier(supplyYear),
   ])
 
   const certBySupplier = new Map<number, { count: number; expiring: number }>()
@@ -305,6 +428,11 @@ export async function getSupplierInitial(): Promise<SupplierInitial> {
       expiringSoon: cert.expiring,
       version: s.version,
       createdAt: s.createdAt ? s.createdAt.toISOString() : "",
+      yearSupplyCents: yearSupply.get(s.name)?.cents ?? 0,
+      yearInvoiceCount: yearSupply.get(s.name)?.docs ?? 0,
+      yearMaterials: yearSupply.get(s.name)?.materials ?? [],
+      yearMaterialAmounts: yearSupply.get(s.name)?.materialAmounts ?? [],
+      yearTotals: yearSupply.get(s.name)?.totals ?? [],
     }
   })
 

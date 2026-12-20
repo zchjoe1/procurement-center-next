@@ -203,3 +203,91 @@ export async function PATCH(
     { headers: NO_STORE }
   )
 }
+
+/**
+ * 删除供应商档案（管理员 + 写开关）。
+ *
+ * 只允许删除没有资质证件、没有考察记录的目录项（如自动补入的近三年开票抬头空壳）。
+ * 有关联记录时 409 拒绝并说明原因，不做连带删除；发票 purchase_invoice 独立存储不受影响，
+ * 删除后这些发票只是回到未关联状态。同事务清掉别名绑定并写审计。
+ */
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const denied = await requireAdmin(request)
+  if (denied) return denied
+
+  if (!writesEnabled()) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "供应商删除功能尚未开启（需设置 ALLOW_SUPPLIER_WRITES=1）",
+      },
+      { status: 503, headers: NO_STORE }
+    )
+  }
+
+  const id = Number((await params).id)
+  if (!Number.isInteger(id) || id <= 0) {
+    return NextResponse.json(
+      { ok: false, error: "供应商 id 不合法" },
+      { status: 400, headers: NO_STORE }
+    )
+  }
+
+  const existing = await prisma.supplier.findUnique({ where: { id } })
+  if (!existing) {
+    return NextResponse.json(
+      { ok: false, error: "供应商不存在" },
+      { status: 404, headers: NO_STORE }
+    )
+  }
+
+  const actor = await getSessionUser(
+    tokenFromCookie(request.headers.get("cookie"))
+  )
+  if (!actor) {
+    return NextResponse.json(
+      { ok: false, error: "未登录" },
+      { status: 401, headers: NO_STORE }
+    )
+  }
+
+  const [docCount, visitCount] = await Promise.all([
+    prisma.supplierDoc.count({ where: { supplierId: id } }),
+    prisma.supplierVisit.count({ where: { supplier: existing.name } }),
+  ])
+  if (docCount > 0 || visitCount > 0) {
+    const parts = [
+      docCount > 0 ? `${docCount} 张资质` : null,
+      visitCount > 0 ? `${visitCount} 份考察报告` : null,
+    ].filter(Boolean)
+    return NextResponse.json(
+      {
+        ok: false,
+        error: `该供应商关联 ${parts.join("、")}，不能删除；请先处理这些记录`,
+      },
+      { status: 409, headers: NO_STORE }
+    )
+  }
+
+  const before = snapshot(existing)
+  await prisma.$transaction(async (tx) => {
+    await tx.supplierAlias.deleteMany({ where: { supplierId: id } })
+    await tx.auditLog.create({
+      data: {
+        entity: "supplier",
+        entityId: String(id),
+        action: "delete",
+        actorId: actor.id,
+        actorName: actor.name || actor.username,
+        before: JSON.stringify(before),
+        after: JSON.stringify({}),
+      },
+    })
+    await tx.supplier.delete({ where: { id } })
+  })
+
+  return NextResponse.json({ ok: true }, { headers: NO_STORE })
+}

@@ -6,6 +6,16 @@ import { Toaster } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import * as z from "zod"
 
+// event-sheet 用 useRouter().refresh() 在删改后刷新；测试里没有 App Router。
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    refresh: vi.fn(),
+    push: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn(),
+  }),
+}))
+
 import { USER } from "@/components/app-shell/data"
 import { requestOpen } from "@/components/app-shell/open-requests"
 import { MONTHS as CASH_MONTHS } from "@/features/cash-flow/components/data"

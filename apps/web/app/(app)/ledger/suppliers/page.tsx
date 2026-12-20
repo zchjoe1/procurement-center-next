@@ -3,6 +3,7 @@ import { cookies } from "next/headers"
 
 import { getNavItem } from "@/components/app-shell/data"
 import { SupplierCoveragePanel } from "@/features/suppliers/supplier-coverage"
+import { SupplierHealthStrip } from "@/features/suppliers/supplier-health-strip"
 import { SupplierKpiCards } from "@/features/suppliers/supplier-kpi-cards"
 import { SupplierGapsPanel } from "@/features/suppliers/supplier-gaps"
 import { SupplierAuditLog } from "@/features/transactions/components/supplier-audit-log"
@@ -43,10 +44,18 @@ export default async function SuppliersPage() {
         <SupplierAuditLog
           events={events}
           canEditSupplier={canEditSupplier}
-          signalModules={{
-            left: <SupplierCoveragePanel data={coverage} />,
-            right: <SupplierGapsPanel data={coverage} />,
-          }}
+          summaryStrip={
+            <SupplierHealthStrip data={coverage} stats={initial.stats}>
+              <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-5">
+                <div className="min-w-0 @4xl:col-span-3">
+                  <SupplierCoveragePanel data={coverage} />
+                </div>
+                <div className="min-w-0 @4xl:col-span-2">
+                  <SupplierGapsPanel data={coverage} />
+                </div>
+              </div>
+            </SupplierHealthStrip>
+          }
         />
       </div>
     </>

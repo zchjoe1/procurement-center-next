@@ -73,9 +73,12 @@ export function AppShell({
             the layout. Focus scroll padding: on html for the document, on
             this box from md up (scroll-pt-16 / scroll-pb-10 mirror the html
             values for the 48px sticky header and the 40px foot shade). */}
+        {/* md:[scrollbar-gutter:stable]：始终预留滚动条槽位，非悬浮滚动条
+            （Windows Chrome / Mac“总是显示滚动条”）下切页时滚动条有无
+            不再改变顶栏宽度，居中 tab 组不会左右跳 7–8px。 */}
         <div
           ref={scrollerRef}
-          className="flex flex-1 flex-col md:min-h-0 md:overflow-y-auto md:overflow-x-clip md:overscroll-x-none md:scroll-pt-16 md:scroll-pb-10"
+          className="flex flex-1 flex-col md:min-h-0 md:overflow-y-auto md:overflow-x-clip md:overscroll-x-none md:scroll-pt-16 md:scroll-pb-10 md:[scrollbar-gutter:stable]"
         >
           <AppHeader actions={actions} role={role} />
           <div className="flex flex-1 flex-col p-4">{children}</div>
