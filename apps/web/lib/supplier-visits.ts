@@ -45,6 +45,13 @@ export interface VisitListStats {
   photoTotal: number
   /** 新版没有供应商申请流程，此值恒为 0，卡片上要标注 */
   pendingApplications: number
+  /** 有考察报告的供应商家数（去重） */
+  coveredSuppliers: number
+  /** 最近一篇考察的日期与供应商；库里没有报告时为空串 */
+  latestVisitDate: string
+  latestVisitSupplier: string
+  /** 最近一篇考察距今天数（按日期差向下取整）；无报告为 null */
+  latestVisitGapDays: number | null
 }
 
 export interface VisitListData {
@@ -207,6 +214,13 @@ export async function getVisitList(): Promise<VisitListData> {
     visitTotal: visits.length,
     photoTotal: photoGroups.reduce((sum, group) => sum + group._count._all, 0),
     pendingApplications: 0,
+    coveredSuppliers: new Set(visits.map((visit) => visit.supplier)).size,
+    latestVisitDate: rows[0]?.visitDate ?? "",
+    latestVisitSupplier: rows[0]?.supplier ?? "",
+    latestVisitGapDays:
+      rows[0]?.visitDate && !Number.isNaN(Date.parse(rows[0].visitDate))
+        ? Math.max(0, Math.floor((now - Date.parse(rows[0].visitDate)) / 86_400_000))
+        : null,
   }
 
   return { stats, rows }

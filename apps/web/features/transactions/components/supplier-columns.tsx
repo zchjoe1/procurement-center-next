@@ -6,20 +6,17 @@
 import { type ReactNode } from "react"
 import { Badge } from "@/components/reui/badge"
 import { GradeBadge } from "@/features/suppliers/grade-badge"
+import { supplierInitialOf } from "@/features/suppliers/supplier-initial"
+import { supplierMaterialList } from "@/features/suppliers/supplier-materials"
 
 export { GradeBadge }
 
 import { type DataGridFeatures } from "@/components/reui/data-grid/data-grid"
 import { DataGridColumnHeader } from "@/components/reui/data-grid/data-grid-column-header"
-import {
-  DataGridTableRowSelect,
-  DataGridTableRowSelectAll,
-} from "@/components/reui/data-grid/data-grid-table"
 import { type ColumnDef } from "@tanstack/react-table"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import { type AuditEvent } from "./data"
-import { StopRowClick } from "./columns"
 
 /**
  * 供应商明细表列：沿用 solution-dev-ops-2 原生 DataGrid 列组件与版式，
@@ -39,34 +36,31 @@ function orDash(value: string | undefined | null) {
 export function createSupplierColumns(): ColumnDef<DataGridFeatures, AuditEvent>[] {
   return [
     {
-      id: "select",
-      header: () => <DataGridTableRowSelectAll />,
-      cell: ({ row }) => (
-        <StopRowClick>
-          <DataGridTableRowSelect row={row} />
-        </StopRowClick>
-      ),
-      size: 36,
-      enableSorting: false,
-      enableResizing: false,
-      enableHiding: false,
-      meta: { skeleton: <Skeleton className="size-4" /> },
-    },
-    {
       id: "name",
       accessorFn: (event) => event.supplier?.name ?? event.resource.name,
       header: ({ column }) => (
         <DataGridColumnHeader column={column} visibility />
       ),
-      cell: ({ row }) => (
-        <span
-          className="text-foreground block truncate text-sm font-medium"
-          title={row.original.supplier?.name ?? row.original.resource.name}
-        >
-          {row.original.supplier?.name ?? row.original.resource.name}
-        </span>
-      ),
-      size: 220,
+      cell: ({ row }) => {
+        const name = row.original.supplier?.name ?? row.original.resource.name
+        return (
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="border-border bg-muted text-muted-foreground flex size-7 flex-none items-center justify-center rounded-md border text-xs leading-none font-semibold"
+            >
+              {supplierInitialOf(name)}
+            </span>
+            <span
+              className="text-foreground block truncate text-sm font-medium"
+              title={name}
+            >
+              {name}
+            </span>
+          </span>
+        )
+      },
+      size: 264,
       enableHiding: false,
       meta: {
         headerTitle: "供应商",
@@ -153,27 +147,35 @@ export function createSupplierColumns(): ColumnDef<DataGridFeatures, AuditEvent>
       },
     },
     {
-      // 电话字段从未填过（269 家全空），整列零信息；换成本就有的供货物资。
+      // 与抽屉「供应材料 N 种」同口径：今年发票材料优先，其次档案登记。
       id: "materials",
-      accessorFn: (event) => event.supplier?.materials ?? "—",
+      accessorFn: (event) =>
+        supplierMaterialList(
+          event.supplier?.materials,
+          event.supplier?.yearMaterials
+        ).items.join("、") || "—",
       header: ({ column }) => (
         <DataGridColumnHeader column={column} visibility />
       ),
       cell: ({ row }) => {
-        const materials = row.original.supplier?.materials ?? "—"
+        const materials =
+          supplierMaterialList(
+            row.original.supplier?.materials,
+            row.original.supplier?.yearMaterials
+          ).items.join("、") || "—"
         return (
           <span
-            className="text-muted-foreground block max-w-32 truncate text-xs"
+            className="text-muted-foreground line-clamp-2 block text-xs leading-4"
             title={materials}
           >
             {materials}
           </span>
         )
       },
-      size: 116,
+      size: 156,
       enableSorting: false,
       meta: {
-        headerTitle: "供货物资",
+        headerTitle: "供应材料",
         skeleton: <Skeleton className="h-4 w-24" />,
       },
     },

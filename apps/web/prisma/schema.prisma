@@ -276,6 +276,19 @@ model Supplier {
   @@map("supplier")
 }
 
+/// 供应商开票抬头别名：母公司与代理/销售公司的发票抬头归并到同一档案供应商。
+/// alias 全局唯一；匹配时先查别名（alias→supplier），未命中再按供应商名精确匹配。
+model SupplierAlias {
+  id         Int      @id @default(autoincrement())
+  supplierId Int      @map("supplier_id")
+  /// 发票 purchase_invoice.supplier 里出现的抬头原文
+  alias      String   @unique
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([supplierId])
+  @@map("supplier_alias")
+}
+
 /// 通用审计日志：写操作留谁、何时、旧值与新值（JSON 原文）。
 /// 供应商编辑试点引入；资质上传、考察编辑等后续写操作直接复用。
 model AuditLog {

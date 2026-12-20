@@ -3,7 +3,6 @@
 import { usePathname, useRouter } from "next/navigation"
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { cn } from "cn"
 
 const TABS = [
   { value: "profile", label: "供应商档案", href: "/ledger/suppliers" },
@@ -40,7 +39,8 @@ export function SupplierTabs() {
 
   return (
     <Tabs value={active}>
-      <TabsList className={cn("w-max max-w-full flex-nowrap justify-start overflow-x-auto whitespace-nowrap")}>
+      {/* 桌面绝对居中：不要 max-w-full / overflow-x-auto —— 宽度被父级 shrink-to-fit 夹住时哪怕溢出 1px 也会在 Windows 下画出一条横向滚动条（tab 下方多一条东西）。 */}
+      <TabsList className="w-max flex-nowrap justify-start overflow-visible whitespace-nowrap">
         {TABS.map((tab) => (
           <TabsTrigger
             key={tab.value}

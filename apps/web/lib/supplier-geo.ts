@@ -56,11 +56,34 @@ const CITY: readonly (readonly [string, string])[] = [
 
 export type ResolveHow = "explicit" | "city" | "unknown" | "empty"
 
-/** 地址 → 省。判不出返回 null（不猜）。 */
+/** 省名后必须跟的行政区后缀：防止「北京路」「上海街」这类路名把省份劫走。 */
+const PROV_SUFFIX = /^(?:省|市|自治区|壮族|回族|维吾尔|特别行政区|）|\))/
+
+/**
+ * 地址 → 省。判不出返回 null（不猜）。
+ *
+ * explicit 的判定不是「整串包含省名」——那样「甘肃省金昌市金川区北京路」
+ * 会先命中「北京」被算成北京（2026-12-20 实测 2 家金川误挂北京）。
+ * 规则：省名出现在地址开头，或省名后紧跟省/市/自治区/特别行政区后缀；
+ * 多个候选取位置最靠前的。
+ */
 export function resolveProvince(address: string | null | undefined): { prov: string | null; how: ResolveHow } {
   const a = String(address ?? "").replace(/\s+/g, "")
   if (!a) return { prov: null, how: "empty" }
-  for (const [k, v] of PROV) if (a.includes(k)) return { prov: v, how: "explicit" }
+  let best: { index: number; prov: string } | null = null
+  for (const [k, v] of PROV) {
+    let from = 0
+    while (true) {
+      const i = a.indexOf(k, from)
+      if (i < 0) break
+      if (i === 0 || PROV_SUFFIX.test(a.slice(i + k.length))) {
+        if (!best || i < best.index) best = { index: i, prov: v }
+        break
+      }
+      from = i + 1
+    }
+  }
+  if (best) return { prov: best.prov, how: "explicit" }
   for (const [k, v] of CITY) if (a.includes(k)) return { prov: v, how: "city" }
   return { prov: null, how: "unknown" }
 }

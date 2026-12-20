@@ -57,7 +57,10 @@ function daysLeftOf(dateStr: string): number | null {
   return Math.ceil((t - Date.now()) / DAY_MS)
 }
 
-const CERT_NO = /(?:证书编号|统一社会信用代码)[：:]\s*([A-Za-z0-9-]+)/
+// 备注里的写法并不统一：可能带全/半角冒号、空格或没有冒号，也可能写「证书注册号」，
+// 编号里偶有空格（如「FM 70107」）。统一容忍这些写法，优先取最先出现的编号类字段。
+const CERT_NO =
+  /(?:证书编号|证书注册号|统一社会信用代码)[：:\s]*([A-Za-z0-9][A-Za-z0-9-]*(?:[ \t]+[A-Za-z0-9-]+)?)/
 
 export function certNoOf(note: string | null | undefined): string | null {
   const hit = String(note ?? "").match(CERT_NO)

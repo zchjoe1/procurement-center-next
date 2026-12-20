@@ -160,6 +160,16 @@ export type AuditEvent = {
     materials: string
     /** 建档时间（ISO）。历史数据是 2026-12-07 基线，不是真实建档日 */
     createdAt: string
+    /** 今年采购发票价税合计（分），按 purchase_invoice.ym 会计期间汇总 */
+    yearSupplyCents: number
+    /** 今年采购发票张数（按 invoice_no 去重） */
+    yearInvoiceCount: number
+    /** 今年供应过的材料名（按金额降序、去重）；无发票时为空数组 */
+    yearMaterials: string[]
+    /** 今年各材料采购额（分），与 yearMaterials 同序 */
+    yearMaterialAmounts: { name: string; cents: number }[]
+    /** 近 5 年（含今年）逐年供货额（分），年份倒序；无发票年份为 0 */
+    yearTotals: { year: number; cents: number }[]
     /** 未被替代的 cert 明细，与资质页同一口径 */
     certs: {
       id: number

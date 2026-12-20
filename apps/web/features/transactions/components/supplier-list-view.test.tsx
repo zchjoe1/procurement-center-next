@@ -96,7 +96,7 @@ async function renderSupplier() {
 }
 
 describe("供应商列表：中文标签、列与数据", () => {
-  it("区域/搜索/行复选框/列菜单/分页读屏标签为中文，列表显示完整", async () => {
+  it("区域/搜索/无复选框/列菜单/分页读屏标签为中文，列表显示完整", async () => {
     const { user } = await renderSupplier()
     const grid = screen.getByRole("region", { name: "供应商列表" })
     expect(screen.queryByRole("region", { name: "记录" })).not.toBeInTheDocument()
@@ -104,11 +104,11 @@ describe("供应商列表：中文标签、列与数据", () => {
       screen.getByRole("textbox", { name: "搜索供应商、联系人、地址" })
     ).toBeVisible()
 
-    const rowChecks = within(grid).getAllByRole("checkbox", { name: "选择该行" })
-    expect(rowChecks).toHaveLength(4)
+    // 2026-12-20：供应商页去掉勾选列——表格里不再有复选框或全选框。
+    expect(within(grid).queryAllByRole("checkbox")).toHaveLength(0)
     expect(
-      within(grid).getByRole("checkbox", { name: "选择本页全部" })
-    ).toBeInTheDocument()
+      within(grid).queryByRole("checkbox", { name: "选择本页全部" })
+    ).not.toBeInTheDocument()
     expect(
       within(grid).queryByRole("checkbox", { name: "Select row" })
     ).not.toBeInTheDocument()
@@ -179,11 +179,8 @@ describe("供应商列表：中文标签、列与数据", () => {
 
     await user.click(screen.getByRole("menuitemradio", { name: /^已定点/ }))
     await waitFor(() => {
-      expect(
-        screen.getAllByRole("checkbox", { name: "选择该行" })
-      ).toHaveLength(2)
+      expect(screen.getByText("锦州国泰实业有限公司")).toBeVisible()
     })
-    expect(screen.getByText("锦州国泰实业有限公司")).toBeVisible()
     expect(screen.queryByText("山西建元工贸有限公司")).not.toBeInTheDocument()
   })
 })
@@ -208,14 +205,12 @@ describe("供应商列表：卡片、选中态与空态", () => {
     expect(within(materialRow).getByText("已定点")).toBeVisible()
   })
 
-  it("列表选中→切卡片隐藏批量栏→切回列表保留选中；批量栏无 Mark reviewed", async () => {
+  it("供应商列表不渲染复选框与批量栏，切卡片再切回仍无勾选", async () => {
     const { user } = await renderSupplier()
-    const firstCheck = screen.getAllByRole("checkbox", { name: "选择该行" })[0]
-    await user.click(firstCheck)
-    expect(await screen.findByText("已选 1 项")).toBeVisible()
-    expect(screen.getByRole("button", { name: "复制编号" })).toBeVisible()
-    expect(screen.getByRole("button", { name: "导出" })).toBeVisible()
-    expect(screen.getByRole("button", { name: "清除选择" })).toBeVisible()
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0)
+    expect(screen.queryByText("已选 1 项")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "复制编号" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "清除选择" })).not.toBeInTheDocument()
     expect(screen.queryByText("Mark reviewed")).not.toBeInTheDocument()
     expect(screen.queryByText("1 selected")).not.toBeInTheDocument()
 
@@ -225,15 +220,11 @@ describe("供应商列表：卡片、选中态与空态", () => {
     expect(screen.queryByRole("button", { name: "导出" })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "列表视图" }))
-    const checks = await screen.findAllByRole("checkbox", { name: "选择该行" })
-    expect(checks).toHaveLength(4)
-    expect(checks[0]).toHaveAttribute("aria-checked", "true")
-    expect(screen.getByText("已选 1 项")).toBeVisible()
-
-    await user.click(screen.getByRole("button", { name: "清除选择" }))
     await waitFor(() => {
-      expect(screen.queryByText("已选 1 项")).not.toBeInTheDocument()
+      expect(screen.getByText(longName)).toBeVisible()
     })
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0)
+    expect(screen.queryByText("已选 1 项")).not.toBeInTheDocument()
   })
 
   it("搜索无结果时显示中文空态、无 Show 30d，清空筛选后恢复", async () => {
@@ -255,9 +246,8 @@ describe("供应商列表：卡片、选中态与空态", () => {
     await user.click(screen.getByRole("button", { name: "清空筛选" }))
     await waitFor(() => {
       expect(search).toHaveValue("")
-      expect(
-        screen.getAllByRole("checkbox", { name: "选择该行" })
-      ).toHaveLength(4)
+      expect(screen.getByText(longName)).toBeVisible()
+      expect(screen.queryAllByRole("checkbox")).toHaveLength(0)
     })
   })
 

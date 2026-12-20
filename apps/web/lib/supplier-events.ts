@@ -62,6 +62,11 @@ export function supplierToEvent(row: SupplierRecord, details?: SupplierDetails):
       address: row.address,
       materials: row.materials,
       createdAt: row.createdAt,
+      yearSupplyCents: row.yearSupplyCents ?? 0,
+      yearInvoiceCount: row.yearInvoiceCount ?? 0,
+      yearMaterials: row.yearMaterials ?? [],
+      yearMaterialAmounts: row.yearMaterialAmounts ?? [],
+      yearTotals: row.yearTotals ?? [],
       certs: (details?.certs ?? []).map((cert) => ({
         id: cert.id,
         type: cert.type,

@@ -1,18 +1,21 @@
 import type { ReactNode } from "react"
+import { Building2, Layers, ShieldCheck, TriangleAlert } from "lucide-react"
 
 import { Frame, FramePanel } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { Progress } from "@/components/ui/progress"
+import { cn } from "cn"
+
+import { KPI_TONE } from "./supplier-kpi-tone"
 import type { SupplierCoverage, SupplierStats } from "@/lib/supplier-data"
 
 /**
- * 供应商页顶部四张 KPI 卡（用户 2026-12-07 点头的版式）。
+ * 供应商页顶部四张 KPI 卡。
  *
- * 卡片外壳用 ReUI `Frame` + `FramePanel`（与 stats-12 的四卡栅格同一套原语，
- * 卡片外观不手绘）；内容按已批准渲染稿：小标签 → 主数字 → 脚注。
- *
- * 数字全部来自 getSupplierInitial() / getSupplierCoverage()，不写死：
- * 269 总数、129 定点、140 非定点、126 已分级（A42/B14/C70 + 未分级 143）、
- * 10 家资质覆盖（有效 24 张、已过期 2 张、共 26 张、3.7%）、140 家仅有名称。
+ * 卡片外壳用 ReUI `Frame` + `FramePanel`，标签行用 ReUI `IconTile`，
+ * 语义色与抽屉三卡共用 `KPI_TONE`（总数中性 / 已分级 info / 资质覆盖 success /
+ * 资料待完善 warning）。数字全部来自 getSupplierInitial() / getSupplierCoverage()，
+ * 不写死。
  */
 
 const GRADE_META = [
@@ -23,7 +26,7 @@ const GRADE_META = [
 
 function Footnote({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-auto flex min-w-0 flex-col gap-2 text-xs leading-5 text-muted-foreground tabular-nums">
+    <div className="mt-auto flex min-w-0 flex-col gap-2 text-xs leading-5 text-foreground/70 tabular-nums">
       {children}
     </div>
   )
@@ -31,18 +34,38 @@ function Footnote({ children }: { children: ReactNode }) {
 
 function KpiCard({
   label,
+  icon,
+  tone,
   value,
   children,
 }: {
   label: string
+  icon: ReactNode
+  tone: keyof typeof KPI_TONE
   value: ReactNode
   children: ReactNode
 }) {
+  const style = KPI_TONE[tone]
   return (
     <Frame dense>
-      <FramePanel className="flex h-full min-h-23 flex-col gap-2.5 px-4 py-3.5">
-        <span className="text-xs text-muted-foreground">{label}</span>
-        <span className="text-[21px] leading-none font-semibold tracking-tight tabular-nums @2xl:text-2xl">
+      <FramePanel
+        className={cn(
+          "flex h-full min-h-23 flex-col gap-2.5 px-4 py-3.5",
+          style.panel
+        )}
+      >
+        <span className="flex items-center gap-2 text-xs text-foreground/70">
+          <IconTile variant="soft" size="xs" className={style.tile}>
+            {icon}
+          </IconTile>
+          {label}
+        </span>
+        <span
+          className={cn(
+            "text-[21px] leading-none font-semibold tracking-tight tabular-nums @2xl:text-2xl",
+            style.ink
+          )}
+        >
           {value}
         </span>
         <Footnote>{children}</Footnote>
@@ -71,13 +94,23 @@ export function SupplierKpiCards({
   return (
     <div className="@container w-full">
       <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
-        <KpiCard label="供应商总数" value={stats.total}>
+        <KpiCard
+          label="供应商总数"
+          icon={<Building2 />}
+          tone="muted"
+          value={stats.total}
+        >
           <span>
             定点 {stats.designated} · 非定点 {nonDesignated}
           </span>
         </KpiCard>
 
-        <KpiCard label="已分级" value={graded}>
+        <KpiCard
+          label="已分级"
+          icon={<Layers />}
+          tone="info"
+          value={graded}
+        >
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             {GRADE_META.map((item) => {
               const count =
@@ -99,6 +132,8 @@ export function SupplierKpiCards({
 
         <KpiCard
           label="资质覆盖"
+          icon={<ShieldCheck />}
+          tone="success"
           value={
             <>
               {coverage.certCoverage}
@@ -109,16 +144,18 @@ export function SupplierKpiCards({
           <Progress
             value={certRate}
             aria-label="资质覆盖率"
-            className="h-1 [&_[data-slot=progress-indicator]]:bg-info [&>span:not([data-slot])]:hidden"
+            className="h-1 [&_[data-slot=progress-indicator]]:bg-success [&>span:not([data-slot])]:hidden"
           />
           <span>
-            有效 {stats.certDocs - stats.certExpired} 张 · 已过期 {stats.certExpired} 张 · 共{" "}
-            {stats.certDocs} 张 · 覆盖 {rateText}
+            有效 {stats.certDocs - stats.certExpired} 张 · 已过期 {stats.certExpired} 张 · 覆盖{" "}
+            {rateText}
           </span>
         </KpiCard>
 
         <KpiCard
           label="资料待完善"
+          icon={<TriangleAlert />}
+          tone="warning"
           value={
             <>
               {coverage.nameOnly}
