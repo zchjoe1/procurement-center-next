@@ -1,4 +1,5 @@
 import { NodeToolbar, Position } from "@xyflow/react"
+import { CopyIcon, ExternalLinkIcon, PencilIcon, TargetIcon, Trash2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
@@ -13,7 +14,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { IconPlaceholder } from "./icon-placeholder"
 
 import { SOURCE_LABEL, type SourceKey } from "./data"
 import { useMapActions } from "./map-actions"
@@ -58,12 +58,7 @@ export function NodeToolbarActions({
                 />
               }
             >
-              <IconPlaceholder
-                lucide="PencilIcon"
-                tabler="IconPencil"
-                hugeicons="PenIcon"
-                phosphor="PencilIcon"
-                remixicon="RiPencilLine"
+              <PencilIcon
                 aria-hidden="true"
               />
             </TooltipTrigger>
@@ -81,12 +76,7 @@ export function NodeToolbarActions({
                   />
                 }
               >
-                <IconPlaceholder
-                  lucide="TargetIcon"
-                  tabler="IconTarget"
-                  hugeicons="Target01Icon"
-                  phosphor="TargetIcon"
-                  remixicon="RiFocus3Line"
+                <TargetIcon
                   aria-hidden="true"
                 />
               </TooltipTrigger>
@@ -104,12 +94,7 @@ export function NodeToolbarActions({
                 />
               }
             >
-              <IconPlaceholder
-                lucide="CopyIcon"
-                tabler="IconCopy"
-                hugeicons="Copy01Icon"
-                phosphor="CopyIcon"
-                remixicon="RiFileCopyLine"
+              <CopyIcon
                 aria-hidden="true"
               />
             </TooltipTrigger>
@@ -127,12 +112,7 @@ export function NodeToolbarActions({
                   />
                 }
               >
-                <IconPlaceholder
-                  lucide="Trash2Icon"
-                  tabler="IconTrash"
-                  hugeicons="Delete02Icon"
-                  phosphor="TrashIcon"
-                  remixicon="RiDeleteBinLine"
+                <Trash2Icon
                   aria-hidden="true"
                 />
               </TooltipTrigger>
@@ -160,36 +140,21 @@ export function NodeMenuItems({
           could not do without towering over it. */}
       {source ? (
         <ContextMenuItem render={<a href="#" />}>
-          <IconPlaceholder
-            lucide="ExternalLinkIcon"
-            tabler="IconExternalLink"
-            hugeicons="LinkSquare01Icon"
-            phosphor="ArrowSquareOutIcon"
-            remixicon="RiExternalLinkLine"
+          <ExternalLinkIcon
             aria-hidden="true"
           />
           Open in {SOURCE_LABEL[source]}
         </ContextMenuItem>
       ) : null}
       <ContextMenuItem onClick={() => actions.inspect(id)}>
-        <IconPlaceholder
-          lucide="PencilIcon"
-          tabler="IconPencil"
-          hugeicons="PenIcon"
-          phosphor="PencilIcon"
-          remixicon="RiPencilLine"
+        <PencilIcon
           aria-hidden="true"
         />
         Open details
       </ContextMenuItem>
       {promotable ? (
         <ContextMenuItem onClick={() => actions.promote(id)}>
-          <IconPlaceholder
-            lucide="TargetIcon"
-            tabler="IconTarget"
-            hugeicons="Target01Icon"
-            phosphor="TargetIcon"
-            remixicon="RiFocus3Line"
+          <TargetIcon
             aria-hidden="true"
           />
           Make north star
@@ -197,12 +162,7 @@ export function NodeMenuItems({
       ) : null}
       <ContextMenuSeparator />
       <ContextMenuItem onClick={() => actions.duplicate(id)}>
-        <IconPlaceholder
-          lucide="CopyIcon"
-          tabler="IconCopy"
-          hugeicons="Copy01Icon"
-          phosphor="CopyIcon"
-          remixicon="RiFileCopyLine"
+        <CopyIcon
           aria-hidden="true"
         />
         Duplicate
@@ -213,12 +173,7 @@ export function NodeMenuItems({
           variant="destructive"
           onClick={() => actions.remove(id)}
         >
-          <IconPlaceholder
-            lucide="Trash2Icon"
-            tabler="IconTrash"
-            hugeicons="Delete02Icon"
-            phosphor="TrashIcon"
-            remixicon="RiDeleteBinLine"
+          <Trash2Icon
             aria-hidden="true"
           />
           Delete

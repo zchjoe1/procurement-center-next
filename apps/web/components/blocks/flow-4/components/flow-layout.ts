@@ -81,3 +81,45 @@ export function layoutMap<N extends Node, E extends Edge>(
     }
   })
 }
+
+/**
+ * Root-layer grid: the centre card (first in `nodes`) is centred over two
+ * columns of categories laid out row by row from their incoming order
+ * (1/3/5… left, 2/4/6… right). dagre puts a whole rank in one column, which
+ * pushed the 11 categories into a single strip that only fit at ~0.5x; the
+ * two-column opening view is placed here with the same visual result as the
+ * approved layout, while the drill-down layers stay on dagre.
+ */
+export const ROOT_GRID = {
+  cardWidth: 256,
+  cardHeight: 104,
+  gapX: 80,
+  gapY: 16,
+  gapTop: 32,
+} as const
+
+export function layoutRootMap<N extends Node>(nodes: N[]): N[] {
+  const [root, ...cats] = nodes
+  if (!root) return nodes
+
+  const { cardWidth, cardHeight, gapX, gapY, gapTop } = ROOT_GRID
+  const totalWidth = cardWidth * 2 + gapX
+  const top = cardHeight + gapTop
+  const positions = new Map<string, { x: number; y: number }>([
+    [root.id, { x: (totalWidth - cardWidth) / 2, y: 0 }],
+  ])
+
+  cats.forEach((node, index) => {
+    const col = index % 2
+    const row = Math.floor(index / 2)
+    positions.set(node.id, {
+      x: col === 0 ? 0 : cardWidth + gapX,
+      y: top + row * (cardHeight + gapY),
+    })
+  })
+
+  return nodes.map((node) => ({
+    ...node,
+    position: positions.get(node.id) ?? node.position,
+  }))
+}

@@ -11,6 +11,7 @@ import { AnalysisTabs } from "@/features/purchase-analysis/analysis-tabs"
 import { toCategoryPeriods, toChart6Data, toKpiPeriods, toMethodLines, toSupplierRows } from "@/features/purchase-analysis/adapters"
 import { YearFilter } from "@/features/purchase-analysis/year-filter"
 import { getPurchaseAnalysis } from "@/lib/purchase-analysis"
+import { getStarMapData } from "@/lib/star-map"
 
 const PAGE = getNavItem("/analysis/procurement")
 
@@ -29,10 +30,18 @@ export default async function PnlPage({
   const { year, view } = await searchParams
   // 供应星图视图：整块 flow-4 画布（自带周期切换/面包屑/KPI 行），不取报表数据。
   if (view === "starmap") {
+    // 供应星图数据走新库实时聚合（lib/star-map.ts），不再读静态快照。
+    const star = await getStarMapData().catch(() => null)
     return (
       <div className="flex min-h-0 w-full flex-1 flex-col gap-3">
         <AnalysisTabs active="starmap" />
-        <SupplyStarMap />
+        {star ? (
+          <SupplyStarMap data={star} />
+        ) : (
+          <div className="text-muted-foreground flex min-h-64 w-full items-center justify-center text-sm">
+            供应星图数据暂不可用（数据源连接失败）。
+          </div>
+        )}
       </div>
     )
   }

@@ -1,6 +1,7 @@
 "use client"
 
 import { type ReactNode } from "react"
+import { Triangle } from "lucide-react"
 import { type DataGridFeatures } from "@/components/reui/data-grid/data-grid"
 import { DataGridColumnHeader } from "@/components/reui/data-grid/data-grid-column-header"
 import { Badge } from "@/components/reui/badge"
@@ -46,14 +47,11 @@ const SEP = "border-e border-border/60"
 
 function Tri({ up }: { up: boolean }) {
   return (
-    <svg
-      viewBox="0 0 8 6"
-      className="size-1.5 shrink-0"
+    <Triangle
       aria-hidden="true"
-      fill="currentColor"
-    >
-      {up ? <path d="M4 0 8 6H0z" /> : <path d="M4 6 0 0h8z" />}
-    </svg>
+      strokeWidth={0}
+      className={`size-1.5 shrink-0 fill-current ${up ? "" : "rotate-180"}`}
+    />
   )
 }
 
@@ -318,13 +316,13 @@ export const quoteColumns: ColumnDef<DataGridFeatures, QuoteRow>[] = [
       // 两处打架比原来的误导更糟。
       const direction = directionOf(delta)
       return (
-        <span className="block h-7 w-full">
+        <div className="h-7 w-full">
           <Sparkline
             values={trend}
             up={direction === "up"}
             flat={direction === "flat"}
           />
-        </span>
+        </div>
       )
     },
     size: 176,

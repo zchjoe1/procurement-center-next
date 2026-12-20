@@ -1,6 +1,7 @@
 import { prisma } from "./db"
 import { bridgeGet } from "./nc-bridge"
 import { invalidatePurchaseAnalysis } from "./purchase-analysis"
+import { invalidateStarMap } from "./star-map"
 
 /**
  * 采购发票增量同步：直连 NC 桥 /invoice，按月整月替换本地 purchase_invoice。
@@ -376,7 +377,10 @@ export async function syncInvoices(months: string[]): Promise<InvoiceSyncResult>
     }
   }
   // 发票落库后清采购分析缓存：否则 5min TTL 内页面仍显示旧报表（改了数据不刷新）。
-  if (inserted > 0) invalidatePurchaseAnalysis()
+  if (inserted > 0) {
+    invalidatePurchaseAnalysis()
+    invalidateStarMap()
+  }
   return {
     ok: true,
     rows: inserted,

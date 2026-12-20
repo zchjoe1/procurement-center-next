@@ -1,4 +1,5 @@
 import { useId } from "react"
+import { HelpCircleIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
@@ -9,7 +10,6 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { IconPlaceholder } from "./icon-placeholder"
 
 import { useIsApplePlatform } from "./canvas-toolbar"
 import { SHORTCUTS } from "./data"
@@ -41,12 +41,7 @@ export function FlowKeys() {
           />
         }
       >
-        <IconPlaceholder
-          lucide="HelpCircleIcon"
-          tabler="IconHelpCircle"
-          hugeicons="HelpCircleIcon"
-          phosphor="QuestionIcon"
-          remixicon="RiQuestionLine"
+        <HelpCircleIcon
           aria-hidden="true"
         />
       </PopoverTrigger>

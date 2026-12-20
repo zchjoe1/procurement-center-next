@@ -1,3 +1,4 @@
+import { FlagIcon, KanbanIcon, MoreHorizontalIcon, PlusIcon, RotateCcwIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -8,7 +9,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { IconPlaceholder } from "./icon-placeholder"
 
 import { MAP } from "./data"
 
@@ -17,12 +17,7 @@ interface AddMetricButtonProps {
 }
 
 const plusIcon = (
-  <IconPlaceholder
-    lucide="PlusIcon"
-    tabler="IconPlus"
-    hugeicons="PlusSignIcon"
-    phosphor="PlusIcon"
-    remixicon="RiAddLine"
+  <PlusIcon
     aria-hidden="true"
   />
 )
@@ -68,35 +63,20 @@ export function MapMenu({ onAddKpi, onAddInitiative, onReset }: MapMenuProps) {
           <Button variant="outline" size="icon" aria-label="Map actions" />
         }
       >
-        <IconPlaceholder
-          lucide="MoreHorizontalIcon"
-          tabler="IconDots"
-          hugeicons="MoreHorizontalCircle01Icon"
-          phosphor="DotsThreeIcon"
-          remixicon="RiMoreLine"
+        <MoreHorizontalIcon
           aria-hidden="true"
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={onAddKpi}>
-            <IconPlaceholder
-              lucide="FlagIcon"
-              tabler="IconFlag"
-              hugeicons="Flag03Icon"
-              phosphor="FlagIcon"
-              remixicon="RiFlagLine"
+            <FlagIcon
               aria-hidden="true"
             />
             Add KPI
           </DropdownMenuItem>
           <DropdownMenuItem onClick={onAddInitiative}>
-            <IconPlaceholder
-              lucide="KanbanIcon"
-              tabler="IconLayoutKanban"
-              hugeicons="DashboardSquare02Icon"
-              phosphor="KanbanIcon"
-              remixicon="RiKanbanView"
+            <KanbanIcon
               aria-hidden="true"
             />
             Add initiative
@@ -106,12 +86,7 @@ export function MapMenu({ onAddKpi, onAddInitiative, onReset }: MapMenuProps) {
         <DropdownMenuGroup>
           <DropdownMenuLabel>{MAP.id}</DropdownMenuLabel>
           <DropdownMenuItem onClick={onReset}>
-            <IconPlaceholder
-              lucide="RotateCcwIcon"
-              tabler="IconRefresh"
-              hugeicons="UndoIcon"
-              phosphor="ArrowCounterClockwiseIcon"
-              remixicon="RiRefreshLine"
+            <RotateCcwIcon
               aria-hidden="true"
             />
             Reset map
