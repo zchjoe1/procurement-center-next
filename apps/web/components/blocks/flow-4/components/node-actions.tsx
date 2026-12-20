@@ -1,5 +1,11 @@
 import { NodeToolbar, Position } from "@xyflow/react"
-import { CopyIcon, ExternalLinkIcon, PencilIcon, TargetIcon, Trash2Icon } from "lucide-react"
+import {
+  CopyIcon,
+  ExternalLinkIcon,
+  PencilIcon,
+  TargetIcon,
+  Trash2Icon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
@@ -27,6 +33,8 @@ type NodeActionsProps = {
   promotable?: boolean
   /** Work is tracked somewhere; the menu is the way out to it. */
   source?: SourceKey
+  /** A read-only card only offers Open when it can actually expand. */
+  openable?: boolean
 }
 
 /**
@@ -39,8 +47,13 @@ export function NodeToolbarActions({
   selected,
   deletable,
   promotable,
+  openable,
 }: NodeActionsProps) {
   const actions = useMapActions()
+  const readOnly = actions.readOnly ?? false
+  const canOpen = !readOnly || openable !== false
+
+  if (!canOpen) return null
 
   return (
     <NodeToolbar isVisible={selected} position={Position.Top} offset={8}>
@@ -58,13 +71,11 @@ export function NodeToolbarActions({
                 />
               }
             >
-              <PencilIcon
-                aria-hidden="true"
-              />
+              <PencilIcon aria-hidden="true" />
             </TooltipTrigger>
             <TooltipContent>Open</TooltipContent>
           </Tooltip>
-          {promotable ? (
+          {!readOnly && promotable ? (
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -76,31 +87,29 @@ export function NodeToolbarActions({
                   />
                 }
               >
-                <TargetIcon
-                  aria-hidden="true"
-                />
+                <TargetIcon aria-hidden="true" />
               </TooltipTrigger>
               <TooltipContent>Make north star</TooltipContent>
             </Tooltip>
           ) : null}
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={`Duplicate ${title}`}
-                  onClick={() => actions.duplicate(id)}
-                />
-              }
-            >
-              <CopyIcon
-                aria-hidden="true"
-              />
-            </TooltipTrigger>
-            <TooltipContent>Duplicate</TooltipContent>
-          </Tooltip>
-          {deletable ? (
+          {!readOnly ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={`Duplicate ${title}`}
+                    onClick={() => actions.duplicate(id)}
+                  />
+                }
+              >
+                <CopyIcon aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>Duplicate</TooltipContent>
+            </Tooltip>
+          ) : null}
+          {!readOnly && deletable ? (
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -112,9 +121,7 @@ export function NodeToolbarActions({
                   />
                 }
               >
-                <Trash2Icon
-                  aria-hidden="true"
-                />
+                <Trash2Icon aria-hidden="true" />
               </TooltipTrigger>
               <TooltipContent>Delete</TooltipContent>
             </Tooltip>
@@ -131,53 +138,52 @@ export function NodeMenuItems({
   deletable,
   promotable,
   source,
+  openable,
 }: Omit<NodeActionsProps, "selected" | "title">) {
   const actions = useMapActions()
+  const readOnly = actions.readOnly ?? false
+  const canOpen = !readOnly || openable !== false
+
+  if (!canOpen) return null
 
   return (
     <ContextMenuContent className="w-52">
       {/* The menu item sizes its own glyph, which a link beside 12px card text
           could not do without towering over it. */}
-      {source ? (
+      {!readOnly && source ? (
         <ContextMenuItem render={<a href="#" />}>
-          <ExternalLinkIcon
-            aria-hidden="true"
-          />
+          <ExternalLinkIcon aria-hidden="true" />
           Open in {SOURCE_LABEL[source]}
         </ContextMenuItem>
       ) : null}
       <ContextMenuItem onClick={() => actions.inspect(id)}>
-        <PencilIcon
-          aria-hidden="true"
-        />
+        <PencilIcon aria-hidden="true" />
         Open details
       </ContextMenuItem>
-      {promotable ? (
+      {!readOnly && promotable ? (
         <ContextMenuItem onClick={() => actions.promote(id)}>
-          <TargetIcon
-            aria-hidden="true"
-          />
+          <TargetIcon aria-hidden="true" />
           Make north star
         </ContextMenuItem>
       ) : null}
-      <ContextMenuSeparator />
-      <ContextMenuItem onClick={() => actions.duplicate(id)}>
-        <CopyIcon
-          aria-hidden="true"
-        />
-        Duplicate
-      </ContextMenuItem>
-      {deletable ? <ContextMenuSeparator /> : null}
-      {deletable ? (
-        <ContextMenuItem
-          variant="destructive"
-          onClick={() => actions.remove(id)}
-        >
-          <Trash2Icon
-            aria-hidden="true"
-          />
-          Delete
-        </ContextMenuItem>
+      {!readOnly ? (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuItem onClick={() => actions.duplicate(id)}>
+            <CopyIcon aria-hidden="true" />
+            Duplicate
+          </ContextMenuItem>
+          {deletable ? <ContextMenuSeparator /> : null}
+          {deletable ? (
+            <ContextMenuItem
+              variant="destructive"
+              onClick={() => actions.remove(id)}
+            >
+              <Trash2Icon aria-hidden="true" />
+              Delete
+            </ContextMenuItem>
+          ) : null}
+        </>
       ) : null}
     </ContextMenuContent>
   )

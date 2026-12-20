@@ -1,6 +1,14 @@
 import { useEffect, useSyncExternalStore } from "react"
 import { useReactFlow, useStore } from "@xyflow/react"
-import { HandIcon, LayoutDashboardIcon, MinusIcon, MousePointer2Icon, PlusIcon, TargetIcon } from "lucide-react"
+import {
+  HandIcon,
+  LayoutDashboardIcon,
+  Maximize2Icon,
+  MinusIcon,
+  MousePointer2Icon,
+  PlusIcon,
+  TargetIcon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -14,10 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Kbd } from "@/components/ui/kbd"
 import { Separator } from "@/components/ui/separator"
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Tooltip,
   TooltipContent,
@@ -63,6 +68,10 @@ interface CanvasToolbarProps {
   fitViewOptions: Parameters<ReturnType<typeof useReactFlow>["fitView"]>[0]
   onFocusNorthStar: () => void
   onAutoLayout: () => void
+  /** Manual overview fit for the read-only supply tree (may shrink the tree). */
+  onFitAll?: () => void
+  /** View-only map: no tool modes and no layout edit, only zoom and focus. */
+  readOnly?: boolean
 }
 
 /** Floats over the canvas, so the controls sit where the pointer already is. */
@@ -72,6 +81,8 @@ export function CanvasToolbar({
   fitViewOptions,
   onFocusNorthStar,
   onAutoLayout,
+  onFitAll,
+  readOnly = false,
 }: CanvasToolbarProps) {
   const { fitView, zoomIn, zoomOut, zoomTo } = useReactFlow()
   // Only the zoom, so a pan never re-renders the bar.
@@ -109,16 +120,16 @@ export function CanvasToolbar({
         void zoomIn()
       } else if (key === "-") {
         void zoomOut()
-      } else if (key === "v") {
+      } else if (!readOnly && key === "v") {
         onToolChange("select")
-      } else if (key === "h") {
+      } else if (!readOnly && key === "h") {
         onToolChange("hand")
       }
     }
 
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [fitView, fitViewOptions, onToolChange, zoomIn, zoomOut, zoomTo])
+  }, [fitView, fitViewOptions, onToolChange, readOnly, zoomIn, zoomOut, zoomTo])
 
   return (
     <TooltipProvider delay={300}>
@@ -128,64 +139,64 @@ export function CanvasToolbar({
         size="sm"
         className="flex-row items-center gap-1 p-1"
       >
-        <ToggleGroup
-          multiple={false}
-          value={[tool]}
-          onValueChange={(value) => {
-            const next = value[0]
+        {readOnly ? null : (
+          <>
+            <ToggleGroup
+              multiple={false}
+              value={[tool]}
+              onValueChange={(value) => {
+                const next = value[0]
 
-            if (isCanvasTool(next)) {
-              onToolChange(next)
-            }
-          }}
-          size="sm"
-          spacing={0.5}
-          aria-label="Canvas tool"
-        >
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                // An icon has no label to pad, so the item stays square.
-                <ToggleGroupItem
-                  value="select"
-                  aria-label="Select"
-                  className="px-0"
-                />
-              }
+                if (isCanvasTool(next)) {
+                  onToolChange(next)
+                }
+              }}
+              size="sm"
+              spacing={0.5}
+              aria-label="Canvas tool"
             >
-              <MousePointer2Icon
-                aria-hidden="true"
-              />
-            </TooltipTrigger>
-            <TooltipContent className="flex items-center gap-1.5">
-              Select
-              <Kbd>V</Kbd>
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <ToggleGroupItem
-                  value="hand"
-                  aria-label="Pan"
-                  className="px-0"
-                />
-              }
-            >
-              <HandIcon
-                aria-hidden="true"
-              />
-            </TooltipTrigger>
-            <TooltipContent className="flex items-center gap-1.5">
-              Pan
-              <Kbd>H</Kbd>
-            </TooltipContent>
-          </Tooltip>
-        </ToggleGroup>
-        <Separator
-          orientation="vertical"
-          className="h-4 data-vertical:self-center"
-        />
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    // An icon has no label to pad, so the item stays square.
+                    <ToggleGroupItem
+                      value="select"
+                      aria-label="Select"
+                      className="px-0"
+                    />
+                  }
+                >
+                  <MousePointer2Icon aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent className="flex items-center gap-1.5">
+                  Select
+                  <Kbd>V</Kbd>
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <ToggleGroupItem
+                      value="hand"
+                      aria-label="Pan"
+                      className="px-0"
+                    />
+                  }
+                >
+                  <HandIcon aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent className="flex items-center gap-1.5">
+                  Pan
+                  <Kbd>H</Kbd>
+                </TooltipContent>
+              </Tooltip>
+            </ToggleGroup>
+            <Separator
+              orientation="vertical"
+              className="h-4 data-vertical:self-center"
+            />
+          </>
+        )}
         {/* Groups own the 2px button rhythm; the bar's 4px gap frames each seam. */}
         <div
           role="group"
@@ -204,9 +215,7 @@ export function CanvasToolbar({
                 />
               }
             >
-              <MinusIcon
-                aria-hidden="true"
-              />
+              <MinusIcon aria-hidden="true" />
             </TooltipTrigger>
             <TooltipContent className="flex items-center gap-1.5">
               Zoom out
@@ -266,9 +275,7 @@ export function CanvasToolbar({
                 />
               }
             >
-              <PlusIcon
-                aria-hidden="true"
-              />
+              <PlusIcon aria-hidden="true" />
             </TooltipTrigger>
             <TooltipContent className="flex items-center gap-1.5">
               Zoom in
@@ -287,6 +294,25 @@ export function CanvasToolbar({
           aria-label="Map"
           className="flex items-center gap-0.5"
         >
+          {onFitAll ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 gap-1 px-2 text-xs"
+                    aria-label="适配全览"
+                    onClick={onFitAll}
+                  />
+                }
+              >
+                <Maximize2Icon className="size-3.5" aria-hidden="true" />
+                适配全览
+              </TooltipTrigger>
+              <TooltipContent>适配全览</TooltipContent>
+            </Tooltip>
+          ) : null}
           <Tooltip>
             <TooltipTrigger
               render={
@@ -298,29 +324,27 @@ export function CanvasToolbar({
                 />
               }
             >
-              <TargetIcon
-                aria-hidden="true"
-              />
+              <TargetIcon aria-hidden="true" />
             </TooltipTrigger>
             <TooltipContent>Focus north star</TooltipContent>
           </Tooltip>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Auto layout"
-                  onClick={onAutoLayout}
-                />
-              }
-            >
-              <LayoutDashboardIcon
-                aria-hidden="true"
-              />
-            </TooltipTrigger>
-            <TooltipContent>Auto layout</TooltipContent>
-          </Tooltip>
+          {readOnly ? null : (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Auto layout"
+                    onClick={onAutoLayout}
+                  />
+                }
+              >
+                <LayoutDashboardIcon aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>Auto layout</TooltipContent>
+            </Tooltip>
+          )}
         </div>
       </Card>
     </TooltipProvider>

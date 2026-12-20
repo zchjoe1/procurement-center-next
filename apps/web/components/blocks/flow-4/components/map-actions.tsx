@@ -67,6 +67,8 @@ type MapActionsApi = {
   /** The column every metric card emphasises. */
   period: Period
   northStarId: string
+  /** A read-only map offers the view controls, never edits. */
+  readOnly?: boolean
   open: boolean
   /** The open panel is the one the map opened on load, not one a person chose. */
   openedOnLoad: boolean
@@ -111,6 +113,7 @@ export function MapActionsProvider({
     [
       api.period,
       api.northStarId,
+      api.readOnly,
       api.open,
       api.openedOnLoad,
       api.inspect,

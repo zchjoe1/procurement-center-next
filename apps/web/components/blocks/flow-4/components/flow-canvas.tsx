@@ -6,6 +6,7 @@ import {
   MiniMap,
   ReactFlow,
   type Edge,
+  type MiniMapProps,
   type Node,
   type ReactFlowProps,
 } from "@xyflow/react"
@@ -54,19 +55,25 @@ type FlowCanvasProps<N extends Node, E extends Edge> = ReactFlowProps<N, E> & {
   className?: string
   /** A graph small enough to read whole does not need an overview. */
   showMiniMap?: boolean
+  miniMapPosition?: MiniMapProps["position"]
+  miniMapClassName?: string
+  miniMapStyle?: MiniMapProps["style"]
 }
 
 export function FlowCanvas<N extends Node, E extends Edge>({
   className,
   children,
   showMiniMap = true,
+  miniMapPosition = "bottom-right",
+  miniMapClassName = "max-md:hidden",
+  miniMapStyle,
   ...props
 }: FlowCanvasProps<N, E>) {
   return (
     <div
       className={cn(
         // A plain ground, so the node's own muted bar is what reads as a card.
-        "bg-background relative min-h-0 flex-1",
+        "relative min-h-0 flex-1 bg-background",
         FLOW_THEME,
         className
       )}
@@ -87,8 +94,10 @@ export function FlowCanvas<N extends Node, E extends Edge>({
           <MiniMap
             pannable
             zoomable
-            position="bottom-right"
-            className="max-md:hidden"
+            position={miniMapPosition}
+            className={miniMapClassName}
+            style={miniMapStyle}
+            ariaLabel="供应星图总览"
           />
         ) : null}
         {children}
