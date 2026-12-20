@@ -17,6 +17,10 @@ import {
   ReportsTabsInline,
 } from "@/features/reports-preview/reports-tabs"
 import {
+  ProcurementTabs,
+  ProcurementTabsInline,
+} from "@/features/purchase-analysis/procurement-tabs"
+import {
   SupplierTabs,
   SupplierTabsInline,
 } from "@/features/supplier-preview/supplier-tabs"
@@ -67,6 +71,7 @@ export function AppHeader({
   // Board/Outline/Comments/Activity 的位置一致：左边包屑、右边操作不动。
   const isReports = pathname.startsWith("/reports")
   const isSuppliers = pathname.startsWith("/ledger/suppliers")
+  const isProcurement = pathname.startsWith("/analysis/procurement")
 
   return (
     <>
@@ -81,7 +86,7 @@ export function AppHeader({
             <span
               className={cn(
                 "text-base font-semibold tracking-tight text-foreground",
-                (isReports || isSuppliers) && "max-md:hidden"
+                (isReports || isSuppliers || isProcurement) && "max-md:hidden"
               )}
             >
               {BRAND.product}
@@ -101,6 +106,11 @@ export function AppHeader({
               <SupplierTabsInline />
             </div>
           ) : null}
+          {isProcurement ? (
+            <div className="min-w-0 md:hidden">
+              <ProcurementTabsInline />
+            </div>
+          ) : null}
           {isReports ? (
             <div className="pointer-events-auto absolute left-1/2 hidden -translate-x-1/2 md:block">
               <ReportsTabs />
@@ -109,6 +119,11 @@ export function AppHeader({
           {isSuppliers ? (
             <div className="pointer-events-auto absolute left-1/2 hidden -translate-x-1/2 md:block">
               <SupplierTabs />
+            </div>
+          ) : null}
+          {isProcurement ? (
+            <div className="pointer-events-auto absolute left-1/2 hidden -translate-x-1/2 md:block">
+              <ProcurementTabs />
             </div>
           ) : null}
           <Breadcrumb className="min-w-0 max-md:hidden">

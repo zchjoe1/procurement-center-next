@@ -7,9 +7,10 @@ import { Chart as Chart6 } from "@/components/blocks/chart-6/components/chart"
 import { TreasuryGridView as DataGrid2 } from "@/components/blocks/data-grid-expansion-2/components/data-grid-view"
 import { MostCalledAgents } from "@/components/blocks/dashboard-4/components/dashboard"
 import { SupplyStarMap } from "@/components/blocks/flow-4/components/supply-star-map"
-import { AnalysisTabs } from "@/features/purchase-analysis/analysis-tabs"
 import { toCategoryPeriods, toChart6Data, toKpiPeriods, toMethodLines, toSupplierRows } from "@/features/purchase-analysis/adapters"
+import { PriceTrendView } from "@/features/purchase-analysis/price-trend-view"
 import { YearFilter } from "@/features/purchase-analysis/year-filter"
+import { getPriceTrend } from "@/lib/price-trend"
 import { getPurchaseAnalysis } from "@/lib/purchase-analysis"
 import { getStarMapData } from "@/lib/star-map"
 
@@ -25,21 +26,42 @@ export const metadata: Metadata = {
 export default async function PnlPage({
   searchParams,
 }: {
-  searchParams: Promise<{ year?: string; view?: string }>
+  searchParams: Promise<{
+    year?: string
+    view?: string
+    gran?: string
+    basis?: string
+    cat?: string
+    mat?: string
+  }>
 }) {
-  const { year, view } = await searchParams
-  // 供应星图视图：整块 flow-4 画布（自带周期切换/面包屑/KPI 行），不取报表数据。
+  const { year, view, gran, basis, cat, mat } = await searchParams
+  // 价格趋势视图：指数 + 盯盘 + 下钻（lib/price-trend.ts 实时聚合）。
+  if (view === "price") {
+    const trend = await getPriceTrend({ gran, basis, cat, mat }).catch(() => null)
+    return (
+      <div className="flex w-full flex-1 flex-col">
+        {trend ? (
+          <PriceTrendView data={trend} />
+        ) : (
+          <div className="text-muted-foreground flex min-h-64 w-full items-center justify-center text-sm">
+            价格趋势数据暂不可用（数据源连接失败或样本不足）。
+          </div>
+        )}
+      </div>
+    )
+  }
+  // 供应关系视图：整块 flow-4 画布（自带周期切换/面包屑/KPI 行），不取报表数据。
   if (view === "starmap") {
-    // 供应星图数据走新库实时聚合（lib/star-map.ts），不再读静态快照。
+    // 供应关系数据走新库实时聚合（lib/star-map.ts），不再读静态快照。
     const star = await getStarMapData().catch(() => null)
     return (
       <div className="flex min-h-0 w-full flex-1 flex-col gap-3">
-        <AnalysisTabs active="starmap" />
         {star ? (
           <SupplyStarMap data={star} />
         ) : (
           <div className="text-muted-foreground flex min-h-64 w-full items-center justify-center text-sm">
-            供应星图数据暂不可用（数据源连接失败）。
+            供应关系数据暂不可用（数据源连接失败）。
           </div>
         )}
       </div>
@@ -57,7 +79,6 @@ export default async function PnlPage({
 
   return (
     <div className="flex w-full flex-1 flex-col items-start gap-4">
-      <AnalysisTabs active="report" year={year} />
       <Chart1
         {...toKpiPeriods(data)}
         title="采购概览"
