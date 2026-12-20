@@ -1,7 +1,8 @@
 "use client"
 
-import type { QuoteGroupSummary, QuoteRow } from "./quote-data"
+import { type QuoteGroupSummary, type QuoteRow } from "./quote-data"
 import { buildGroups, directionOf, groupKeyOf, inventoryRunway } from "./quote-data"
+import { Area, AreaChart, YAxis } from "recharts"
 
 /**
  * 日报导出的图片版式（390 逻辑宽，导出按 3x 放大成 1170 宽）。
@@ -51,6 +52,46 @@ const DOT: Record<string, string> = {
 
 /** 图片节点 id：导出时用它取 DOM。 */
 export const QUOTE_IMAGE_ID = "daily-quote-image"
+
+/**
+ * 传给 html-to-image `includeStyleProperties` 的白名单（按用途分组，空白分隔）。
+ *
+ * 不传时库默认把 getComputedStyle 枚举出的 373 个属性逐个写进克隆节点（Chrome 的
+ * computedStyle.cssText 为空，走不到整段复制），序列化出的 SVG 约 2.77MB；只留图版
+ * 实际会用到的属性后约 0.92MB（-67%）。逻辑属性（block-size / border-block-* /
+ * padding-inline-* 等）都有对应的物理长写属性在上面，所以不必重复列。
+ * ⚠️ 浏览器若让 computedStyle.cssText 有值（如 Firefox、部分带注入的定制环境），
+ *    html-to-image 会直接整段复制而忽略本白名单——结果不变，只是体积不会变小。
+ * ⚠️ 给图版加新样式时，用了不在清单里的属性要补进来，否则导出图里该样式会丢。
+ */
+export const QUOTE_IMAGE_STYLE_PROPERTIES = [
+  // 盒模型与布局
+  "display position top right bottom left z-index box-sizing width min-width max-width height min-height max-height",
+  "margin-top margin-right margin-bottom margin-left padding-top padding-right padding-bottom padding-left",
+  "overflow-x overflow-y vertical-align visibility opacity transform transform-origin",
+  // 弹性布局
+  "flex-direction flex-wrap flex-grow flex-shrink flex-basis align-items align-content align-self",
+  "justify-content justify-items justify-self gap row-gap column-gap order",
+  // 文字与字体
+  "color -webkit-text-fill-color font-family font-size font-weight font-style font-variant font-variant-numeric",
+  "font-stretch line-height letter-spacing text-align text-decoration-line text-decoration-color text-decoration-style",
+  "text-indent text-overflow text-shadow text-transform text-wrap-mode text-wrap-style white-space word-break",
+  "word-spacing overflow-wrap unicode-bidi font-feature-settings font-kerning -webkit-font-smoothing",
+  // 边框、圆角、背景、阴影
+  "border-top-width border-top-style border-top-color border-right-width border-right-style border-right-color",
+  "border-bottom-width border-bottom-style border-bottom-color border-left-width border-left-style border-left-color",
+  "border-top-left-radius border-top-right-radius border-bottom-right-radius border-bottom-left-radius",
+  "background-color background-image background-position-x background-position-y background-size background-repeat",
+  "background-clip background-origin box-shadow outline-color outline-style outline-width outline-offset",
+  // 表格
+  "border-collapse border-spacing table-layout caption-side empty-cells list-style-type list-style-position",
+  // SVG / 图表
+  "fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-dasharray stroke-dashoffset",
+  "stroke-linecap stroke-linejoin stroke-miterlimit stop-color stop-opacity paint-order clip-rule clip-path",
+  "shape-rendering text-anchor alignment-baseline dominant-baseline",
+]
+  .join(" ")
+  .split(" ")
 
 function number(value: number, whole = false) {
   return value.toLocaleString("zh-CN", {
@@ -122,8 +163,9 @@ function ChangePill({
 }
 
 /**
- * 迷你走势（SVG 内联，html-to-image 能直接渲染）。
- * 老项目同样用 SVG 而非 canvas —— canvas 在截图里会丢。
+ * 迷你走势（Recharts AreaChart，固定宽高，不用 ResponsiveContainer——离屏节点没有布局尺寸）。
+ * 用 linear 而非 monotone：与老项目导出图的折线逐点一致；不动画，避免截图截到中间态。
+ * 色值仍走图版自己的深色调色板（不跟站点主题），html-to-image 能直接截。
  */
 function Spark({
   values,
@@ -134,38 +176,34 @@ function Spark({
   width?: number
   height?: number
 }) {
-  const points = values.filter((v) => Number.isFinite(v) && v > 0)
-  if (points.length < 2) {
+  const data = values
+    .filter((v) => Number.isFinite(v) && v > 0)
+    .map((v, i) => ({ i, v }))
+  if (data.length < 2) {
     return <span style={{ fontSize: 9, color: C.muted }}>—</span>
   }
-  const max = Math.max(...points)
-  const min = Math.min(...points)
-  const range = max - min || 1
-  const step = width / (points.length - 1)
-  const coords = points.map((value, index) => {
-    const x = index * step
-    const y = height - ((value - min) / range) * (height - 4) - 2
-    return `${x.toFixed(1)},${y.toFixed(1)}`
-  })
-  const line = `M${coords.join(" L")}`
-  const area = `${line} L${width},${height} L0,${height} Z`
   return (
-    <svg
+    <AreaChart
       width={width}
       height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      xmlns="http://www.w3.org/2000/svg"
+      data={data}
+      margin={{ top: 2, right: 0, bottom: 2, left: 0 }}
     >
-      <path d={area} fill={C.accent} fillOpacity={0.18} />
-      <path
-        d={line}
-        fill="none"
+      <YAxis hide domain={["dataMin", "dataMax"]} />
+      <Area
+        type="linear"
+        dataKey="v"
         stroke={C.accent}
         strokeWidth={1.4}
         strokeLinecap="round"
         strokeLinejoin="round"
+        fill={C.accent}
+        fillOpacity={0.18}
+        dot={false}
+        activeDot={false}
+        isAnimationActive={false}
       />
-    </svg>
+    </AreaChart>
   )
 }
 

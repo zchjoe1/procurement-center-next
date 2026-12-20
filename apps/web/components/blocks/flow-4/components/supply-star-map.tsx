@@ -2,10 +2,11 @@
 
 /**
  * 供应星图（flow-4 画布版）—— 用 ReUI flow-4 的节点 / 连线 / 画布组件，
- * 数据按老栈供应星图的信息骨架（采购中心 → 大类 → 材料 → 供应商）放射展开。
- * 只换数据、文案与坐标，不动组件样式与配色。
+ * 数据由服务端 `lib/star-map.ts` 从 `purchase_invoice` 实时聚合（近 3/6/12 月），
+ * 四层下钻：采购中心 → 大类（两列）→ 材料 → 供应商 → 供货材料。
+ * 只换数据、文案与布局参数，组件样式与配色走 flow-4 原样。
  */
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import {
   ReactFlowProvider,
   useEdgesState,
@@ -23,6 +24,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import type { StarMapData, StarWin, StarWinKey } from "@/lib/star-map"
 
 import {
   formatValue,
@@ -37,69 +39,18 @@ import {
 } from "./data"
 import { FlowCanvas } from "./flow-canvas"
 import { DrivesEdge, MovesEdge } from "./impact-edge"
-import { layoutMap } from "./flow-layout"
+import { layoutMap, layoutRootMap } from "./flow-layout"
 import { MapActionsProvider, type Draft, type Wiring } from "./map-actions"
 import { MetricNode } from "./metric-node"
-import { STAR_DATA } from "./star-data"
 
-// ───────────────────────── 数据形状（star-data.ts 由老栈导出） ─────────────────────────
-
-type WinKey = "3" | "6" | "12"
-type SupRow = { name: string; amt: number; amtPrev: number }
-type MatRow = { name: string; ns: number; amt: number; amtPrev: number; sups: SupRow[] }
-type CatRow = {
-  cat: string
-  amt: number
-  amtPrev: number
-  mats: number
-  sups: number
-  single: number
-  top: MatRow[]
-}
-type Win = { from: string; to: string; amt: number; mats: number; sups: number; cats: CatRow[] }
-type SupMatRow = { name: string; amt: number; amtPrev: number }
-type StarData = {
-  meta: { maxYm: string; froms: Record<WinKey, string> }
-  w: Record<WinKey, Win>
-  /** 按窗口存「供应商 → 全部供货材料」（全量不截断），供应商层中心卡与子卡同窗口同口径。 */
-  supMats: Record<WinKey, Record<string, SupMatRow[]>>
-}
-
-const DATA = STAR_DATA as unknown as StarData
-
-const PERIOD_KEY: Record<Period, WinKey> = { "7d": "3", "6w": "6", "12m": "12" }
-
-// ───────────────────────── 几何：放射环 ─────────────────────────
-
-const HALF_W = 128
-const HALF_H = 56
-const CENTER = { x: -HALF_W, y: -HALF_H }
-const ROOT_R1 = 480
-const ROOT_R2 = 760
-const ROOT_K = 2
-const CAT_R = 520
-const MAT_R = 460
-const SUP_R = 520
-/** 供应商层外圈直接展示的材料卡上限，超出部分合成一张「其余 N 种材料」聚合卡。 */
-const TOP_MATS = 8
-
-function at(angle: number, radius: number) {
-  return {
-    x: Math.round(Math.cos(angle) * radius) - HALF_W,
-    y: Math.round(Math.sin(angle) * radius) - HALF_H,
-  }
-}
-
-function ringAt(i: number, n: number, radius: number) {
-  return at(-Math.PI / 2 + (i * 2 * Math.PI) / Math.max(n, 1), radius)
-}
+const PERIOD_KEY: Record<Period, StarWinKey> = { "7d": "3", "6w": "6", "12m": "12" }
 
 // ───────────────────────── 取值 / 派生 ─────────────────────────
 
 const pctDelta = (amt: number, prev: number) =>
   prev > 0 ? Math.round(((amt - prev) / prev) * 1000) / 10 : 0
 
-function mkValues(get: (k: WinKey) => { amt: number; prev: number }): Record<Period, MetricValue> {
+function mkValues(get: (k: StarWinKey) => { amt: number; prev: number }): Record<Period, MetricValue> {
   const out = {} as Record<Period, MetricValue>
   for (const p of PERIODS) {
     const { amt, prev } = get(PERIOD_KEY[p])
@@ -108,49 +59,38 @@ function mkValues(get: (k: WinKey) => { amt: number; prev: number }): Record<Per
   return out
 }
 
-const sumPrev = (w: Win) => w.cats.reduce((s, c) => s + c.amtPrev, 0)
+const sumPrev = (w: StarWin) => w.cats.reduce((s, c) => s + c.amtPrev, 0)
 
-function matIn(w: Win, cat: string, mat: string): MatRow | undefined {
+function matIn(w: StarWin, cat: string, mat: string) {
   return w.cats.find((c) => c.cat === cat)?.top.find((m) => m.name === mat)
 }
 
-function matValues(cat: string, mat: string) {
+function matValues(data: StarMapData, cat: string, mat: string) {
   return mkValues((k) => {
-    const m = matIn(DATA.w[k], cat, mat)
+    const m = matIn(data.w[k], cat, mat)
     return { amt: m?.amt ?? 0, prev: m?.amtPrev ?? 0 }
   })
 }
 
-function supValues(cat: string, mat: string, sup: string) {
+function supValues(data: StarMapData, cat: string, mat: string, sup: string) {
   return mkValues((k) => {
-    const s = matIn(DATA.w[k], cat, mat)?.sups.find((x) => x.name === sup)
+    const s = matIn(data.w[k], cat, mat)?.sups.find((x) => x.name === sup)
     return { amt: s?.amt ?? 0, prev: s?.amtPrev ?? 0 }
   })
 }
 
-/** 某供应商在某窗口的全部供货材料（全量）。 */
-const supMatRows = (k: WinKey, sup: string): SupMatRow[] =>
-  DATA.supMats[k]?.[sup] ?? []
-
-function supMatValues(sup: string, mat: string) {
+function supMatValues(data: StarMapData, sup: string, mat: string) {
   return mkValues((k) => {
-    const m = supMatRows(k, sup).find((x) => x.name === mat)
+    const m = data.supMats[k]?.[sup]?.top.find((x) => x.name === mat)
     return { amt: m?.amt ?? 0, prev: m?.amtPrev ?? 0 }
   })
 }
 
-/** 一组材料（「其余 N 种」聚合卡）按窗口汇总。 */
-function supRestValues(sup: string, names: Set<string>) {
+/** 「其余 N 种材料」聚合卡的按窗金额（服务端已把尾部材料合计好）。 */
+function supRestValues(data: StarMapData, sup: string) {
   return mkValues((k) => {
-    let amt = 0
-    let prev = 0
-    for (const m of supMatRows(k, sup)) {
-      if (names.has(m.name)) {
-        amt += m.amt
-        prev += m.amtPrev
-      }
-    }
-    return { amt, prev }
+    const profile = data.supMats[k]?.[sup]
+    return { amt: profile?.restAmt ?? 0, prev: profile?.restPrev ?? 0 }
   })
 }
 
@@ -164,13 +104,13 @@ function mkNode(
   title: string,
   role: MetricRole,
   values: Record<Period, MetricValue>,
-  goal: MetricData["goal"],
-  pos: { x: number; y: number }
+  goal?: MetricData["goal"],
+  pos?: { x: number; y: number }
 ): MetricNodeType {
   return {
     id,
     type: "metric",
-    position: pos,
+    position: pos ?? { x: 0, y: 0 },
     width: 256,
     height: 104,
     data: {
@@ -202,48 +142,42 @@ function mkEdge(
 
 type Step = { kind: "cat" | "mat" | "sup"; name: string }
 
-/** 当前 trail 对应的整张画布：中心 + 外环（+ 根层全貌网的材料分支）。 */
-function buildRaw(trail: Step[], pk: WinKey): { nodes: MetricNodeType[]; edges: MapEdgeType[] } {
+/**
+ * 当前 trail 对应的整张画布（中心 + 外环）。
+ * 非根层的节点只带数据、位置交给 dagre；根层节点顺序（采购中心在前、大类按金额降序）
+ * 交给 `layoutRootMap` 排两列。
+ */
+function buildRaw(
+  data: StarMapData,
+  trail: Step[],
+  pk: StarWinKey
+): { nodes: MetricNodeType[]; edges: MapEdgeType[] } {
   const nodes: MetricNodeType[] = []
   const edges: MapEdgeType[] = []
-  const w12 = DATA.w[pk]
-  const total12 = w12.amt || 1
+  const win = data.w[pk]
+  const total = win.amt || 1
 
   if (trail.length === 0) {
-    // 根层：顶部居中「采购中心」汇总卡压阵，下方大类按金额降序分两列
-    // （行铺：左 1/3/5…，右 2/4/6…）；不画根→大类连线，免 11 条线穿卡片。
-    const COL_W = 256
-    const CARD_H = 104
-    const GAP_X = 80
-    const GAP_Y = 16
-    const GAP_ROOT = 32
-    const TOTAL_W = COL_W * 2 + GAP_X
     nodes.push(
       mkNode(
         "root",
         "采购中心",
         "north_star",
-        mkValues((k) => ({ amt: DATA.w[k].amt, prev: sumPrev(DATA.w[k]) })),
-        undefined,
-        { x: (TOTAL_W - COL_W) / 2, y: 0 }
+        mkValues((k) => ({ amt: data.w[k].amt, prev: sumPrev(data.w[k]) }))
       )
     )
-    const top = CARD_H + GAP_ROOT
-    w12.cats.forEach((c, i) => {
+    win.cats.forEach((c) => {
       const cid = `cat|${c.cat}`
-      const col = i % 2
-      const row = Math.floor(i / 2)
       nodes.push(
         mkNode(
           cid,
           c.cat,
           "input",
           mkValues((k) => {
-            const x = DATA.w[k].cats.find((cc) => cc.cat === c.cat)
+            const x = data.w[k].cats.find((cc) => cc.cat === c.cat)
             return { amt: x?.amt ?? 0, prev: x?.amtPrev ?? 0 }
           }),
-          { label: "占总额", progress: pct(c.amt, total12) },
-          { x: col === 0 ? 0 : COL_W + GAP_X, y: top + row * (CARD_H + GAP_Y) }
+          { label: "占总额", progress: pct(c.amt, total) }
         )
       )
     })
@@ -252,8 +186,8 @@ function buildRaw(trail: Step[], pk: WinKey): { nodes: MetricNodeType[]; edges: 
 
   if (trail[0].kind === "cat" && trail.length === 1) {
     const cname = trail[0].name
-    const c12 = w12.cats.find((c) => c.cat === cname)
-    if (!c12) return { nodes, edges }
+    const c = win.cats.find((x) => x.cat === cname)
+    if (!c) return { nodes, edges }
     const cid = `cat|${cname}`
     nodes.push(
       mkNode(
@@ -261,27 +195,24 @@ function buildRaw(trail: Step[], pk: WinKey): { nodes: MetricNodeType[]; edges: 
         cname,
         "north_star",
         mkValues((k) => {
-          const x = DATA.w[k].cats.find((cc) => cc.cat === cname)
+          const x = data.w[k].cats.find((cc) => cc.cat === cname)
           return { amt: x?.amt ?? 0, prev: x?.amtPrev ?? 0 }
         }),
-        { label: "占总额", progress: pct(c12.amt, total12) },
-        CENTER
+        { label: "占总额", progress: pct(c.amt, total) }
       )
     )
-    const catMats = c12.top.slice(0, 9)
-    catMats.forEach((m, i) => {
+    c.top.slice(0, 9).forEach((m) => {
       const mid = `mat|${cname}|${m.name}`
       nodes.push(
         mkNode(
           mid,
           m.name,
           "input",
-          matValues(cname, m.name),
-          { label: "占大类", progress: pct(m.amt, c12.amt) },
-          ringAt(i, catMats.length, CAT_R)
+          matValues(data, cname, m.name),
+          { label: "占大类", progress: pct(m.amt, c.amt) }
         )
       )
-      edges.push(mkEdge(cid, mid, m.amt / c12.amt))
+      edges.push(mkEdge(cid, mid, m.amt / c.amt))
     })
     return { nodes, edges }
   }
@@ -289,97 +220,86 @@ function buildRaw(trail: Step[], pk: WinKey): { nodes: MetricNodeType[]; edges: 
   if (trail.length === 2) {
     const cname = trail[0].name
     const mname = trail[1].name
-    const c12 = w12.cats.find((c) => c.cat === cname)
-    if (!c12) return { nodes, edges }
-    const m12 = matIn(w12, cname, mname)
+    const c = win.cats.find((x) => x.cat === cname)
+    if (!c) return { nodes, edges }
+    const m = matIn(win, cname, mname)
     const cid = `mat|${cname}|${mname}`
     nodes.push(
       mkNode(
         cid,
         mname,
         "north_star",
-        matValues(cname, mname),
-        m12 ? { label: "占大类", progress: pct(m12.amt, c12.amt) } : undefined,
-        CENTER
+        matValues(data, cname, mname),
+        m ? { label: "占大类", progress: pct(m.amt, c.amt) } : undefined
       )
     )
-    if (!m12) return { nodes, edges }
-    m12.sups.forEach((s, i) => {
+    if (!m) return { nodes, edges }
+    m.sups.forEach((s) => {
       const sid = `sup|${mname}|${s.name}`
       nodes.push(
         mkNode(
           sid,
           s.name,
           "input",
-          supValues(cname, mname, s.name),
-          { label: "占材料", progress: pct(s.amt, m12.amt) },
-          ringAt(i, m12.sups.length, MAT_R)
+          supValues(data, cname, mname, s.name),
+          { label: "占材料", progress: pct(s.amt, m.amt) }
         )
       )
-      edges.push(mkEdge(cid, sid, s.amt / m12.amt))
+      edges.push(mkEdge(cid, sid, s.amt / m.amt))
     })
     return { nodes, edges }
   }
 
   if (trail.length === 3) {
+    const cname = trail[0].name
     const mname = trail[1].name
     const sname = trail[2].name
     const sid = `sup|${mname}|${sname}`
-    const allMats = supMatRows(pk, sname)
-    const total = allMats.reduce((s, m) => s + m.amt, 0)
-    const inMat = allMats.find((m) => m.name === mname)?.amt ?? 0
-    // 中心卡 = 该供应商全部供货材料合计（按所选窗口，与子卡同口径）；
-    // 进度 = 当前下钻的那条材料占该供应商总额（与子卡「占该供应商」同一分母）。
+    const profile = data.supMats[pk]?.[sname]
+    const totalSup = profile?.amt ?? 0
+    // 进度 = 当前下钻的那条材料占该供应商总额（与子卡「占该供应商」同一分母）
+    const inMat = matIn(win, cname, mname)?.sups.find((x) => x.name === sname)?.amt ?? 0
     nodes.push(
       mkNode(
         sid,
         sname,
         "north_star",
         mkValues((k) => {
-          const rows = supMatRows(k, sname)
-          return {
-            amt: rows.reduce((s, m) => s + m.amt, 0),
-            prev: rows.reduce((s, m) => s + m.amtPrev, 0),
-          }
+          const p = data.supMats[k]?.[sname]
+          return { amt: p?.amt ?? 0, prev: p?.amtPrev ?? 0 }
         }),
-        total > 0
-          ? { label: "该材料占该供应商", progress: pct(inMat, total) }
-          : undefined,
-        CENTER
+        totalSup > 0
+          ? { label: "该材料占该供应商", progress: pct(inMat, totalSup) }
+          : undefined
       )
     )
-    if (allMats.length === 0) return { nodes, edges }
-    const shown = allMats.slice(0, TOP_MATS)
-    const rest = allMats.slice(TOP_MATS)
-    shown.forEach((m, i) => {
+    if (!profile || profile.top.length === 0) return { nodes, edges }
+    profile.top.forEach((m) => {
       const mid = `mat2|${m.name}`
       nodes.push(
         mkNode(
           mid,
           m.name,
           "input",
-          supMatValues(sname, m.name),
-          { label: "占该供应商", progress: pct(m.amt, total) },
-          ringAt(i, shown.length, SUP_R)
+          supMatValues(data, sname, m.name),
+          { label: "占该供应商", progress: pct(m.amt, totalSup) }
         )
       )
-      edges.push(mkEdge(sid, mid, m.amt / total))
+      edges.push(mkEdge(sid, mid, m.amt / totalSup))
     })
-    // 超出前 8 的尾部材料合成一张「其余 N 种」卡：子卡合计 = 中心卡，不再悄悄漏掉尾巴。
-    if (rest.length > 0) {
-      const restAmt = rest.reduce((s, m) => s + m.amt, 0)
-      const rid = `mat2|≠${rest.length}`
+    // 服务端把前 8 之外的尾部材料合成一组，子卡合计 = 中心卡，不再悄悄漏掉尾巴。
+    if (profile.restN > 0) {
+      const rid = `mat2|≠${profile.restN}`
       nodes.push(
         mkNode(
           rid,
-          `其余 ${rest.length} 种材料`,
+          `其余 ${profile.restN} 种材料`,
           "input",
-          supRestValues(sname, new Set(rest.map((m) => m.name))),
-          { label: "占该供应商", progress: pct(restAmt, total) },
-          ringAt(shown.length, shown.length + 1, SUP_R)
+          supRestValues(data, sname),
+          { label: "占该供应商", progress: pct(profile.restAmt, totalSup) }
         )
       )
-      edges.push(mkEdge(sid, rid, restAmt / total))
+      edges.push(mkEdge(sid, rid, profile.restAmt / totalSup))
     }
     return { nodes, edges }
   }
@@ -387,10 +307,16 @@ function buildRaw(trail: Step[], pk: WinKey): { nodes: MetricNodeType[]; edges: 
   return { nodes, edges }
 }
 
-/** dagre 左→右层级树：每层一列，同级竖排（根层两列已手写坐标，不走 dagre）。 */
-function buildLevel(trail: Step[], pk: WinKey): { nodes: MetricNodeType[]; edges: MapEdgeType[] } {
-  const built = buildRaw(trail, pk)
-  if (trail.length === 0) return built
+/** 根层走两列网格布局（dagre 不支持两列）；下钻层走 dagre 左→右层级树。 */
+function buildLevel(
+  data: StarMapData,
+  trail: Step[],
+  pk: StarWinKey
+): { nodes: MetricNodeType[]; edges: MapEdgeType[] } {
+  const built = buildRaw(data, trail, pk)
+  if (trail.length === 0) {
+    return { nodes: layoutRootMap(built.nodes), edges: built.edges }
+  }
   return { nodes: layoutMap(built.nodes, built.edges), edges: built.edges }
 }
 
@@ -421,7 +347,7 @@ const EMPTY_DRAFT: Draft = {
 
 const EMPTY_WIRING: Wiring = { upstream: [], downstream: [], sources: [], targets: [] }
 
-function SupplyStarMapInner() {
+function SupplyStarMapInner({ data }: { data: StarMapData }) {
   const [period, setPeriod] = useState<Period>("12m")
   const [trail, setTrail] = useState<Step[]>([])
   const [nodes, setNodes, onNodesChange] = useNodesState<MetricNodeType>([])
@@ -431,11 +357,11 @@ function SupplyStarMapInner() {
   const trailKey = trail.map((s) => `${s.kind}:${s.name}`).join("/") || "root"
 
   useEffect(() => {
-    const built = buildLevel(trail, PERIOD_KEY[period])
+    const built = buildLevel(data, trail, PERIOD_KEY[period])
     setNodes(built.nodes)
     setEdges(built.edges)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trailKey, period, setNodes, setEdges])
+  }, [data, trailKey, period, setNodes, setEdges])
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -469,18 +395,14 @@ function SupplyStarMapInner() {
           ? `mat|${trail[0].name}|${trail[1].name}`
           : `sup|${trail[1].name}|${trail[2].name}`
 
-  const win = DATA.w[PERIOD_KEY[period]]
-  const rawMats = win.cats
-    .filter((c) => c.cat !== "其他采购")
-    .reduce((s, c) => s + c.mats, 0)
-  const single = win.cats
-    .filter((c) => c.cat !== "其他采购")
-    .reduce((s, c) => s + c.single, 0)
+  const win = data.w[PERIOD_KEY[period]]
+  // 新口径下「其他采购」只是尾部小类的合并，仍是真实原材料，不再从总数里剔除。
+  const single = win.cats.reduce((s, c) => s + c.single, 0)
 
   // 右上一行 = 老星图随层变的那 4 张 KPI（口径同老栈 starmapSummary / 分类汇总）
   const stats = (() => {
     if (trail.length === 0) {
-      return `采购净额 ${formatValue("currency", win.amt)} · 原材料 ${rawMats} 种 · 供应商 ${win.sups} 家 · 单一来源 ${single} 种`
+      return `采购净额 ${formatValue("currency", win.amt)} · 原材料 ${win.mats} 种 · 供应商 ${win.sups} 家 · 单一来源 ${single} 种`
     }
     if (trail.length === 1) {
       const c = win.cats.find((x) => x.cat === trail[0].name)
@@ -495,9 +417,9 @@ function SupplyStarMapInner() {
       const topSup = m.sups[0]
       return `采购净额 ${formatValue("currency", m.amt)} · 供应商 ${m.ns} 家 · 头部份额 ${topSup ? pct(topSup.amt, m.amt) : 0}%${topSup ? `（${topSup.name}）` : ""}`
     }
-    const rows = supMatRows(PERIOD_KEY[period], trail[2].name)
-    const tot = rows.reduce((s, m) => s + m.amt, 0)
-    return `采购净额 ${formatValue("currency", tot)} · 供货材料 ${rows.length} 种`
+    const profile = data.supMats[PERIOD_KEY[period]]?.[trail[2].name]
+    const count = profile ? profile.top.length + profile.restN : 0
+    return `采购净额 ${formatValue("currency", profile?.amt ?? 0)} · 供货材料 ${count} 种`
   })()
 
   return (
@@ -521,7 +443,7 @@ function SupplyStarMapInner() {
       wiring={EMPTY_WIRING}
     >
       <div className="flex min-h-0 w-full flex-1 flex-col">
-        {/* 正式页内工具栏：面包屑(兼回上层) · 周期切换 · 随层 KPI 行 */}
+        {/* 正式页内工具栏：面包屑(兼回上层) · 周期切换 · 随层 KPI 行（结构与 flow-4 自带 header 一致） */}
         <header className="grid h-10 shrink-0 grid-cols-[minmax(0,1fr)_auto_1fr] items-center gap-3 border-b max-md:grid-cols-[minmax(0,1fr)_auto_auto]">
           <div className="flex min-w-0 items-center gap-2">
             <Breadcrumb className="max-sm:hidden">
@@ -599,10 +521,10 @@ function SupplyStarMapInner() {
   )
 }
 
-export function SupplyStarMap() {
+export function SupplyStarMap({ data }: { data: StarMapData }) {
   return (
     <ReactFlowProvider>
-      <SupplyStarMapInner />
+      <SupplyStarMapInner data={data} />
     </ReactFlowProvider>
   )
 }

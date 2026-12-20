@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react"
 import { useReactFlow, useStore } from "@xyflow/react"
+import { HandIcon, LayoutDashboardIcon, MinusIcon, MousePointer2Icon, PlusIcon, TargetIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -23,7 +24,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { IconPlaceholder } from "./icon-placeholder"
 
 export type CanvasTool = "select" | "hand"
 
@@ -153,12 +153,7 @@ export function CanvasToolbar({
                 />
               }
             >
-              <IconPlaceholder
-                lucide="MousePointer2Icon"
-                tabler="IconPointer"
-                hugeicons="Cursor01Icon"
-                phosphor="CursorIcon"
-                remixicon="RiCursorLine"
+              <MousePointer2Icon
                 aria-hidden="true"
               />
             </TooltipTrigger>
@@ -177,12 +172,7 @@ export function CanvasToolbar({
                 />
               }
             >
-              <IconPlaceholder
-                lucide="HandIcon"
-                tabler="IconHandStop"
-                hugeicons="HandIcon"
-                phosphor="HandIcon"
-                remixicon="RiHand"
+              <HandIcon
                 aria-hidden="true"
               />
             </TooltipTrigger>
@@ -214,12 +204,7 @@ export function CanvasToolbar({
                 />
               }
             >
-              <IconPlaceholder
-                lucide="MinusIcon"
-                tabler="IconMinus"
-                hugeicons="MinusSignIcon"
-                phosphor="MinusIcon"
-                remixicon="RiSubtractLine"
+              <MinusIcon
                 aria-hidden="true"
               />
             </TooltipTrigger>
@@ -281,12 +266,7 @@ export function CanvasToolbar({
                 />
               }
             >
-              <IconPlaceholder
-                lucide="PlusIcon"
-                tabler="IconPlus"
-                hugeicons="PlusSignIcon"
-                phosphor="PlusIcon"
-                remixicon="RiAddLine"
+              <PlusIcon
                 aria-hidden="true"
               />
             </TooltipTrigger>
@@ -318,12 +298,7 @@ export function CanvasToolbar({
                 />
               }
             >
-              <IconPlaceholder
-                lucide="TargetIcon"
-                tabler="IconTarget"
-                hugeicons="Target01Icon"
-                phosphor="TargetIcon"
-                remixicon="RiFocus3Line"
+              <TargetIcon
                 aria-hidden="true"
               />
             </TooltipTrigger>
@@ -340,12 +315,7 @@ export function CanvasToolbar({
                 />
               }
             >
-              <IconPlaceholder
-                lucide="LayoutDashboardIcon"
-                tabler="IconLayoutDashboard"
-                hugeicons="DashboardSquare02Icon"
-                phosphor="LayoutIcon"
-                remixicon="RiDashboardLine"
+              <LayoutDashboardIcon
                 aria-hidden="true"
               />
             </TooltipTrigger>

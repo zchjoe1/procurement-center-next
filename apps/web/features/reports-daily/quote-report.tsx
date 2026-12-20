@@ -61,13 +61,14 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
+import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 import { IconPlaceholder } from "@/components/blocks/data-grid-advanced-2/icon-placeholder"
 
 import { quoteColumns } from "./quote-columns"
-import { QuoteImage, QUOTE_IMAGE_ID } from "./quote-image"
+import { QuoteImage, QUOTE_IMAGE_ID, QUOTE_IMAGE_STYLE_PROPERTIES } from "./quote-image"
 import {
   buildGroups,
   groupKeyOf,
@@ -198,7 +199,11 @@ function conclusionOf(summary: QuoteGroupSummary, own: QuoteRow[]): Conclusion {
   }
 }
 
-/** 涨跌分布条：涨红跌绿，长度按品种数占比，和四卡底部的计数同源。 */
+/** 涨跌分布条：涨红跌绿，长度按品种数占比，和四卡底部的计数同源。
+ *  每段走原生 Progress：轨道透明、指示条撑满。 */
+const SPLIT_BAR =
+  "min-w-1.5 **:data-[slot=progress-track]:h-1.5 **:data-[slot=progress-track]:rounded-full **:data-[slot=progress-track]:bg-transparent **:data-[slot=progress-indicator]:rounded-full"
+
 function DirectionSplit({ summary }: { summary: QuoteGroupSummary }) {
   const rising = summary.up
   const falling = summary.down
@@ -208,14 +213,18 @@ function DirectionSplit({ summary }: { summary: QuoteGroupSummary }) {
       className="bg-muted-foreground/15 flex h-1.5 w-full gap-0.5 rounded-full"
     >
       {rising > 0 ? (
-        <span
-          className="bg-destructive/80 min-w-1.5 rounded-full"
+        <Progress
+          value={100}
+          aria-hidden="true"
+          className={`${SPLIT_BAR} **:data-[slot=progress-indicator]:bg-destructive/80`}
           style={{ flex: `${rising} 1 0%` }}
         />
       ) : null}
       {falling > 0 ? (
-        <span
-          className="bg-success/80 min-w-1.5 rounded-full"
+        <Progress
+          value={100}
+          aria-hidden="true"
+          className={`${SPLIT_BAR} **:data-[slot=progress-indicator]:bg-success/80`}
           style={{ flex: `${falling} 1 0%` }}
         />
       ) : null}
@@ -390,6 +399,9 @@ async function exportImage(quoteDate: string) {
     pixelRatio: 3,
     skipFonts: true,
     backgroundColor: "#080b14",
+    // 只序列化图版用得到的样式属性：不传时每节点写全部 373 个计算样式，序列化 SVG
+    // 实测 2,774,094 字节；传白名单后 923,669 字节（-67%）。清单与忽略条件见 quote-image.tsx。
+    includeStyleProperties: [...QUOTE_IMAGE_STYLE_PROPERTIES],
   })
   const link = document.createElement("a")
   link.href = dataUrl

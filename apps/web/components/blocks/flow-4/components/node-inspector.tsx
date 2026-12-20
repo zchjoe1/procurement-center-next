@@ -1,6 +1,7 @@
 "use client"
 
 import { Fragment, useSyncExternalStore } from "react"
+import { InfoIcon, XIcon } from "lucide-react"
 import { Badge } from "@/components/reui/badge"
 import { cn } from "cn"
 
@@ -39,7 +40,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { IconPlaceholder } from "./icon-placeholder"
 
 import {
   AGGREGATION_LABEL,
@@ -121,12 +121,7 @@ function GroupLabel({
               />
             }
           >
-            <IconPlaceholder
-              lucide="InfoIcon"
-              tabler="IconInfoCircle"
-              hugeicons="InformationCircleIcon"
-              phosphor="InfoIcon"
-              remixicon="RiInformationLine"
+            <InfoIcon
               aria-hidden="true"
             />
           </TooltipTrigger>
@@ -167,12 +162,7 @@ function LinkRow({
           aria-label={`Unlink ${link.name}`}
           onClick={onRemove}
         >
-          <IconPlaceholder
-            lucide="XIcon"
-            tabler="IconX"
-            hugeicons="Cancel01Icon"
-            phosphor="XIcon"
-            remixicon="RiCloseLine"
+          <XIcon
             aria-hidden="true"
           />
         </Button>
@@ -310,12 +300,7 @@ function NodePanel() {
             aria-label={dirty ? "Discard changes" : `Close ${noun} details`}
             onClick={close}
           >
-            <IconPlaceholder
-              lucide="XIcon"
-              tabler="IconX"
-              hugeicons="Cancel01Icon"
-              phosphor="XIcon"
-              remixicon="RiCloseLine"
+            <XIcon
               aria-hidden="true"
             />
           </Button>

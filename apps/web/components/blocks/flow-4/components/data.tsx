@@ -4,21 +4,16 @@
  */
 import type { BadgeProps } from "@/components/reui/badge"
 import type { Edge, Node } from "@xyflow/react"
+import { ActivityIcon, CheckIcon, FlagIcon, KanbanIcon, ListTodoIcon, RocketIcon, SparklesIcon, TargetIcon } from "lucide-react"
 
 import { GithubDark } from "@/components/ui/svgs/githubDark"
 import { GithubLight } from "@/components/ui/svgs/githubLight"
 import { Stripe } from "@/components/ui/svgs/stripe"
-import { IconPlaceholder } from "./icon-placeholder"
 
 // customize: the map's identity. The id is what a run of it is filed under.
 /** Typed toast icons, so feedback carries semantic colour and not only text. */
 export const TOAST_SUCCESS_ICON = (
-  <IconPlaceholder
-    lucide="CheckIcon"
-    tabler="IconCheck"
-    hugeicons="Tick02Icon"
-    phosphor="CheckIcon"
-    remixicon="RiCheckLine"
+  <CheckIcon
     className="text-success size-4"
     aria-hidden="true"
   />
@@ -97,12 +92,7 @@ export const STATUS_CHIP: Record<InitiativeStatus, BadgeProps["variant"]> = {
  * read as the same object; the tracker is named in the card's second line.
  */
 export const INITIATIVE_MARK = (
-  <IconPlaceholder
-    lucide="ListTodoIcon"
-    tabler="IconChecklist"
-    hugeicons="CheckListIcon"
-    phosphor="ListChecksIcon"
-    remixicon="RiTodoLine"
+  <ListTodoIcon
     aria-hidden="true"
   />
 )
@@ -129,32 +119,17 @@ export const SOURCE_MARK: Record<SourceKey, React.ReactNode> = {
     </>
   ),
   growth: (
-    <IconPlaceholder
-      lucide="RocketIcon"
-      tabler="IconRocket"
-      hugeicons="RocketIcon"
-      phosphor="RocketIcon"
-      remixicon="RiRocketLine"
+    <RocketIcon
       aria-hidden="true"
     />
   ),
   lifecycle: (
-    <IconPlaceholder
-      lucide="SparklesIcon"
-      tabler="IconSparkles"
-      hugeicons="SparklesIcon"
-      phosphor="SparkleIcon"
-      remixicon="RiSparklingLine"
+    <SparklesIcon
       aria-hidden="true"
     />
   ),
   merch: (
-    <IconPlaceholder
-      lucide="KanbanIcon"
-      tabler="IconLayoutKanban"
-      hugeicons="DashboardSquare02Icon"
-      phosphor="KanbanIcon"
-      remixicon="RiKanbanView"
+    <KanbanIcon
       aria-hidden="true"
     />
   ),
@@ -191,32 +166,17 @@ export const ROLE_CHIP: Record<MetricRole, BadgeProps["variant"]> = {
 /** The mark a metric wears where an initiative wears its tracker's. */
 export const ROLE_MARK: Record<MetricRole, React.ReactNode> = {
   input: (
-    <IconPlaceholder
-      lucide="ActivityIcon"
-      tabler="IconActivity"
-      hugeicons="Pulse01Icon"
-      phosphor="ActivityIcon"
-      remixicon="RiPulseLine"
+    <ActivityIcon
       aria-hidden="true"
     />
   ),
   north_star: (
-    <IconPlaceholder
-      lucide="TargetIcon"
-      tabler="IconTarget"
-      hugeicons="Target01Icon"
-      phosphor="TargetIcon"
-      remixicon="RiFocus3Line"
+    <TargetIcon
       aria-hidden="true"
     />
   ),
   kpi: (
-    <IconPlaceholder
-      lucide="FlagIcon"
-      tabler="IconFlag"
-      hugeicons="Flag03Icon"
-      phosphor="FlagIcon"
-      remixicon="RiFlagLine"
+    <FlagIcon
       aria-hidden="true"
     />
   ),

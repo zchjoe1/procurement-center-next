@@ -1,4 +1,5 @@
 import { Frame, FramePanel } from "@/components/reui/frame"
+import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 
 import type { LedgerSummary } from "@/components/blocks/solution-inventory-2/data"
@@ -11,8 +12,18 @@ import type { LedgerSummary } from "@/components/blocks/solution-inventory-2/dat
  * 口径 = 标准按材料类别分布（真实数据）：TOP 4 类别 + 其他。
  * 四卡已展示总数/生效/可比对/废止，长条换类别维度，避免数据重复、信息零增量。
  * 配色用 dashboard-4 原版六色轮转（避开 blue），不自创 hex。
+ * 分段条用原生 Progress：轨道透明、指示条撑满。
  */
 const BAR_TONES = [
+  "**:data-[slot=progress-indicator]:bg-violet-500",
+  "**:data-[slot=progress-indicator]:bg-amber-500",
+  "**:data-[slot=progress-indicator]:bg-emerald-500",
+  "**:data-[slot=progress-indicator]:bg-rose-500",
+  "**:data-[slot=progress-indicator]:bg-cyan-500",
+  "**:data-[slot=progress-indicator]:bg-indigo-500",
+] as const
+
+const BAR_DOTS = [
   "bg-violet-500",
   "bg-amber-500",
   "bg-emerald-500",
@@ -21,12 +32,20 @@ const BAR_TONES = [
   "bg-indigo-500",
 ] as const
 
+const SEGMENT_BAR =
+  "min-w-0 **:data-[slot=progress-track]:h-1.5 **:data-[slot=progress-track]:rounded-full **:data-[slot=progress-track]:bg-transparent **:data-[slot=progress-indicator]:rounded-full"
+
 export function StandardsHealthBar({ summary }: { summary: LedgerSummary }) {
   const segments = summary.categoryDistribution.map((entry, index) => {
-    const tone = BAR_TONES[index % BAR_TONES.length]
-    return { label: entry.label, n: entry.count, className: tone, dot: tone }
+    const tone = index % BAR_TONES.length
+    return {
+      label: entry.label,
+      n: entry.count,
+      indicator: BAR_TONES[tone],
+      dot: BAR_DOTS[tone],
+    }
   })
-  const total = summary.total
+  const total = segments.reduce((sum, s) => sum + s.n, 0)
 
   return (
     <Frame dense className="w-full">
@@ -64,10 +83,12 @@ export function StandardsHealthBar({ summary }: { summary: LedgerSummary }) {
               aria-label={`标准类别分布：${segments.map((s) => `${s.label} ${s.n}`).join("，")}`}
             >
               {segments.map((s) => (
-                <span
+                <Progress
                   key={s.label}
-                  className={`h-full ${s.className}`}
-                  style={{ width: `${total > 0 ? (s.n / total) * 100 : 0}%` }}
+                  value={100}
+                  aria-hidden="true"
+                  className={`${SEGMENT_BAR} ${s.indicator}`}
+                  style={{ flex: `${total > 0 ? s.n : 0} 1 0%` }}
                 />
               ))}
             </div>

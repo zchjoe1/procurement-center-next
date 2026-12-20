@@ -1,8 +1,13 @@
 import { Frame, FramePanel } from "@/components/reui/frame"
+import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 
 import type { LedgerSummary } from "@/lib/ledger-data"
 import { formatAmount } from "./ledger-stats"
+
+/** 分段条用原生 Progress：轨道透明、指示条撑满，色相走模板原色。 */
+const SEGMENT_BAR =
+  "min-w-0 **:data-[slot=progress-track]:h-1.5 **:data-[slot=progress-track]:rounded-full **:data-[slot=progress-track]:bg-transparent **:data-[slot=progress-indicator]:rounded-full"
 
 /**
  * 台账合同健康条：版式照 ReUI `solution-inventory-2` 的 `StatsHeader`——
@@ -16,13 +21,36 @@ import { formatAmount } from "./ledger-stats"
 export function LedgerHealthBar({ summary }: { summary: LedgerSummary }) {
   const byCode = new Map(summary.contractByStatus.map((row) => [row.code, row.n]))
   const segments = [
-    { label: "生效", n: byCode.get("1") ?? 0, className: "bg-emerald-500", dot: "bg-emerald-500" },
-    { label: "审批通过", n: byCode.get("3") ?? 0, className: "bg-amber-400", dot: "bg-amber-400" },
-    { label: "审批中", n: byCode.get("2") ?? 0, className: "bg-destructive", dot: "bg-destructive" },
+    {
+      label: "生效",
+      n: byCode.get("1") ?? 0,
+      dot: "bg-emerald-500",
+      indicator: "**:data-[slot=progress-indicator]:bg-emerald-500",
+    },
+    {
+      label: "审批通过",
+      n: byCode.get("3") ?? 0,
+      dot: "bg-amber-400",
+      indicator: "**:data-[slot=progress-indicator]:bg-amber-400",
+    },
+    {
+      label: "审批中",
+      n: byCode.get("2") ?? 0,
+      dot: "bg-destructive",
+      indicator: "**:data-[slot=progress-indicator]:bg-destructive",
+    },
   ]
   const named = segments.reduce((sum, s) => sum + s.n, 0)
   const other = Math.max(0, summary.contracts.n - named)
-  const all = [...segments, { label: "其他", n: other, className: "bg-violet-500", dot: "bg-violet-500" }]
+  const all = [
+    ...segments,
+    {
+      label: "其他",
+      n: other,
+      dot: "bg-violet-500",
+      indicator: "**:data-[slot=progress-indicator]:bg-violet-500",
+    },
+  ]
   const total = all.reduce((sum, s) => sum + s.n, 0)
   // 合同均额 = 合同总金额 / 合同份数（真实可算，四卡未展示此口径）
   const average = formatAmount(
@@ -68,10 +96,12 @@ export function LedgerHealthBar({ summary }: { summary: LedgerSummary }) {
               aria-label={`合同状态分布：${all.map((s) => `${s.label} ${s.n}`).join("，")}`}
             >
               {all.map((s) => (
-                <span
+                <Progress
                   key={s.label}
-                  className={`h-full ${s.className}`}
-                  style={{ width: `${total > 0 ? (s.n / total) * 100 : 0}%` }}
+                  value={100}
+                  aria-hidden="true"
+                  className={`${SEGMENT_BAR} ${s.indicator}`}
+                  style={{ flex: `${total > 0 ? s.n : 0} 1 0%` }}
                 />
               ))}
             </div>
