@@ -5,7 +5,7 @@ name: pcn-next
 
 services:
   web:
-    image: ${DOCKERHUB_USER:-zchjoe}/pcn-web:${TAG:-latest}
+    image: zchjoe/pcn-web:${TAG:-latest}
     build:
       context: .
       dockerfile: docker/Dockerfile.web

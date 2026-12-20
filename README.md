@@ -89,7 +89,7 @@ host 模式下 `ports` / `extra_hosts` 不能配置，容器直接监听 `PUBLIS
 **数据**：SQLite 挂在 `./data`（容器内 `/app/apps/web/data`）。容器**不会**自动改表结构 —— 空库先手工建表，结构变更也手工执行：
 
 ```bash
-# 镜像名按 .env.deploy 里的 DOCKERHUB_USER/TAG 拼；prisma 用绝对路径，
+# 镜像名 zchjoe/pcn-web:TAG（TAG 默认 latest，回滚改 sha-<commit>）；prisma 用绝对路径，
 # 因为它装在 /app/node_modules 而不是 apps/web 下面。
 docker run --rm --env DATABASE_URL="file:/app/apps/web/data/app.db" \
   -v "$PWD/data:/app/apps/web/data" -w /app/apps/web \
