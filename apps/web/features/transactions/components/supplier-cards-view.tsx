@@ -9,6 +9,7 @@
 import { Badge } from "@/components/reui/badge"
 import { Card } from "@/components/ui/card"
 import { GradeBadge } from "@/features/suppliers/grade-badge"
+import { supplierInitialOf } from "@/features/suppliers/supplier-initial"
 import { cn } from "cn"
 
 import type { AuditEvent } from "./data"
@@ -25,10 +26,6 @@ function supplierFields(event: AuditEvent) {
     contact: supplier?.contact ?? "—",
     address: supplier?.address ?? "—",
   }
-}
-
-function initialOf(name: string) {
-  return Array.from(name.trim())[0] ?? "—"
 }
 
 /** C 方案卡片：名称独占整行，物资与徽章同一行 → 浅灰数字面板 → 联系人/时间/地址。 */
@@ -62,7 +59,7 @@ export function SupplierCard({
           aria-hidden="true"
           className="flex size-7 flex-none items-center justify-center rounded-md border border-border bg-muted text-xs leading-none font-semibold text-muted-foreground"
         >
-          {initialOf(supplier.name)}
+          {supplierInitialOf(supplier.name)}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h3

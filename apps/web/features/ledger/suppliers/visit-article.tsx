@@ -1,13 +1,11 @@
 import Link from "next/link"
 import { ArrowLeft, ImageOff } from "lucide-react"
 
-import { Badge } from "@/components/reui/badge"
 import {
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
-  BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
@@ -71,19 +69,30 @@ function Byline({ detail, photoCount }: { detail: VisitDetail; photoCount: numbe
 function PhotoGrid({ detail }: { detail: VisitDetail }) {
   if (detail.photos.length === 0) return null
   const missing = detail.photos.filter((photo) => !photo.exists).length
+  const allMissing = missing === detail.photos.length
 
   return (
     <section className="visit-photos mt-9 print:mt-6">
       <h2 className="text-[21px] font-semibold tracking-[-0.01em]">现场照片</h2>
       <p className="mt-1 text-[13px] text-muted-foreground">
         {detail.photos.length} 张
-        {missing > 0 ? (
+        {missing > 0 && !allMissing ? (
           <>
             <span aria-hidden="true" className="mx-1.5 inline-block size-1 shrink-0 rounded-full bg-muted-foreground/40" />
             {missing} 张文件未随库导出，按占位标注
           </>
         ) : null}
       </p>
+      {allMissing ? (
+        // 全部文件缺失时不铺占位卡（30 张会拉出 2000px 占位墙），合并成一行诚实说明
+        <Card
+          size="sm"
+          className="mt-3 flex-row items-center gap-2 border border-dashed border-border bg-muted/40 px-4 py-3 text-xs leading-5 text-muted-foreground shadow-none ring-0"
+        >
+          <ImageOff className="size-4 shrink-0" aria-hidden="true" />
+          <span>照片文件未随库导出，无法展示原图。</span>
+        </Card>
+      ) : (
       <div className="visit-photo-grid mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {detail.photos.map((photo, index) => (
           <figure key={photo.id} className="visit-photo flex min-w-0 flex-col gap-1.5">
@@ -117,6 +126,7 @@ function PhotoGrid({ detail }: { detail: VisitDetail }) {
           </figure>
         ))}
       </div>
+      )}
     </section>
   )
 }
@@ -137,13 +147,14 @@ export function VisitArticle({ detail }: { detail: VisitDetail }) {
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
-            <BreadcrumbPage>考察报告</BreadcrumbPage>
+            <BreadcrumbLink href="/ledger/suppliers/visits" aria-current="page">
+              考察报告
+            </BreadcrumbLink>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
 
       <div className="mt-4 flex flex-wrap items-center gap-2 print:hidden">
-        <Badge variant="info-light">已归档</Badge>
         <div className="ml-auto flex w-full gap-2 sm:w-auto">
           <Button
             variant="outline"
@@ -189,13 +200,10 @@ export function VisitArticle({ detail }: { detail: VisitDetail }) {
 
       <PhotoGrid detail={detail} />
 
+      {detail.others.length > 0 ? (
       <section className="mt-10 flex flex-col gap-3 border-t border-border pt-5 print:hidden">
         <h2 className="text-[17px] font-semibold">同供应商的其他考察</h2>
-        {detail.others.length === 0 ? (
-          <Card className="border border-dashed border-border px-4 py-4 text-center text-[13px] text-muted-foreground shadow-none ring-0">
-            该供应商暂无其他考察记录
-          </Card>
-        ) : (
+        {
           <div className="flex flex-col gap-1">
             {detail.others.map((other) => (
               <Item
@@ -213,8 +221,9 @@ export function VisitArticle({ detail }: { detail: VisitDetail }) {
               </Item>
             ))}
           </div>
-        )}
+        }
       </section>
+      ) : null}
     </article>
   )
 }

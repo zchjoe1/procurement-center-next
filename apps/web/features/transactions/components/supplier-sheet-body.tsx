@@ -1,14 +1,64 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { cn } from "cn"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/reui/badge"
+import {
+  Frame,
+  FrameDescription,
+  FrameHeader,
+  FramePanel,
+  FrameTitle,
+} from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
+import {
+  Timeline,
+  TimelineContent,
+  TimelineDate,
+  TimelineHeader,
+  TimelineIndicator,
+  TimelineItem,
+  TimelineSeparator,
+  TimelineTitle,
+} from "@/components/reui/timeline"
 import { Button } from "@/components/ui/button"
-import { Plus } from "lucide-react"
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  ChevronDown,
+  CircleDollarSign,
+  FileText,
+  MapPin,
+  Package,
+  Plus,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   AlertDialog,
@@ -20,29 +70,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
-import { FileText, MapPin, Trash2 } from "lucide-react"
 
-import type { AuditEvent } from "./data-types"
-import { FactGroup } from "./event-tabs"
-import { GradeBadge } from "./supplier-columns"
+import { SHEET_BODY } from "@/features/pnl/components/line-sheet-shared"
+import { KPI_TONE, type KpiTone } from "@/features/suppliers/supplier-kpi-tone"
+import { supplierMaterialList } from "@/features/suppliers/supplier-materials"
+import type { AuditEvent, SupplierSaved } from "./data-types"
 import { SupplierEditForm } from "./supplier-edit-form"
 import { SupplierDocUploadDialog } from "./supplier-doc-upload-dialog"
-import type { SupplierSaved } from "./data-types"
 
 /**
- * 供应商抽屉正文：把 Audit Log block 的审计语义字段（操作者、网络与会话标识、
- * 成本中心、投递状态、审核动作）换成供应商自己的字段。
+ * 供应商抽屉正文：四个页签（基本信息 / 资质 / 考察 / 建档），
+ * 每页内容装进盯盘材料同款 Frame 卡片。
  *
  * 数据全部来自真库：supplier（基本信息与建档）、supplier_doc（资质，只含未被替代
- * 的 cert，与资质页同口径）、supplier_visit（考察）。空值写「未填写」，不写 None。
- * 只读系统没有审核流程，所以不提供「标记已审核」「记录历史」这类动作。
+ * 的 cert，与资质页同口径）、supplier_visit（考察）、purchase_invoice（今年供货
+ * 金额，按会计期间汇总，价税合计）。空值写「未填写」，不写 None。
  */
 
 const TABS = [
@@ -52,7 +94,29 @@ const TABS = [
   { value: "record", label: "建档" },
 ] as const
 
-function DesignationBadge({ designated }: { designated: string }) {
+/** 分 → 万元整数（四舍五入），全站金额统一口径。 */
+const WAN = 100 * 10000
+function wanOf(cents: number) {
+  return Math.round(cents / WAN).toLocaleString("zh-CN")
+}
+
+/**
+ * KPI 金额显示：≥1 万元按万取整；不足 1 万元按元显示，
+ * 避免 4,524 元这种小额被四舍五入成「0 万元」。
+ */
+function amountOf(cents: number): { value: string; unit: string } {
+  if (cents >= WAN) return { value: wanOf(cents), unit: "万元" }
+  const yuan = cents / 100
+  const value = Number.isInteger(yuan)
+    ? yuan.toLocaleString("zh-CN")
+    : yuan.toLocaleString("zh-CN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+  return { value, unit: "元" }
+}
+
+export function DesignationBadge({ designated }: { designated: string }) {
   return designated === "已定点" ? (
     <Badge variant="success-outline">已定点</Badge>
   ) : (
@@ -68,6 +132,108 @@ function orEmpty(value: string) {
 function dayOf(value: string) {
   const text = (value ?? "").trim()
   return text ? text.slice(0, 10) : "未记录"
+}
+
+const FACT_GRID =
+  "grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-sm"
+
+/** 质量等级 → 卡色：A 绿、B 琥珀、C 红、未分级灰。 */
+function gradeTone(grade: string): KpiTone {
+  if (grade === "A级") return "success"
+  if (grade === "B级") return "warning"
+  if (grade === "C级") return "destructive"
+  return "muted"
+}
+
+/** 抽屉顶部三张 KPI 卡：与供应商页 KPI 同一套 Frame 外壳与字号阶梯。 */
+function KpiCard({
+  label,
+  icon,
+  value,
+  tone,
+  className,
+  details,
+  detailsLabel,
+  children,
+}: {
+  label: string
+  icon: ReactNode
+  value: ReactNode
+  tone: KpiTone
+  className?: string
+  /** 有值时整张卡是 Popover 触发器，点开看明细（材料清单 / 近 5 年供货额）。 */
+  details?: ReactNode
+  detailsLabel?: string
+  children: ReactNode
+}) {
+  const style = KPI_TONE[tone]
+  const panel = (
+    <FramePanel
+      className={cn(
+        "flex h-full min-h-21 flex-col gap-2 px-3.5 py-3",
+        style.panel
+      )}
+    >
+      <span className="text-foreground/70 flex items-center gap-2 text-xs">
+        <IconTile variant="soft" size="xs" className={style.tile}>
+          {icon}
+        </IconTile>
+        {label}
+        {details ? (
+          <ChevronDown
+            aria-hidden="true"
+            className="text-muted-foreground ml-auto size-3.5"
+          />
+        ) : null}
+      </span>
+      <span
+        className={cn(
+          "text-xl leading-none font-semibold tracking-tight tabular-nums",
+          style.ink
+        )}
+      >
+        {value}
+      </span>
+      <div className="text-foreground/70 mt-auto min-w-0 text-xs leading-5 tabular-nums">
+        {children}
+      </div>
+    </FramePanel>
+  )
+
+  if (!details) {
+    return (
+      <Frame dense className={className}>
+        {panel}
+      </Frame>
+    )
+  }
+
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            aria-label={detailsLabel}
+            className="group block h-full w-full min-w-0 rounded-none text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          />
+        }
+      >
+        <Frame dense className={cn("h-full", className)}>
+          {panel}
+        </Frame>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72">
+        {details}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function Unit({ children }: { children: ReactNode }) {
+  return (
+    <span className="ml-0.5 align-baseline text-sm font-medium">{children}</span>
+  )
 }
 
 export function SupplierSheetBody({
@@ -94,6 +260,90 @@ export function SupplierSheetBody({
     label: string
   } | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [aliases, setAliases] = useState<{ id: number; alias: string }[]>([])
+  const [aliasCandidates, setAliasCandidates] = useState<
+    { name: string; cents: number; docs: number }[]
+  >([])
+  const [aliasPick, setAliasPick] = useState("")
+  const [aliasBusy, setAliasBusy] = useState(false)
+  const [aliasLoaded, setAliasLoaded] = useState(false)
+  const [aliasRefreshKey, setAliasRefreshKey] = useState(0)
+  const supplierId = supplier?.id
+
+  useEffect(() => {
+    if (!canEditSupplier || !supplierId) return
+    let cancelled = false
+    fetch(`/api/suppliers/${supplierId}/aliases`)
+      .then((res) => res.json().catch(() => null))
+      .then((data: {
+        ok?: boolean
+        aliases?: { id: number; alias: string }[]
+        candidates?: { name: string; cents: number; docs: number }[]
+      } | null) => {
+        if (cancelled || !data?.ok) return
+        setAliases(data.aliases ?? [])
+        setAliasCandidates(data.candidates ?? [])
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setAliasLoaded(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [canEditSupplier, supplierId, aliasRefreshKey])
+
+  async function addAlias() {
+    if (!supplier || !aliasPick) return
+    setAliasBusy(true)
+    try {
+      const res = await fetch(`/api/suppliers/${supplier.id}/aliases`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ alias: aliasPick }),
+      })
+      const data = (await res.json().catch(() => null)) as
+        | { ok?: boolean; error?: string }
+        | null
+      if (!res.ok || !data?.ok) throw new Error(data?.error || "关联失败")
+      toast.success("已关联开票抬头")
+      setAliasPick("")
+      setAliasRefreshKey((key) => key + 1)
+      router.refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "关联失败")
+    } finally {
+      setAliasBusy(false)
+    }
+  }
+
+  async function removeAlias(aliasId: number) {
+    if (!supplier) return
+    setAliasBusy(true)
+    try {
+      const res = await fetch(
+        `/api/suppliers/${supplier.id}/aliases?aliasId=${aliasId}`,
+        { method: "DELETE" }
+      )
+      const data = (await res.json().catch(() => null)) as
+        | { ok?: boolean; error?: string }
+        | null
+      if (!res.ok || !data?.ok) throw new Error(data?.error || "解除关联失败")
+      toast.success("已解除抬头关联")
+      setAliasRefreshKey((key) => key + 1)
+      router.refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "解除关联失败")
+    } finally {
+      setAliasBusy(false)
+    }
+  }
+
+  function aliasAmountLabel(cents: number) {
+    const formatted = cents > 0 ? amountOf(cents) : null
+    return formatted ? `${formatted.value}${formatted.unit}` : "—"
+  }
+
   if (!supplier) return null
 
   /** 删除资质证件：记录 + 自身文件由接口处理（每证一文件，无共用原件）。 */
@@ -127,6 +377,100 @@ export function SupplierSheetBody({
     (latest, visit) => (visit.visitDate > latest ? visit.visitDate : latest),
     ""
   )
+  const year = new Date().getFullYear()
+  const supplyCents = supplier.yearSupplyCents ?? 0
+  const invoiceCount = supplier.yearInvoiceCount ?? 0
+  const hasSupply = invoiceCount > 0
+  const { items: materialList, fromInvoice: materialFromInvoice } =
+    supplierMaterialList(supplier.materials, supplier.yearMaterials)
+  const materialNote =
+    materialList.length === 0
+      ? "未登记供货物资"
+      : `${materialFromInvoice ? `${year} 年` : "档案登记"} · ${materialList[0]}${
+          materialList.length > 1 ? " 等" : ""
+        }`
+  const materialTitle =
+    materialList.length === 0
+      ? undefined
+      : `${materialFromInvoice ? `${year} 年供应材料` : "档案供货物资"}：${materialList.join("、")}`
+  const amount = hasSupply ? amountOf(supplyCents) : null
+  const validCertCount = certs.filter((cert) => !cert.expired).length
+  const yearTotals = supplier.yearTotals ?? []
+  const historicalTotals = yearTotals.some((item) => item.cents > 0)
+  const amountDetails = historicalTotals ? (
+    <>
+      <PopoverHeader>
+        <PopoverTitle>近 5 年供货额</PopoverTitle>
+        <PopoverDescription>采购发票价税合计 · 按会计期间汇总</PopoverDescription>
+      </PopoverHeader>
+      <dl className="flex flex-col gap-1.5">
+        {yearTotals.map((item) => {
+          const formatted = item.cents > 0 ? amountOf(item.cents) : null
+          return (
+            <div
+              key={item.year}
+              className="flex items-baseline justify-between gap-4"
+            >
+              <dt className="text-muted-foreground tabular-nums">
+                {item.year} 年
+              </dt>
+              <dd className="font-medium tabular-nums">
+                {formatted ? (
+                  <>
+                    {formatted.value}
+                    <Unit>{formatted.unit}</Unit>
+                  </>
+                ) : (
+                  "—"
+                )}
+              </dd>
+            </div>
+          )
+        })}
+      </dl>
+    </>
+  ) : undefined
+  const materialAmounts = supplier.yearMaterialAmounts ?? []
+  const materialEntries =
+    materialAmounts.length > 0
+      ? materialAmounts
+      : materialList.map((name) => ({ name, cents: 0 }))
+  const materialDetails =
+    materialEntries.length > 0 ? (
+      <>
+        <PopoverHeader>
+          <PopoverTitle>
+            {materialFromInvoice ? `${year} 年供应材料` : "档案供货物资"}
+          </PopoverTitle>
+          <PopoverDescription>
+            {materialFromInvoice
+              ? "采购发票按材料汇总 · 价税合计"
+              : "档案登记，暂无采购发票"}
+          </PopoverDescription>
+        </PopoverHeader>
+        <ul className="no-scrollbar flex max-h-64 flex-col gap-1.5 overflow-y-auto">
+          {materialEntries.map((item) => {
+            const formatted = item.cents > 0 ? amountOf(item.cents) : null
+            return (
+              <li
+                key={item.name}
+                className="flex items-baseline justify-between gap-3"
+              >
+                <span className="min-w-0 truncate" title={item.name}>
+                  {item.name}
+                </span>
+                {formatted ? (
+                  <span className="shrink-0 font-medium tabular-nums">
+                    {formatted.value}
+                    <Unit>{formatted.unit}</Unit>
+                  </span>
+                ) : null}
+              </li>
+            )
+          })}
+        </ul>
+      </>
+    ) : undefined
 
   if (editing) {
     return (
@@ -142,242 +486,439 @@ export function SupplierSheetBody({
 
   return (
     <>
-    <Tabs
-      value={tab}
-      onValueChange={setTab}
-      className="flex min-h-0 flex-1 flex-col gap-0"
-    >
-      <TabsList
-        variant="line"
-        className="h-auto w-full shrink-0 justify-start gap-5 border-b px-5 py-0 group-data-horizontal/tabs:h-auto"
+      <Tabs
+        value={tab}
+        onValueChange={setTab}
+        className="flex min-h-0 flex-1 flex-col gap-0"
       >
-        {TABS.map((item) => (
-          <TabsTrigger
-            key={item.value}
-            value={item.value}
-            className="h-auto flex-none px-0 pb-2.5 text-xs font-medium data-active:text-foreground"
-          >
-            {item.label}
-            {item.value === "certs" && certs.length > 0 ? (
-              <Badge variant="outline" radius="full" className="tabular-nums">
-                {certs.length}
-              </Badge>
-            ) : null}
-            {item.value === "visits" && visits.length > 0 ? (
-              <Badge variant="outline" radius="full" className="tabular-nums">
-                {visits.length}
-              </Badge>
-            ) : null}
-          </TabsTrigger>
-        ))}
-      </TabsList>
+        <div className="@container flex shrink-0 flex-col gap-3 px-5 pt-3.5">
+          <div className="grid grid-cols-2 gap-2.5 @[440px]:grid-cols-3">
+            <KpiCard
+              label="供应金额"
+              icon={<CircleDollarSign />}
+              tone="info"
+              details={amountDetails}
+              detailsLabel="查看近 5 年供货额"
+              className="col-span-2 @[440px]:col-span-1"
+              value={
+                amount ? (
+                  <>
+                    {amount.value}
+                    <Unit>{amount.unit}</Unit>
+                  </>
+                ) : (
+                  "—"
+                )
+              }
+            >
+              {hasSupply
+                ? `${year} 年 · ${invoiceCount} 张发票`
+                : `${year} 年暂无采购发票`}
+            </KpiCard>
+            <KpiCard
+              label="供应材料"
+              icon={<Package />}
+              tone="warning"
+              details={materialDetails}
+              detailsLabel="查看供应材料明细"
+              value={
+                materialList.length > 0 ? (
+                  <>
+                    {materialList.length}
+                    <Unit>种</Unit>
+                  </>
+                ) : (
+                  "—"
+                )
+              }
+            >
+              <span className="block truncate" title={materialTitle}>
+                {materialNote}
+              </span>
+            </KpiCard>
+            <KpiCard
+              label="供应质量"
+              icon={<ShieldCheck />}
+              tone={gradeTone(supplier.grade)}
+              value={supplier.grade}
+            >
+              {supplier.designated} · 有效资质 {validCertCount} 张
+            </KpiCard>
+          </div>
+          <TabsList className="w-full">
+            {TABS.map((item) => (
+              <TabsTrigger key={item.value} value={item.value}>
+                {item.label}
+                {item.value === "certs" && certs.length > 0 ? (
+                  <Badge
+                    variant="outline"
+                    size="sm"
+                    radius="full"
+                    className="tabular-nums"
+                  >
+                    {certs.length}
+                  </Badge>
+                ) : null}
+                {item.value === "visits" && visits.length > 0 ? (
+                  <Badge
+                    variant="outline"
+                    size="sm"
+                    radius="full"
+                    className="tabular-nums"
+                  >
+                    {visits.length}
+                  </Badge>
+                ) : null}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
 
-      <div className="no-scrollbar min-h-0 flex-1 scroll-fade-y scroll-py-10 overflow-y-auto">
-        <div className="flex flex-col gap-4 px-5 py-5">
-          <TabsContent value="profile">
-            <FactGroup
-              title="供应商档案"
-              facts={[
-                { label: "供应商名称", value: supplier.name },
-                { label: "分级", value: <GradeBadge grade={supplier.grade} /> },
-                {
-                  label: "定点状态",
-                  value: <DesignationBadge designated={supplier.designated} />,
-                },
-                { label: "供货物资", value: orEmpty(supplier.materials) },
-                { label: "联系人", value: orEmpty(supplier.contact) },
-                { label: "电话", value: orEmpty(supplier.phone) },
-                { label: "地址", value: orEmpty(supplier.address) },
-              ]}
-            />
-          </TabsContent>
-
-          <TabsContent value="certs">
-            {canEditSupplier ? (
-              <div className="flex justify-end px-1 pb-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => setUploadOpen(true)}>
-                  <Plus className="size-3.5" />
-                  上传证件
-                </Button>
-              </div>
-            ) : null}
-            {certs.length === 0 ? (
-              <Empty className="py-10">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <FileText />
-                  </EmptyMedia>
-                  <EmptyTitle>还没有资质证件</EmptyTitle>
-                  <EmptyDescription>
-                    该供应商在 supplier_doc 里没有未被替代的 cert 证件。
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            ) : (
-              <div className="flex flex-col gap-3">
-                <p className="text-xs text-muted-foreground">
-                  共 {certs.length} 张未被替代的证件，其中已过期 {expiredCount} 张、30 天内到期{" "}
-                  {dueSoonCount} 张。
-                </p>
-                <ul className="flex flex-col divide-y">
-                  {certs.map((cert) => (
-                    <li
-                      key={cert.id}
-                      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2.5"
-                    >
-                      <span className="min-w-0 flex-1 truncate text-sm">
-                        {cert.name || cert.type || "资质"}
-                      </span>
-                      {cert.certNo ? (
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          {cert.certNo}
-                        </span>
-                      ) : null}
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {cert.expiryDate ? `至 ${dayOf(cert.expiryDate)}` : "无到期日"}
-                      </span>
-                      {cert.expired ? (
-                        <Badge variant="destructive-light">已过期</Badge>
-                      ) : cert.expiring ? (
-                        <Badge variant="warning-light">30 天内到期</Badge>
+        <div className={SHEET_BODY}>
+          <div className="flex flex-col gap-5 px-5 py-5">
+            <TabsContent value="profile">
+              <div className="flex flex-col gap-5">
+                <Frame dense spacing="sm" className="min-w-0">
+                  <FrameHeader>
+                    <FrameTitle>供应商档案</FrameTitle>
+                    <FrameDescription className="text-xs">
+                      供应材料与联系方式
+                    </FrameDescription>
+                  </FrameHeader>
+                  <FramePanel>
+                    <dl className={FACT_GRID}>
+                      {[
+                        {
+                          label: "供应材料",
+                          value:
+                            materialList.length > 0
+                              ? materialList.join("、")
+                              : "未填写",
+                        },
+                        { label: "联系人", value: orEmpty(supplier.contact) },
+                        { label: "电话", value: orEmpty(supplier.phone) },
+                        { label: "地址", value: orEmpty(supplier.address) },
+                      ].map((fact) => (
+                        <div key={fact.label} className="contents">
+                          <dt className="text-muted-foreground">{fact.label}</dt>
+                          <dd className="flex min-w-0 items-center leading-5">
+                            {fact.value}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </FramePanel>
+                </Frame>
+                {canEditSupplier ? (
+                  <Frame dense spacing="sm" className="min-w-0">
+                    <FrameHeader>
+                      <FrameTitle>关联开票抬头</FrameTitle>
+                      <FrameDescription className="text-xs">
+                        母公司与代理/销售公司的发票抬头；绑定后金额、材料、张数并入本供应商
+                      </FrameDescription>
+                    </FrameHeader>
+                    <FramePanel className="flex flex-col gap-3">
+                      {aliases.length > 0 ? (
+                        <ul className="divide-border flex flex-col divide-y">
+                          {aliases.map((item) => (
+                            <li
+                              key={item.id}
+                              className="flex items-center gap-2 py-1.5 first:pt-0 last:pb-0"
+                            >
+                              <span
+                                className="min-w-0 flex-1 truncate text-xs"
+                                title={item.alias}
+                              >
+                                {item.alias}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="text-muted-foreground hover:text-destructive size-7"
+                                aria-label={`解除关联 ${item.alias}`}
+                                disabled={aliasBusy}
+                                onClick={() => void removeAlias(item.id)}
+                              >
+                                <Trash2 className="size-3.5" aria-hidden="true" />
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
                       ) : (
-                        <Badge variant="success-light">有效</Badge>
+                        <p className="text-muted-foreground text-xs">
+                          {aliasLoaded
+                            ? "还没有关联的开票抬头"
+                            : "正在读取已关联抬头…"}
+                        </p>
                       )}
-                      {canEditSupplier ? (
+                      <div className="flex flex-col gap-2 @[380px]:flex-row @[380px]:items-center">
+                        <Select
+                          value={aliasPick}
+                          onValueChange={(value) => {
+                            if (value) setAliasPick(String(value))
+                          }}
+                        >
+                          <SelectTrigger
+                            aria-label="选择要关联的开票抬头"
+                            disabled={aliasCandidates.length === 0}
+                            className="border-border bg-card h-8 w-full min-w-0 justify-between px-2.5 text-xs @[380px]:flex-1"
+                          >
+                            <SelectValue>
+                              {aliasPick || "选择近三年开票抬头"}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent align="start">
+                            {aliasCandidates.map((item) => (
+                              <SelectItem key={item.name} value={item.name}>
+                                {item.name} · {aliasAmountLabel(item.cents)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                         <Button
                           type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="text-muted-foreground hover:text-destructive size-7"
-                          aria-label={`删除 ${cert.name || cert.type || "证件"}`}
-                          onClick={() =>
-                            setPendingDelete({
-                              id: cert.id,
-                              label: cert.name || cert.type || "证件",
-                            })
-                          }
+                          variant="outline"
+                          size="sm"
+                          className="h-8 shrink-0"
+                          disabled={!aliasPick || aliasBusy}
+                          onClick={() => void addAlias()}
                         >
-                          <Trash2 className="size-3.5" aria-hidden="true" />
+                          关联到这个供应商
                         </Button>
+                      </div>
+                      {aliasLoaded && aliasCandidates.length === 0 ? (
+                        <p className="text-muted-foreground text-xs">
+                          近三年开票抬头都已关联到其他供应商，或与本供应商同名。
+                        </p>
                       ) : null}
-                    </li>
-                  ))}
-                </ul>
+                    </FramePanel>
+                  </Frame>
+                ) : null}
               </div>
-            )}
+            </TabsContent>
 
-            <AlertDialog
-              open={pendingDelete !== null}
-              onOpenChange={(open) => {
-                if (!open && !deleting) setPendingDelete(null)
-              }}
-            >
-              <AlertDialogContent size="sm">
-                <AlertDialogHeader>
-                  <AlertDialogTitle>删除这张证件？</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    将删除{" "}
-                    <span className="text-foreground font-medium">
-                      {pendingDelete?.label}
-                    </span>{" "}
-                    的记录及其原件文件，此操作不可撤销。
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
-                  <AlertDialogAction
-                    variant="destructive"
-                    disabled={deleting}
-                    onClick={confirmDeleteCert}
+            <TabsContent value="certs">
+              <Frame dense spacing="sm" className="min-w-0">
+                <FrameHeader className="flex-row flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-col gap-(--frame-panel-header-gap)">
+                    <FrameTitle>资质证件</FrameTitle>
+                    <FrameDescription className="text-xs">
+                      {certs.length === 0
+                        ? "暂无未被替代的证件"
+                        : `共 ${certs.length} 张 · 已过期 ${expiredCount} 张 · 30 天内到期 ${dueSoonCount} 张`}
+                    </FrameDescription>
+                  </div>
+                  {canEditSupplier ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setUploadOpen(true)}
+                    >
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      上传证件
+                    </Button>
+                  ) : null}
+                </FrameHeader>
+                <FramePanel>
+                  {certs.length === 0 ? (
+                    <Empty className="py-8">
+                      <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                          <FileText />
+                        </EmptyMedia>
+                        <EmptyTitle>还没有资质证件</EmptyTitle>
+                        <EmptyDescription>
+                          该供应商在 supplier_doc 里没有未被替代的 cert 证件。
+                        </EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  ) : (
+                    <ul className="flex flex-col divide-y">
+                      {certs.map((cert) => (
+                        <li
+                          key={cert.id}
+                          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0"
+                        >
+                          <span className="min-w-0 flex-1 text-sm break-words">
+                            {cert.name || cert.type || "资质"}
+                          </span>
+                          {cert.certNo ? (
+                            <span className="text-muted-foreground text-xs tabular-nums">
+                              {cert.certNo}
+                            </span>
+                          ) : null}
+                          <span className="text-muted-foreground text-xs tabular-nums">
+                            {cert.expiryDate ? `至 ${dayOf(cert.expiryDate)}` : "无到期日"}
+                          </span>
+                          {cert.expired ? (
+                            <Badge variant="destructive-light">已过期</Badge>
+                          ) : cert.expiring ? (
+                            <Badge variant="warning-light">30 天内到期</Badge>
+                          ) : (
+                            <Badge variant="success-light">有效</Badge>
+                          )}
+                          {canEditSupplier ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="text-muted-foreground hover:text-destructive size-7"
+                              aria-label={`删除 ${cert.name || cert.type || "证件"}`}
+                              onClick={() =>
+                                setPendingDelete({
+                                  id: cert.id,
+                                  label: cert.name || cert.type || "证件",
+                                })
+                              }
+                            >
+                              <Trash2 className="size-3.5" aria-hidden="true" />
+                            </Button>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <AlertDialog
+                    open={pendingDelete !== null}
+                    onOpenChange={(open) => {
+                      if (!open && !deleting) setPendingDelete(null)
+                    }}
                   >
-                    确认删除
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </TabsContent>
+                    <AlertDialogContent size="sm">
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>删除这张证件？</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          将删除{" "}
+                          <span className="text-foreground font-medium">
+                            {pendingDelete?.label}
+                          </span>{" "}
+                          的记录及其原件文件，此操作不可撤销。
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
+                        <AlertDialogAction
+                          variant="destructive"
+                          disabled={deleting}
+                          onClick={confirmDeleteCert}
+                        >
+                          确认删除
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </FramePanel>
+              </Frame>
+            </TabsContent>
 
-          <TabsContent value="visits">
-            {visits.length === 0 ? (
-              <Empty className="py-10">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <MapPin />
-                  </EmptyMedia>
-                  <EmptyTitle>还没有考察记录</EmptyTitle>
-                  <EmptyDescription>
-                    该供应商在 supplier_visit 里没有记录。
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            ) : (
-              <div className="flex flex-col gap-4">
-                <FactGroup
-                  title="考察记录"
-                  facts={[
-                    { label: "考察报告", value: `${visits.length} 份` },
-                    {
-                      label: "最近考察",
-                      value: (
-                        <span className="tabular-nums">{dayOf(latestVisit)}</span>
-                      ),
-                    },
-                  ]}
-                />
-                <ul className="flex flex-col divide-y">
-                  {visits.map((visit) => (
-                    <li key={visit.id} className="py-2.5">
-                      <Link
-                        href={`/ledger/suppliers/visits/${visit.id}`}
-                        className="flex min-w-0 items-center gap-3 text-sm hover:underline"
-                      >
-                        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                          {dayOf(visit.visitDate)}
-                        </span>
-                        <span className="min-w-0 truncate">{visit.title || "考察报告"}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </TabsContent>
+            <TabsContent value="visits">
+              <Frame dense spacing="sm" className="min-w-0">
+                <FrameHeader>
+                  <FrameTitle>考察记录</FrameTitle>
+                  <FrameDescription className="text-xs">
+                    {visits.length === 0
+                      ? "暂无考察报告"
+                      : `共 ${visits.length} 份 · 最近考察 ${dayOf(latestVisit)}`}
+                  </FrameDescription>
+                </FrameHeader>
+                <FramePanel>
+                  {visits.length === 0 ? (
+                    <Empty className="py-8">
+                      <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                          <MapPin />
+                        </EmptyMedia>
+                        <EmptyTitle>还没有考察记录</EmptyTitle>
+                        <EmptyDescription>
+                          该供应商在 supplier_visit 里没有记录。
+                        </EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  ) : (
+                    <Timeline value={0}>
+                      {visits.map((visit, index) => (
+                        <TimelineItem key={visit.id} step={index + 1}>
+                          <TimelineHeader>
+                            <TimelineSeparator className="bg-border! translate-y-3!" />
+                            <TimelineIndicator className="top-1.5! size-2! border-0! bg-muted-foreground/40" />
+                            <TimelineTitle className="min-w-0 font-normal">
+                              <Link
+                                href={`/ledger/suppliers/visits/${visit.id}`}
+                                className="block min-w-0 text-sm break-words hover:underline"
+                              >
+                                {visit.title || "考察报告"}
+                              </Link>
+                            </TimelineTitle>
+                          </TimelineHeader>
+                          <TimelineContent>
+                            <TimelineDate className="mb-0 tabular-nums">
+                              {dayOf(visit.visitDate)}
+                            </TimelineDate>
+                          </TimelineContent>
+                        </TimelineItem>
+                      ))}
+                    </Timeline>
+                  )}
+                </FramePanel>
+              </Frame>
+            </TabsContent>
 
-          <TabsContent value="record">
-            <FactGroup
-              title="建档信息"
-              facts={[
-                { label: "供应商编号", value: `SUP-${supplier.id}` },
-                {
-                  label: "建档时间",
-                  value: (
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="tabular-nums">
-                        {supplier.createdAt ? dayOf(supplier.createdAt) : "未记录"}
-                      </span>
-                      <Badge variant="outline">历史基线</Badge>
-                    </span>
-                  ),
-                },
-                { label: "记录状态", value: <Badge variant="outline">已建档</Badge> },
-              ]}
-            />
-            <p className="mt-4 text-xs leading-5 text-muted-foreground">
-              历史档案没有真实建档日期，统一以 2026-12-07 为基线回填；攒满 6 个月后换成真实建档趋势。
-            </p>
-          </TabsContent>
+            <TabsContent value="record">
+              <Frame dense spacing="sm" className="min-w-0">
+                <FrameHeader>
+                  <FrameTitle>建档信息</FrameTitle>
+                  <FrameDescription className="text-xs">
+                    建档时间与记录状态
+                  </FrameDescription>
+                </FrameHeader>
+                <FramePanel>
+                  <dl className={FACT_GRID}>
+                    {[
+                      {
+                        label: "建档时间",
+                        value: (
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="tabular-nums">
+                              {supplier.createdAt ? dayOf(supplier.createdAt) : "未记录"}
+                            </span>
+                            <Badge variant="outline">历史基线</Badge>
+                          </span>
+                        ),
+                      },
+                      {
+                        label: "记录状态",
+                        value: <Badge variant="outline">已建档</Badge>,
+                      },
+                    ].map((fact) => (
+                      <div key={fact.label} className="contents">
+                        <dt className="text-muted-foreground">{fact.label}</dt>
+                        <dd className="flex min-w-0 items-center leading-5">
+                          {fact.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="text-muted-foreground mt-3 text-xs leading-5">
+                    历史档案没有真实建档日期，统一以 2026-12-07 为基线回填；攒满 6 个月后换成真实建档趋势。
+                  </p>
+                </FramePanel>
+              </Frame>
+            </TabsContent>
+          </div>
         </div>
-      </div>
-    </Tabs>
-    {canEditSupplier ? (
-      <SupplierDocUploadDialog
-        open={uploadOpen}
-        onOpenChange={setUploadOpen}
-        supplierId={supplier.id}
-        supplierName={supplier.name}
-        onUploaded={() => router.refresh()}
-      />
-    ) : null}
+      </Tabs>
+      {canEditSupplier ? (
+        <SupplierDocUploadDialog
+          open={uploadOpen}
+          onOpenChange={setUploadOpen}
+          supplierId={supplier.id}
+          supplierName={supplier.name}
+          onUploaded={() => router.refresh()}
+        />
+      ) : null}
     </>
   )
 }

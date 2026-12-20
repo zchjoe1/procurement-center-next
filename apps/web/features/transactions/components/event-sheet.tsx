@@ -8,8 +8,21 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react"
+import { useRouter } from "next/navigation"
+import { Trash2 } from "lucide-react"
+import { toast } from "sonner"
 import { Badge } from "@/components/reui/badge"
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import {
@@ -26,7 +39,6 @@ import {
 } from "@/components/ui/tooltip"
 
 import { formatFull } from "./audit-format"
-import { supplierDateOnly } from "./supplier-date"
 import { relatedEvents, reviewState } from "./audit-query"
 import { type EntryFormState } from "./columns"
 import { CopyToken, useCopyFeedback } from "./copy-token"
@@ -35,9 +47,10 @@ import type { SupplierSaved } from "./data-types"
 import { isEditable, type EntryDraft } from "./entry-draft"
 import { EntryForm } from "./entry-form"
 import { ChangesTab, DetailsTab, RawTab, RelatedTab } from "./event-tabs"
-import { SupplierSheetBody } from "./supplier-sheet-body"
+import { DesignationBadge, SupplierSheetBody } from "./supplier-sheet-body"
 import { UI_ICONS } from "./icons"
 import { ActorFace, DotSeparator, OutcomeFace } from "./value-faces"
+import { HEADER_BAND, SHEET_FOOTER } from "@/features/pnl/components/line-sheet-shared"
 
 type SheetTab = "details" | "changes" | "raw" | "related"
 
@@ -195,9 +208,64 @@ function EventView({
   const state = reviewState(event)
   const inGrid = index >= 0
   const supplier = event.supplier
+  const router = useRouter()
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deletingSupplier, setDeletingSupplier] = useState(false)
+
+  async function handleDeleteSupplier() {
+    if (!supplier) return
+    setDeletingSupplier(true)
+    try {
+      const res = await fetch(`/api/suppliers/${supplier.id}`, {
+        method: "DELETE",
+      })
+      const data = (await res.json().catch(() => null)) as
+        | { ok?: boolean; error?: string }
+        | null
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || "删除供应商失败")
+      }
+      toast.success(`已删除供应商「${supplier.name}」`)
+      setDeleteOpen(false)
+      onClose()
+      router.refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "删除供应商失败")
+    } finally {
+      setDeletingSupplier(false)
+    }
+  }
 
   return (
     <>
+      {supplier ? (
+        /* 供应商抽屉头部对齐 house sheet：标题 + 定点状态徽章 + 关闭一行（分级只在供应质量卡里，
+           不在头部重复），元信息一行点分隔；entry ID / 翻页在页脚，摘要长句删掉。 */
+        <div className={HEADER_BAND}>
+          <div className="flex h-7 min-w-0 items-center gap-2">
+            <SheetTitle className="min-w-0 flex-1 truncate">
+              {supplier.name}
+            </SheetTitle>
+            <DesignationBadge designated={supplier.designated} />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="shrink-0"
+              onClick={onClose}
+            >
+              {UI_ICONS.close}
+              <span className="sr-only">关闭供应商详情</span>
+            </Button>
+          </div>
+          <SheetDescription
+            render={<div />}
+            className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs"
+          >
+            <span>已建档</span>
+          </SheetDescription>
+        </div>
+      ) : (
       <div className="flex shrink-0 flex-col gap-2 px-5 py-3.5">
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-2">
@@ -236,45 +304,21 @@ function EventView({
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <SheetTitle className="min-w-0 truncate">
-              {supplier ? supplier.name : event.action}
+              {event.action}
             </SheetTitle>
-            {supplier ? (
-              <Badge variant="outline">已建档</Badge>
-            ) : (
-              <OutcomeFace outcome={event.outcome} />
-            )}
-            {supplier && canEditSupplier && !supplierEditing ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="ms-auto"
-                onClick={onStartSupplierEdit}
-              >
-                编辑
-              </Button>
-            ) : null}
+            <OutcomeFace outcome={event.outcome} />
           </div>
           <SheetDescription>
-            {supplier ? (
-              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <span>联系人 {supplier.contact && supplier.contact !== "—" ? supplier.contact : "未填写"}</span>
-                <DotSeparator />
-                <span className="tabular-nums">
-                  建档 {supplierDateOnly(supplier.createdAt)}
-                </span>
-              </span>
-            ) : (
-              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <ActorFace actorId={event.actorId} />
-                <DotSeparator />
-                <span className="tabular-nums">{formatFull(event.at)}</span>
-              </span>
-            )}
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <ActorFace actorId={event.actorId} />
+              <DotSeparator />
+              <span className="tabular-nums">{formatFull(event.at)}</span>
+            </span>
           </SheetDescription>
         </div>
         <p className="text-sm text-foreground">{event.summary}</p>
       </div>
+      )}
 
       {supplier ? (
         <SupplierSheetBody
@@ -345,7 +389,62 @@ function EventView({
       </>
       )}
 
-      {supplier ? null : (
+      {supplier ? (
+        supplierEditing ? null : (
+          <div className={SHEET_FOOTER}>
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="上一家供应商"
+                aria-keyshortcuts="K"
+                disabled={!inGrid || index === 0}
+                onClick={() => onStep(-1)}
+              >
+                {UI_ICONS.chevronLeft}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="下一家供应商"
+                aria-keyshortcuts="J"
+                disabled={!inGrid || index >= total - 1}
+                onClick={() => onStep(1)}
+              >
+                {UI_ICONS.chevronRight}
+              </Button>
+              <span className="text-muted-foreground ml-1 text-xs tabular-nums">
+                {inGrid ? `${index + 1} / ${total}` : "不在筛选范围内"}
+              </span>
+            </div>
+            {canEditSupplier ? (
+              <div className="ms-auto flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  删除
+                </Button>
+                <Button
+                  ref={editRef}
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  onClick={onStartSupplierEdit}
+                >
+                  编辑
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        )
+      ) : (
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-t px-5 py-3">
         {state === "reviewed" ? (
           <Button
@@ -390,6 +489,43 @@ function EventView({
         </Button>
       </div>
       )}
+
+      {supplier ? (
+        <AlertDialog
+          open={deleteOpen}
+          onOpenChange={(next) => {
+            if (!deletingSupplier) setDeleteOpen(next)
+          }}
+        >
+          <AlertDialogContent size="sm">
+            <AlertDialogHeader>
+              <AlertDialogTitle>删除这家供应商？</AlertDialogTitle>
+              <AlertDialogDescription>
+                将删除供应商{" "}
+                <span className="text-foreground font-medium">
+                  {supplier.name}
+                </span>{" "}
+                的档案及其抬头关联，此操作不可撤销。有资质证件或考察报告的供应商不能删除，发票数据不受影响。
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deletingSupplier}>
+                取消
+              </AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                disabled={deletingSupplier}
+                onClick={(event) => {
+                  event.preventDefault()
+                  void handleDeleteSupplier()
+                }}
+              >
+                {deletingSupplier ? "删除中…" : "确认删除"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
     </>
   )
 }

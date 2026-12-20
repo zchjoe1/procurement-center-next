@@ -1,15 +1,15 @@
 "use client"
 
-import { MapPin } from "lucide-react"
-import { useMemo, useState } from "react"
-
+import { useMemo, useRef, useState } from "react"
+import Link from "next/link"
 import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/reui/alert"
-import { Badge } from "@/components/reui/badge"
+  ChevronRight,
+  Map as MapIcon,
+  MapPin,
+  TrendingUp,
+  TriangleAlert,
+} from "lucide-react"
+
 import {
   Frame,
   FrameDescription,
@@ -19,15 +19,23 @@ import {
   FrameTitle,
 } from "@/components/reui/frame"
 import { IconTile } from "@/components/reui/icon-tile"
-import { Button } from "@/components/ui/button"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemTitle,
-} from "@/components/ui/item"
+import { cn } from "cn"
+import { GradeBadge } from "@/features/suppliers/grade-badge"
+import { KPI_TONE, type KpiTone } from "@/features/suppliers/supplier-kpi-tone"
 import type { ProvinceAgg, SupplierGeoData } from "@/lib/supplier-geo"
+
+/**
+ * 供应商地理分布（省级 choropleth）。
+ *
+ * 2026-12-20 按供应商/资质页新基线重做：
+ * - 4 张 KPI 卡（已定位 / 覆盖省份 / 前三省集中度 / 无地址未上色）；
+ * - 告警收成一行细条，去掉两个 disabled 占位按钮与假「去补录」徽章；
+ * - 海域改中性灰、0 家省份走最浅暖灰，海陆分色；
+ * - 悬停自绘浮层（省名 · 家数 · 城市 / 分级），点击省份或排行行下钻；
+ * - 选中省卡与地图卡等高，列表可滚动，去掉每行重复的「定点」徽章。
+ *
+ * 配色只认 globals.css 的 --heat-1…5（亮暗两套随主题切），不在 JS 拼色值。
+ */
 
 export interface ChinaPaths {
   width: number
@@ -35,8 +43,7 @@ export interface ChinaPaths {
   provinces: { name: string; d: string }[]
 }
 
-/** 5 档离散热力：0 / 1–2 / 3–5 / 6–10 / 11+。色值在 globals.css 的 --heat-1…5，
- *  亮暗两套随主题自动切；这里只给档位，不在 JS 里拼颜色。 */
+/** 5 档离散热力：0 / 1–2 / 3–5 / 6–10 / 11+。 */
 function tierOf(n: number): number {
   if (!n) return 0
   if (n <= 2) return 1
@@ -61,8 +68,7 @@ const TIER_SWATCH = [
   "bg-[var(--heat-5)]",
 ] as const
 
-/** 选中态不能再蓝描边（蓝与紫同属冷色，紫块上不跳），改中性双环：
- *  foreground 2.5px 描边 + 1px 底色分离环。inline style 覆盖基础 class 的 1.1px。 */
+/** 选中态：foreground 2.5px 描边 + 1px 底色分离环。inline style 覆盖基础 class 的 1.1px。 */
 const SELECTED_RING = {
   stroke: "var(--foreground)",
   strokeWidth: 2.5,
@@ -74,58 +80,174 @@ function pctOf(a: number, b: number) {
   return b ? `${((a / b) * 100).toFixed(1)}%` : "—"
 }
 
-/** 分级用 ReUI Badge 的 -light / outline 变体，不自造色块。 */
-function CategoryBadge({ category }: { category: string }) {
-  if (category === "A") return <Badge variant="success-light">A 级</Badge>
-  if (category === "B") return <Badge variant="info-light">B 级</Badge>
-  if (category === "C") return <Badge variant="warning-light">C 级</Badge>
-  return <Badge variant="outline">未分级</Badge>
+function KpiCard({
+  label,
+  icon,
+  tone,
+  value,
+  unit,
+  footnote,
+}: {
+  label: string
+  icon: React.ReactNode
+  tone: KpiTone
+  value: React.ReactNode
+  unit?: string
+  footnote: React.ReactNode
+}) {
+  const style = KPI_TONE[tone]
+  return (
+    <Frame dense>
+      <FramePanel
+        className={cn(
+          "flex h-full min-h-23 flex-col gap-2.5 px-4 py-3.5",
+          style.panel
+        )}
+      >
+        <span className="text-foreground/70 flex items-center gap-2 text-xs">
+          <IconTile variant="soft" size="xs" className={style.tile}>
+            {icon}
+          </IconTile>
+          {label}
+        </span>
+        <span
+          className={cn(
+            "text-[21px] leading-none font-semibold tracking-tight tabular-nums @2xl:text-2xl",
+            style.ink
+          )}
+        >
+          {value}
+          {unit ? (
+            <span className="ml-0.5 align-baseline text-sm font-medium">
+              {unit}
+            </span>
+          ) : null}
+        </span>
+        <div className="text-muted-foreground mt-auto line-clamp-2 text-xs leading-4">
+          {footnote}
+        </div>
+      </FramePanel>
+    </Frame>
+  )
 }
 
-export function SupplierGeoView({ data, geo }: { data: SupplierGeoData; geo: ChinaPaths }) {
-  const [selected, setSelected] = useState<string | null>(data.provinces[0]?.name ?? null)
+type HoverTip = { name: string; left: number; top: number }
+
+export function SupplierGeoView({
+  data,
+  geo,
+}: {
+  data: SupplierGeoData
+  geo: ChinaPaths
+}) {
+  const [selected, setSelected] = useState<string | null>(
+    data.provinces[0]?.name ?? null
+  )
+  const [hover, setHover] = useState<HoverTip | null>(null)
+  const mapRef = useRef<HTMLDivElement>(null)
+
   const byName = useMemo(
     () => new Map(data.provinces.map((province) => [province.name, province])),
     [data.provinces]
   )
   const current = selected ? (byName.get(selected) ?? null) : null
+  const tipAgg = hover ? (byName.get(hover.name) ?? null) : null
   const top6Sum = data.top.reduce((sum, province) => sum + province.n, 0)
-  const top3Sum = data.top.slice(0, 3).reduce((sum, province) => sum + province.n, 0)
+  const top3 = data.provinces.slice(0, 3)
+  const top3Sum = top3.reduce((sum, province) => sum + province.n, 0)
+  const maxTop = data.top[0]?.n ?? 1
+  const nonDesignated = data.total - data.designated
+
+  function showHover(name: string, clientX: number, clientY: number) {
+    const box = mapRef.current
+    if (!box) return
+    const rect = box.getBoundingClientRect()
+    setHover({
+      name,
+      left: Math.max(8, Math.min(clientX - rect.left + 12, rect.width - 176)),
+      top: Math.max(8, Math.min(clientY - rect.top + 12, rect.height - 72)),
+    })
+  }
+
+  function clearHover(name: string) {
+    setHover((tip) => (tip?.name === name ? null : tip))
+  }
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* 页头：页面级标题与操作，不是卡片 */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="sr-only">供应商地理分布</h1>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button variant="outline" size="sm" disabled title="字段说明待接入">
-            字段说明
-          </Button>
-          <Button size="sm" disabled title="导出待接入">
-            导出 CSV
-          </Button>
-        </div>
+    <div className="@container flex min-w-0 flex-col gap-3">
+      <h1 className="sr-only">供应商地理分布</h1>
+
+      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+        <KpiCard
+          label="已定位供应商"
+          icon={<MapPin />}
+          tone="info"
+          value={data.located}
+          unit="家"
+          footnote={`占全部 ${data.total} 家的 ${pctOf(data.located, data.total)}`}
+        />
+        <KpiCard
+          label="覆盖省级行政区"
+          icon={<MapIcon />}
+          tone="success"
+          value={data.provinceCount}
+          unit="个"
+          footnote={`前 6 省合计 ${top6Sum} 家，占已定位 ${pctOf(top6Sum, data.located)}`}
+        />
+        <KpiCard
+          label="前三省集中度"
+          icon={<TrendingUp />}
+          tone="muted"
+          value={top3Sum > 0 ? ((top3Sum / data.located) * 100).toFixed(1) : "—"}
+          unit="%"
+          footnote={
+            top3.length > 0
+              ? `${top3.map((province) => `${province.name} ${province.n}`).join(" · ")}，共 ${top3Sum} 家`
+              : "暂无可定位供应商"
+          }
+        />
+        <KpiCard
+          label="无地址未上色"
+          icon={<TriangleAlert />}
+          tone="warning"
+          value={data.empty}
+          unit="家"
+          footnote={
+            data.empty > 0 && data.empty === nonDesignated
+              ? `${nonDesignated} 家非定点均未录地址`
+              : "源数据未录地址 · 不计入地图"
+          }
+        />
       </div>
 
       {/* 诚实提示：缺地址是源数据未录，分母是已定位家数 */}
-      <Alert variant="warning">
-        <AlertTitle className="line-clamp-none">
-          {data.empty.toLocaleString("zh-CN")} 家非定点供应商没有地址（源数据未录，不是解析失败）
-        </AlertTitle>
-        <AlertDescription>
-          图上只统计 {data.located} 家可定位供应商，比例为 {data.located}/{data.total}。
-          {data.unknown > 0 ? `另有 ${data.unknown} 家有地址但判不出省份，未上色。` : null}
-        </AlertDescription>
-        <AlertAction>
-          <Badge variant="outline">去补录 →</Badge>
-        </AlertAction>
-      </Alert>
+      <div
+        role="status"
+        className="border-warning/30 bg-warning/5 text-warning-foreground dark:text-warning flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1.5 border px-3 py-2 text-xs"
+      >
+        <TriangleAlert
+          className="text-warning size-3.5 shrink-0"
+          aria-hidden="true"
+        />
+        <span>
+          <b className="font-semibold">
+            {data.empty.toLocaleString("zh-CN")} 家非定点供应商没有地址
+          </b>
+          ，图上只统计 {data.located} 家可定位供应商（{data.located}/
+          {data.total}）；有地址但判不出省份 {data.unknown} 家，不猜。
+        </span>
+        <Link
+          href="/ledger/suppliers"
+          className="focus-visible:ring-ring ml-auto inline-flex shrink-0 items-center gap-0.5 font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:outline-none"
+        >
+          去供应商档案补录
+          <ChevronRight className="size-3" aria-hidden="true" />
+        </Link>
+      </div>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-3 lg:h-[586px] lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_336px] lg:grid-rows-[minmax(0,1fr)]">
         {/* 地图：唯一自绘的图形（ReUI 没有中国 choropleth） */}
-        <Frame className="self-start">
+        <Frame className="flex min-h-0 flex-col">
           <FrameHeader>
             <div className="flex items-center gap-2.5">
               <IconTile size="sm">
@@ -134,82 +256,142 @@ export function SupplierGeoView({ data, geo }: { data: SupplierGeoData; geo: Chi
               <div className="min-w-0">
                 <FrameTitle>省级分布</FrameTitle>
                 <FrameDescription className="text-xs">
-                  已定位 {data.located} 家 <span aria-hidden="true" className="mx-1.5 inline-block size-1 shrink-0 rounded-full bg-muted-foreground/40" /> 点 / 悬停查看
+                  {data.located} 家定点供应商 · 悬停看详情，点击省份下钻
                 </FrameDescription>
               </div>
             </div>
           </FrameHeader>
-          <FramePanel className="px-3 py-2">
-            <div className="flex justify-center">
-              <svg
-                className="block h-auto max-h-[42vh] w-auto max-w-full"
-                viewBox={`0 0 ${geo.width} ${geo.height}`}
-                role="img"
-                aria-label="中国省级供应商分布"
-              >
-              {geo.provinces.map((province) => {
-                if (!province.name) {
-                  return (
-                    <path
-                      key="__sea"
-                      className="fill-[var(--heat-1)] stroke-white [stroke-width:1.1] dark:stroke-[#0a0a0a]"
-                      d={province.d}
-                      aria-hidden
-                    />
-                  )
-                }
-                const n = byName.get(province.name)?.n ?? 0
-                const isOn = province.name === selected
-                return (
-                  <path
-                    key={province.name}
-                    className={[
-                      "cursor-pointer transition-opacity [stroke-width:1.1] hover:opacity-80 focus-visible:opacity-80 focus-visible:outline-none",
-                      TIER_FILL[tierOf(n)],
-                      "stroke-white dark:stroke-[#0a0a0a]",
-                    ].join(" ")}
-                    style={isOn ? SELECTED_RING : undefined}
-                    d={province.d}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`${province.name}，${n} 家`}
-                    onClick={() => setSelected(province.name)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault()
-                        setSelected(province.name)
-                      }
-                    }}
-                  >
-                    <title>{`${province.name} · ${n} 家`}</title>
-                  </path>
-                )
-              })}
-            </svg>
+          <FramePanel className="flex min-h-0 flex-1 flex-col p-0">
+            <div ref={mapRef} className="relative min-h-0 flex-1 px-3.5 pt-1">
+              <div className="mx-auto aspect-[780/573.5] w-full lg:h-full">
+                <svg
+                  className="block h-full w-full"
+                  viewBox={`0 0 ${geo.width} ${geo.height}`}
+                  role="img"
+                  aria-label="中国省级供应商分布"
+                >
+                  {geo.provinces.map((province) => {
+                    if (!province.name) {
+                      return (
+                        <path
+                          key="__sea"
+                          className="fill-muted-foreground/25 stroke-white [stroke-width:1.1] dark:stroke-[#0a0a0a]"
+                          d={province.d}
+                          aria-hidden
+                        />
+                      )
+                    }
+                    const n = byName.get(province.name)?.n ?? 0
+                    const isOn = province.name === selected
+                    return (
+                      <path
+                        key={province.name}
+                        className={[
+                          "cursor-pointer transition-opacity [stroke-width:1.1] hover:opacity-85 focus-visible:opacity-85 focus-visible:outline-none",
+                          TIER_FILL[tierOf(n)],
+                          "stroke-white dark:stroke-[#0a0a0a]",
+                        ].join(" ")}
+                        style={isOn ? SELECTED_RING : undefined}
+                        d={province.d}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${province.name}，${n} 家`}
+                        aria-pressed={isOn}
+                        onClick={() => setSelected(province.name)}
+                        onMouseMove={(event) =>
+                          showHover(
+                            province.name,
+                            event.clientX,
+                            event.clientY
+                          )
+                        }
+                        onMouseLeave={() => clearHover(province.name)}
+                        onFocus={(event) => {
+                          const rect =
+                            event.currentTarget.getBoundingClientRect()
+                          showHover(
+                            province.name,
+                            rect.left + rect.width / 2,
+                            rect.top + rect.height / 2
+                          )
+                        }}
+                        onBlur={() => clearHover(province.name)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault()
+                            setSelected(province.name)
+                          }
+                        }}
+                      />
+                    )
+                  })}
+                </svg>
+              </div>
+              {hover ? (
+                <div
+                  className="bg-foreground text-background pointer-events-none absolute z-10 w-max max-w-44 px-2.5 py-1.5 text-[11px] leading-4 shadow-sm"
+                  style={{ left: hover.left, top: hover.top }}
+                >
+                  <div className="font-semibold">
+                    {hover.name} · {tipAgg?.n ?? 0} 家
+                  </div>
+                  {tipAgg ? (
+                    <>
+                      <div className="text-background/70">
+                        定点 {tipAgg.designated} 家 · {tipAgg.cities} 个城市
+                      </div>
+                      <div className="text-background/70 tabular-nums">
+                        A {tipAgg.a} · B {tipAgg.b} · C {tipAgg.c} · 未分级{" "}
+                        {tipAgg.na}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-background/70">暂无已定位供应商</div>
+                  )}
+                </div>
+              ) : null}
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 px-1 text-xs text-muted-foreground">
+            <div className="text-muted-foreground flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-xs">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <i className="bg-muted-foreground/25 inline-block h-2.5 w-3.5" />
+                海域
+              </span>
               {["0 家", "1–2", "3–5", "6–10", "11+"].map((label, index) => (
-                <span key={label} className="inline-flex items-center gap-1 whitespace-nowrap">
-                  {/* 0 家是最浅档，亮色卡上没边界，按规格加 1px 内描边 */}
+                <span
+                  key={label}
+                  className="inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  {/* 0 家是最浅档，亮色卡上没边界，加 1px 内描边 */}
                   <i
-                    className={`inline-block h-2.5 w-3.5 rounded-[2px] ${TIER_SWATCH[index]}`}
-                    style={index === 0 ? { boxShadow: "inset 0 0 0 1px var(--border)" } : undefined}
+                    className={`inline-block h-2.5 w-3.5 ${TIER_SWATCH[index]}`}
+                    style={
+                      index === 0
+                        ? { boxShadow: "inset 0 0 0 1px var(--border)" }
+                        : undefined
+                    }
                   />
                   {label}
                 </span>
               ))}
-              <span>色块越突出，定点供应商越多</span>
+              <span className="text-muted-foreground/70">
+                色块越深，供应商家数越多 · 黑框为当前选中省份
+              </span>
             </div>
           </FramePanel>
         </Frame>
 
         {/* 右侧：排名 + 下钻 */}
-        <div className="flex flex-col gap-3">
-          <Frame>
+        <div className="flex min-h-0 flex-col gap-3">
+          <Frame className="flex-none">
             <FrameHeader>
               <div className="flex items-baseline justify-between gap-2">
-                <FrameTitle>数量前 6</FrameTitle>
-                <span className="text-xs text-muted-foreground tabular-nums">
+                <div>
+                  <FrameTitle>数量前 6</FrameTitle>
+                  <FrameDescription className="text-xs">
+                    按已定位家数排序
+                  </FrameDescription>
+                </div>
+                <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
                   占已定位 {pctOf(top6Sum, data.located)}
                 </span>
               </div>
@@ -218,85 +400,121 @@ export function SupplierGeoView({ data, geo }: { data: SupplierGeoData; geo: Chi
               {data.top.map((province, index) => {
                 const on = province.name === selected
                 return (
-                  <Item
+                  <button
                     key={province.name}
-                    variant={on ? "muted" : "default"}
-                    size="xs"
-                    render={<button type="button" onClick={() => setSelected(province.name)} />}
-                    className="w-full text-left"
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setSelected(province.name)}
+                    className={cn(
+                      "focus-visible:ring-ring flex h-8 w-full items-center gap-2 px-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                      on ? "bg-muted/70 font-semibold" : "hover:bg-muted/40"
+                    )}
                   >
-                    <ItemContent>
-                      <ItemTitle className="flex items-center gap-2 text-[13px] font-medium">
-                        <span className="w-4 shrink-0 text-xs text-muted-foreground tabular-nums">
-                          {index + 1}
-                        </span>
-                        {province.name}
-                      </ItemTitle>
-                    </ItemContent>
-                    <ItemActions className="shrink-0 gap-2">
-                      <span className="text-xs tabular-nums">{province.n}</span>
-                      <Badge variant="outline" className="tabular-nums">
-                        {pctOf(province.n, data.located)}
-                      </Badge>
-                    </ItemActions>
-                  </Item>
+                    <span className="text-muted-foreground w-4 shrink-0 text-[11px] tabular-nums">
+                      {index + 1}
+                    </span>
+                    <span className="w-9 shrink-0 text-[13px]">
+                      {province.name}
+                    </span>
+                    <span className="bg-muted block h-1 min-w-0 flex-1 overflow-hidden">
+                      <span
+                        className={cn(
+                          "block h-full",
+                          on ? "bg-foreground" : "bg-muted-foreground/60"
+                        )}
+                        style={{
+                          width: `${Math.max(2, (province.n / maxTop) * 100)}%`,
+                        }}
+                      />
+                    </span>
+                    <span className="w-5 shrink-0 text-right text-[13px] tabular-nums">
+                      {province.n}
+                    </span>
+                    <span className="text-muted-foreground w-10 shrink-0 text-right text-[11px] tabular-nums">
+                      {pctOf(province.n, data.located)}
+                    </span>
+                  </button>
                 )
               })}
             </FramePanel>
-            <FrameFooter className="text-xs text-muted-foreground">
-              四川 + 江苏 + 辽宁 三地 {top3Sum} 家，占已定位 {pctOf(top3Sum, data.located)}
-            </FrameFooter>
           </Frame>
 
-          <Frame>
-            <FrameHeader>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                <FrameTitle>{current ? current.name : "选择省份"}</FrameTitle>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {current
-                    ? `${current.n} 家 · 定点 ${current.designated} 家 · ${current.cities} 个城市`
-                    : "点地图或左侧排名"}
-                </span>
-              </div>
-            </FrameHeader>
+          <Frame className="flex min-h-0 flex-1 flex-col">
             {current ? (
               <>
-                <FramePanel className="flex flex-wrap gap-1.5 px-3 py-2">
-                  <CategoryBadge category="A" />
-                  <span className="text-xs tabular-nums">A {current.a}</span>
-                  <span className="mx-1 opacity-40">/</span>
-                  <span className="text-xs tabular-nums">B {current.b}</span>
-                  <span className="mx-1 opacity-40">/</span>
-                  <span className="text-xs tabular-nums">C {current.c}</span>
-                  <span className="mx-1 opacity-40">/</span>
-                  <span className="text-xs tabular-nums">未分级 {current.na}</span>
-                </FramePanel>
-                <FramePanel className="p-1">
-                  <div className="max-h-[200px] overflow-y-auto">
+                <FrameHeader>
+                  <div className="min-w-0">
+                    <FrameTitle>{current.name}</FrameTitle>
+                    <FrameDescription className="text-xs tabular-nums">
+                      已定位 {current.n} 家 · {current.cities} 个城市 ·{" "}
+                      {current.designated === current.n
+                        ? "全部定点"
+                        : `定点 ${current.designated} 家`}
+                    </FrameDescription>
+                  </div>
+                </FrameHeader>
+                <div className="border-border flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3.5 py-2 text-xs">
+                  {[
+                    { label: "A 级", value: current.a, dot: "bg-success" },
+                    { label: "B 级", value: current.b, dot: "bg-info" },
+                    { label: "C 级", value: current.c, dot: "bg-warning" },
+                    {
+                      label: "未分级",
+                      value: current.na,
+                      dot: "bg-muted-foreground/50",
+                    },
+                  ].map((item) => (
+                    <span
+                      key={item.label}
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      <i
+                        className={cn("size-1.5 shrink-0", item.dot)}
+                        aria-hidden="true"
+                      />
+                      {item.label}
+                      <b className="font-medium tabular-nums">{item.value}</b>
+                    </span>
+                  ))}
+                </div>
+                <FramePanel className="max-h-[320px] min-h-0 overflow-y-auto p-0 lg:max-h-none lg:flex-1">
+                  <div className="divide-border divide-y">
                     {current.suppliers.map((item) => (
-                      <Item key={item.id} size="sm" variant="default">
-                        <ItemContent className="min-w-0">
-                          <ItemTitle className="truncate text-[13px]">{item.name}</ItemTitle>
-                          <ItemDescription className="truncate text-xs">
+                      <div
+                        key={item.id}
+                        className="flex items-center gap-2 px-3.5 py-2"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div
+                            className="truncate text-[13px] font-medium"
+                            title={item.name}
+                          >
+                            {item.name}
+                          </div>
+                          <div
+                            className="text-muted-foreground truncate text-xs"
+                            title={item.address || undefined}
+                          >
                             {item.address || "—"}
-                          </ItemDescription>
-                        </ItemContent>
-                        <ItemActions className="shrink-0 gap-1.5">
-                          {item.designated === "定点" ? (
-                            <Badge variant="success-outline">
-                              定点
-                            </Badge>
-                          ) : null}
-                          <CategoryBadge category={item.category} />
-                        </ItemActions>
-                      </Item>
+                          </div>
+                        </div>
+                        <GradeBadge
+                          grade={
+                            item.category ? `${item.category}级` : "未分级"
+                          }
+                        />
+                      </div>
                     ))}
                   </div>
                 </FramePanel>
+                <FrameFooter className="text-muted-foreground flex-none text-xs">
+                  共 {current.n} 家 · 按 A → B → C → 未分级排序
+                  {current.n > 5 ? " · 列表可滚动查看全部" : ""}
+                </FrameFooter>
               </>
             ) : (
-              <FramePanel className="px-3 py-6 text-center text-xs text-muted-foreground">
-                还没有选中的省份
+              <FramePanel className="text-muted-foreground px-3.5 py-10 text-center text-xs">
+                点地图或排行里的省份查看明细
               </FramePanel>
             )}
           </Frame>
@@ -304,16 +522,13 @@ export function SupplierGeoView({ data, geo }: { data: SupplierGeoData; geo: Chi
       </div>
 
       {/* 页脚：解析口径 */}
-      <InsetNote>
-        省份由地址文本解析：{data.byHow.explicit} 条含省名、{data.byHow.city} 条按地名判省；判不出的不猜（
-        {data.byHow.unknown} 条），地址为空的 {data.empty} 条不计入地图。
-      </InsetNote>
+      <p className="text-muted-foreground px-1 text-xs leading-relaxed">
+        省份由地址文本解析：{data.byHow.explicit} 条含省名、{data.byHow.city}{" "}
+        条按地名判省；判不出的不猜（{data.byHow.unknown}{" "}
+        条），地址为空的 {data.byHow.empty} 条不计入地图。路名不参与省名匹配（如「北京路」不会判成北京）。
+      </p>
     </div>
   )
-}
-
-function InsetNote({ children }: { children: React.ReactNode }) {
-  return <p className="px-1 text-xs leading-relaxed text-muted-foreground">{children}</p>
 }
 
 export type { ProvinceAgg }

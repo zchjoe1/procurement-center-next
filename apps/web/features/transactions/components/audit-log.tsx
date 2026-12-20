@@ -86,6 +86,7 @@ export function AuditLog({
   columnFactory,
   outcomeLabels,
   signalModules,
+  summaryStrip,
   showNewEntry = true,
   canEditSupplier = false,
   supplierView = false,
@@ -101,6 +102,8 @@ export function AuditLog({
   outcomeLabels?: Partial<Record<Outcome, string>>
   /** 用两块业务模块替换审计语义的「趋势图 + 待完善队列」。 */
   signalModules?: { left: ReactNode; right: ReactNode }
+  /** 供应商页：列表上方整宽的摘要条带（档案健康度），取代原来的两块面板网格。 */
+  summaryStrip?: ReactNode
   /** 只读页不渲染「新增」按钮（供应商档案没有写接口）；默认 true。 */
   showNewEntry?: boolean
   /** 供应商抽屉是否显示「编辑」（写操作试点，仅 admin）。 */
@@ -359,9 +362,10 @@ export function AuditLog({
       appliedRange,
       onRangeChange: handleRangeChange,
       filtered: gridEvents,
-      selected: selectedEvents,
+      // 供应商页没有勾选列，导出只走「当前筛选」。
+      selected: supplierView ? [] : selectedEvents,
     })
-  }, [timeRange, appliedRange, handleRangeChange, gridEvents, selectedEvents])
+  }, [timeRange, appliedRange, handleRangeChange, gridEvents, selectedEvents, supplierView])
   useEffect(() => () => publishRangeControls(null), [])
 
   // ── Views ──
@@ -669,16 +673,21 @@ export function AuditLog({
           <div className="@container flex w-full flex-col gap-4">
             {/* Three fifths to two: the queue's two-line rows need more than a
                 third to stay readable. */}
+            {summaryStrip ? (
+              <div className="min-w-0">{summaryStrip}</div>
+            ) : null}
             <div
               className={
                 // 两块业务模块各自自然高度（模块 1 环图比模块 2 高，强行等高一侧会留大片空白）；
-                // 审计日志原布局仍等高拉伸。
-                signalModules
-                  ? "grid grid-cols-1 items-start gap-4 @4xl:grid-cols-5"
-                  : "grid grid-cols-1 items-stretch gap-4 @4xl:grid-cols-5"
+                // 审计日志原布局仍等高拉伸。有摘要条带时列表独占一行。
+                summaryStrip
+                  ? "grid grid-cols-1 gap-4"
+                  : signalModules
+                    ? "grid grid-cols-1 items-start gap-4 @4xl:grid-cols-5"
+                    : "grid grid-cols-1 items-stretch gap-4 @4xl:grid-cols-5"
               }
             >
-              {signalModules ? (
+              {summaryStrip ? null : signalModules ? (
                 <>
                   <div className="min-w-0 @4xl:col-span-3">{signalModules.left}</div>
                   <div className="min-w-0 @4xl:col-span-2">{signalModules.right}</div>
@@ -706,7 +715,11 @@ export function AuditLog({
               <section
                 ref={gridRef}
                 aria-label={supplierView ? "供应商列表" : "记录"}
-                className="min-w-0 scroll-mt-4 @4xl:col-span-5"
+                className={
+                  summaryStrip
+                    ? "min-w-0 scroll-mt-4"
+                    : "min-w-0 scroll-mt-4 @4xl:col-span-5"
+                }
               >
                 <AuditGridView
                   columnsOverride={columnsOverride}
