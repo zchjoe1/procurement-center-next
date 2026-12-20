@@ -15,7 +15,11 @@ import { useIsApplePlatform } from "./canvas-toolbar"
 import { SHORTCUTS } from "./data"
 
 /** The canvas keys in one place, since the toolbar binds more than it shows. */
-export function FlowKeys() {
+export function FlowKeys({
+  shortcuts = SHORTCUTS,
+}: {
+  shortcuts?: typeof SHORTCUTS
+} = {}) {
   const apple = useIsApplePlatform()
   const titleId = useId()
   const glyph = (key: string) =>
@@ -41,16 +45,14 @@ export function FlowKeys() {
           />
         }
       >
-        <HelpCircleIcon
-          aria-hidden="true"
-        />
+        <HelpCircleIcon aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent align="end" aria-labelledby={titleId}>
         <PopoverHeader>
           <PopoverTitle id={titleId}>Shortcuts</PopoverTitle>
         </PopoverHeader>
         <dl className="flex flex-col gap-2">
-          {SHORTCUTS.map((shortcut) => (
+          {shortcuts.map((shortcut) => (
             <div
               key={shortcut.label}
               className="flex items-center justify-between gap-4"

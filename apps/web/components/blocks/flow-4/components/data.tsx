@@ -4,7 +4,16 @@
  */
 import type { BadgeProps } from "@/components/reui/badge"
 import type { Edge, Node } from "@xyflow/react"
-import { ActivityIcon, CheckIcon, FlagIcon, KanbanIcon, ListTodoIcon, RocketIcon, SparklesIcon, TargetIcon } from "lucide-react"
+import {
+  ActivityIcon,
+  CheckIcon,
+  FlagIcon,
+  KanbanIcon,
+  ListTodoIcon,
+  RocketIcon,
+  SparklesIcon,
+  TargetIcon,
+} from "lucide-react"
 
 import { GithubDark } from "@/components/ui/svgs/githubDark"
 import { GithubLight } from "@/components/ui/svgs/githubLight"
@@ -13,10 +22,7 @@ import { Stripe } from "@/components/ui/svgs/stripe"
 // customize: the map's identity. The id is what a run of it is filed under.
 /** Typed toast icons, so feedback carries semantic colour and not only text. */
 export const TOAST_SUCCESS_ICON = (
-  <CheckIcon
-    className="text-success size-4"
-    aria-hidden="true"
-  />
+  <CheckIcon className="size-4 text-success" aria-hidden="true" />
 )
 
 export const MAP = {
@@ -91,11 +97,7 @@ export const STATUS_CHIP: Record<InitiativeStatus, BadgeProps["variant"]> = {
  * Work wears one mark on the canvas whatever tracks it, so all four kinds
  * read as the same object; the tracker is named in the card's second line.
  */
-export const INITIATIVE_MARK = (
-  <ListTodoIcon
-    aria-hidden="true"
-  />
-)
+export const INITIATIVE_MARK = <ListTodoIcon aria-hidden="true" />
 
 /** What work is called on the canvas, where a metric names its role. */
 export const INITIATIVE_LABEL = "供应保障"
@@ -118,21 +120,9 @@ export const SOURCE_MARK: Record<SourceKey, React.ReactNode> = {
       <GithubDark className="hidden dark:block" />
     </>
   ),
-  growth: (
-    <RocketIcon
-      aria-hidden="true"
-    />
-  ),
-  lifecycle: (
-    <SparklesIcon
-      aria-hidden="true"
-    />
-  ),
-  merch: (
-    <KanbanIcon
-      aria-hidden="true"
-    />
-  ),
+  growth: <RocketIcon aria-hidden="true" />,
+  lifecycle: <SparklesIcon aria-hidden="true" />,
+  merch: <KanbanIcon aria-hidden="true" />,
 }
 
 export type InitiativeData = {
@@ -165,21 +155,9 @@ export const ROLE_CHIP: Record<MetricRole, BadgeProps["variant"]> = {
 
 /** The mark a metric wears where an initiative wears its tracker's. */
 export const ROLE_MARK: Record<MetricRole, React.ReactNode> = {
-  input: (
-    <ActivityIcon
-      aria-hidden="true"
-    />
-  ),
-  north_star: (
-    <TargetIcon
-      aria-hidden="true"
-    />
-  ),
-  kpi: (
-    <FlagIcon
-      aria-hidden="true"
-    />
-  ),
+  input: <ActivityIcon aria-hidden="true" />,
+  north_star: <TargetIcon aria-hidden="true" />,
+  kpi: <FlagIcon aria-hidden="true" />,
 }
 
 export const AGGREGATIONS = ["sum", "average"] as const
@@ -227,6 +205,9 @@ export type MetricData = {
   goal?: { label: string; progress: number }
   /** A revenue metric read from the payment processor wears its mark. */
   fromStripe?: boolean
+  /** Supply map: the card expands/collapses its children in place. */
+  expandable?: boolean
+  expanded?: boolean
 }
 
 export type MetricNodeType = Node<MetricData, "metric">
@@ -236,6 +217,12 @@ export type MapNodeType = InitiativeNodeType | MetricNodeType
 export type MapEdgeData = {
   /** Pearson r between the two metrics, absent on an initiative's link. */
   correlation?: number
+  /**
+   * Supply map wiring lanes: `root-gap` crosses between the category columns,
+   * `left-rail` runs above the cards for left-category branches, and `col-gap`
+   * steps through the gap between adjacent columns.
+   */
+  lane?: "root-gap" | "left-rail" | "col-gap"
 }
 
 export type MapEdgeType = Edge<MapEdgeData, "drives" | "moves">
