@@ -68,8 +68,10 @@ export type PriceCategoryRow = {
   name: string
   value: number
   delta: number | null
-  /** Progress 视觉占比 0–100（按展示行动态域，不是数量本身）。 */
+  /** Progress 视觉占比 0–100（以 0 为起点的绝对刻度，按全组最大指数缩放）。 */
   bar: number
+  /** 基期 100 在同一 0–100 刻度上的位置，用于在轨道上画基准刻度。 */
+  base: number
 }
 
 export type PriceWatchRow = {
@@ -100,6 +102,7 @@ export type PriceDrill = {
   pct: number | null
   currentPrice: number
   mom: number | null
+  yoy: number | null
   qty12: number
   qtyYoy: number | null
   amount12Wan: number
@@ -141,7 +144,8 @@ export type PriceTrendData = {
     custom: boolean
     candidates: PriceCandidate[]
   }
-  drill: PriceDrill | null
+  /** 盯盘材料的下钻数据，顺序与 watch.rows 一致 */
+  drills: PriceDrill[]
   spend: {
     amount12Wan: number
     yoy: number | null
@@ -156,7 +160,6 @@ export type PriceBuildOptions = {
   gran?: string
   basis?: string
   cat?: string
-  mat?: string
   /** 自定义盯盘材料名清单；null/undefined = 默认 Top N */
   watchlist?: string[] | null
 }
@@ -472,21 +475,23 @@ export function buildPriceTrend(
   }
   catResults.sort((a, b) => b.value - a.value)
   const shownCats = catResults.slice(0, CATEGORY_TOP)
-  let barLo = shownCats.length ? Math.min(...shownCats.map((c) => c.value)) : 0
-  let barHi = shownCats.length ? Math.max(...shownCats.map((c) => c.value)) : 0
-  if (barHi - barLo < 1) {
-    barLo -= 2
-    barHi += 2
-  } else {
-    const pad = (barHi - barLo) * 0.15
-    barLo -= pad
-    barHi += pad
-  }
+  // 绝对刻度：以 0 为起点、按全组最大指数留 5% 余量后向上取整到 10，
+  // 至少 120 保证基期 100 不贴右边；同时给出 100 的刻度位置（base），
+  // 这样 100.0 的品类不会被画成「垫底」。
+  const maxVal = shownCats.length
+    ? Math.max(...shownCats.map((c) => c.value))
+    : 100
+  const barMax = Math.max(
+    120,
+    Math.ceil((Math.max(100, maxVal) * 1.05) / 10) * 10
+  )
+  const base = Math.round((100 / barMax) * 100)
   const categoryRows: PriceCategoryRow[] = shownCats.map((c) => ({
     name: c.name,
     value: round1(c.value),
     delta: c.delta != null ? round1(c.delta) : null,
-    bar: Math.round(Math.max(0, Math.min(100, ((c.value - barLo) / (barHi - barLo)) * 100))),
+    bar: Math.round(Math.max(0, Math.min(100, (c.value / barMax) * 100))),
+    base,
   }))
   // 页脚的最强/最弱只从展示出来的这几行里挑，避免点名一行没画出来的品类
   const withDelta = shownCats.filter(
@@ -570,11 +575,8 @@ export function buildPriceTrend(
     amount12Wan: Math.round(x.recentAmt / 1_000_000),
   }))
 
-  /* ---------- 7) 下钻：选中材料的近 12 月走势与指标 ---------- */
-  const wanted =
-    watchRows.find((r) => r.name === (opts.mat || "").trim()) ?? watchRows[0] ?? null
-  let drill: PriceDrill | null = null
-  if (wanted) {
+  /* ---------- 7) 下钻：每种盯盘材料的近 12 月走势与指标 ---------- */
+  const buildDrill = (wanted: PriceWatchRow): PriceDrill => {
     const m = mats.get(wanted.name)!
     const points: PriceDrillPoint[] = recentWindow.map((ym) => {
       const c = m.months.get(ym)
@@ -602,12 +604,13 @@ export function buildPriceTrend(
       amtPrev += c.amt
     }
     const prices = points.map((p) => p.price).filter((v): v is number => v != null)
-    drill = {
+    return {
       name: wanted.name,
       category: wanted.category,
       pct: wanted.pct,
       currentPrice: wanted.price,
       mom: wanted.mom,
+      yoy: wanted.yoy,
       qty12: Math.round(qty12 * 10) / 10,
       qtyYoy: qtyPrev > 0 ? round1(((qty12 - qtyPrev) / qtyPrev) * 100) : null,
       amount12Wan: Math.round(amt12 / 1_000_000),
@@ -618,6 +621,7 @@ export function buildPriceTrend(
       points,
     }
   }
+  const drills = watchRows.map(buildDrill)
 
   /* ---------- 8) 近 12 月采购额与样本走势 ---------- */
   let spend12 = 0
@@ -677,7 +681,7 @@ export function buildPriceTrend(
       custom,
       candidates,
     },
-    drill,
+    drills,
     spend: {
       amount12Wan: Math.round(spend12 / 1_000_000),
       yoy:
@@ -786,7 +790,6 @@ export type PriceTrendParams = {
   gran?: string
   basis?: string
   cat?: string
-  mat?: string
 }
 
 export async function getPriceTrend(
@@ -800,9 +803,29 @@ export async function getPriceTrend(
     gran: params.gran,
     basis: params.basis,
     cat: params.cat,
-    mat: params.mat,
     watchlist: saved,
   })
+}
+
+/**
+ * 任意样本材料的单材料下钻（查询用，不依赖也不改动盯盘清单）。
+ * 复用整页聚合：把该材料当作唯一「盯盘」材料算一份 PriceDrill，读数与盯盘表同名材料完全一致。
+ * 材料不在指数样本内 / 近 12 月无成交 → null。
+ */
+export async function getPriceDrill(
+  name: string,
+  params: { basis?: string } = {}
+): Promise<PriceDrill | null> {
+  const target = name.trim()
+  if (!target) return null
+  const raw = await loadPriceRaw()
+  if (!raw.anchorYm || raw.rows.length === 0) return null
+  const data = buildPriceTrend(raw.rows, {
+    anchorYm: raw.anchorYm,
+    basis: params.basis,
+    watchlist: [target],
+  })
+  return data?.drills[0] ?? null
 }
 
 /* ------------------------------------------------------------------ */
@@ -841,4 +864,11 @@ export async function removeWatchMaterial(name: string): Promise<WatchMutationRe
   await saveWatchlist(next)
   invalidatePriceTrend()
   return { ok: true, names: next }
+}
+
+/** 清除自定义盯盘清单，恢复默认「近期采购额 Top 8」。 */
+export async function resetWatchlist(): Promise<WatchMutationResult> {
+  await prisma.appSetting.deleteMany({ where: { key: PRICE_WATCH_KEY } })
+  invalidatePriceTrend()
+  return { ok: true, names: [] }
 }

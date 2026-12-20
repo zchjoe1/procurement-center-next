@@ -32,13 +32,12 @@ export default async function PnlPage({
     gran?: string
     basis?: string
     cat?: string
-    mat?: string
   }>
 }) {
-  const { year, view, gran, basis, cat, mat } = await searchParams
+  const { year, view, gran, basis, cat } = await searchParams
   // 价格趋势视图：指数 + 盯盘 + 下钻（lib/price-trend.ts 实时聚合）。
   if (view === "price") {
-    const trend = await getPriceTrend({ gran, basis, cat, mat }).catch(() => null)
+    const trend = await getPriceTrend({ gran, basis, cat }).catch(() => null)
     return (
       <div className="flex w-full flex-1 flex-col">
         {trend ? (

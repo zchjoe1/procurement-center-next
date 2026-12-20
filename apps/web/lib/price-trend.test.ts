@@ -13,23 +13,30 @@ const mocks = vi.hoisted(() => ({
   queryRaw: vi.fn(),
   settingFind: vi.fn(),
   settingUpsert: vi.fn(),
+  settingDeleteMany: vi.fn(),
 }))
 
 vi.mock("./db", () => ({
   prisma: {
     $queryRawUnsafe: mocks.queryRaw,
-    appSetting: { findUnique: mocks.settingFind, upsert: mocks.settingUpsert },
+    appSetting: {
+      findUnique: mocks.settingFind,
+      upsert: mocks.settingUpsert,
+      deleteMany: mocks.settingDeleteMany,
+    },
   },
 }))
 
 import {
   addWatchMaterial,
   buildPriceTrend,
+  getPriceDrill,
   getPriceTrend,
   getSavedWatchlist,
   invalidatePriceTrend,
   PRICE_WATCH_KEY,
   removeWatchMaterial,
+  resetWatchlist,
   type PriceRawRow,
 } from "./price-trend"
 
@@ -129,8 +136,15 @@ describe("buildPriceTrend 基础口径", () => {
     for (const row of d.categoryRows) {
       expect(row.bar).toBeGreaterThanOrEqual(0)
       expect(row.bar).toBeLessThanOrEqual(100)
+      expect(row.base).toBeGreaterThan(0)
+      expect(row.base).toBeLessThanOrEqual(100)
     }
     expect(d.categoryRows[0].bar).toBeGreaterThan(d.categoryRows[1].bar)
+    // 绝对刻度：指数 110 在基期 100 右侧（条长于基期刻度），90 在左侧
+    expect(d.categoryRows[0].bar).toBeGreaterThan(d.categoryRows[0].base)
+    expect(d.categoryRows[1].bar).toBeLessThan(d.categoryRows[1].base)
+    // 两组共用同一 base（基期刻度不按行变化）
+    expect(d.categoryRows[0].base).toBe(d.categoryRows[1].base)
     // 盯盘只留筛选品类（C 在近 12 月窗口的 2025-09..12 仍有成交 → 按近期额排 A 后）
     expect(d.watch.rows.map((r) => r.name)).toEqual(["A料", "C料"])
     // 不存在的品类回退为全部品类
@@ -176,8 +190,8 @@ describe("buildPriceTrend 基础口径", () => {
     expect(tax.composite.last).toBe(106.2) // 120 / 113 * 100
     expect(net.basis).toBe("net")
     expect(net.composite.last).toBe(110) // 110 / 100 * 100
-    expect(tax.drill?.currentPrice).toBe(120)
-    expect(net.drill?.currentPrice).toBe(110)
+    expect(tax.drills[0]?.currentPrice).toBe(120)
+    expect(net.drills[0]?.currentPrice).toBe(110)
   })
 })
 
@@ -300,7 +314,7 @@ describe("盯盘清单与下钻", () => {
     })!
     expect(custom.watch.custom).toBe(true)
     expect(custom.watch.rows.map((r) => r.name)).toEqual(["W3料", "W1料"])
-    expect(custom.drill?.name).toBe("W3料")
+    expect(custom.drills.map((d) => d.name)).toEqual(["W3料", "W1料"])
 
     // 品类筛选下自定义清单也要跟着过滤
     const mixed: PriceRawRow[] = []
@@ -319,7 +333,7 @@ describe("盯盘清单与下钻", () => {
     })!
     expect(filtered.cat).toBe("有色金属")
     expect(filtered.watch.rows.map((r) => r.name)).toEqual(["N料"])
-    expect(filtered.drill?.name).toBe("N料")
+    expect(filtered.drills.map((d) => d.name)).toEqual(["N料"])
   })
 
   it("当前价/环比/同比/历史分位（60 个月逐月涨 1 元）", () => {
@@ -333,13 +347,16 @@ describe("盯盘清单与下钻", () => {
     expect(row.pct).toBe(100) // 60 个月里最高
     // 2025 年（140..151）均价 145.5 → 指数 159/145.5*100
     expect(d.composite.last).toBe(109.3)
-    // 下钻 = 默认第一条
-    expect(d.drill?.currentPrice).toBe(159)
-    expect(d.drill?.points).toHaveLength(12)
-    expect(d.drill?.points[0].label).toBe("9月")
-    expect(d.drill?.points[11].label).toBe("8月")
-    expect(d.drill?.qty12).toBe(120)
-    expect(d.drill?.range).toEqual([148, 159])
+    // 下钻：每种盯盘材料各一份，默认第一条就是「涨料」
+    expect(d.drills).toHaveLength(1)
+    const drill = d.drills[0]
+    expect(drill.currentPrice).toBe(159)
+    expect(drill.yoy).toBe(8.2)
+    expect(drill.points).toHaveLength(12)
+    expect(drill.points[0].label).toBe("9月")
+    expect(drill.points[11].label).toBe("8月")
+    expect(drill.qty12).toBe(120)
+    expect(drill.range).toEqual([148, 159])
   })
 
   it("历史点位不足 6 个时不给分位；去年同月缺数据时同比为空", () => {
@@ -369,9 +386,8 @@ describe("盯盘清单与下钻", () => {
 
     const d = buildPriceTrend(rows, {
       anchorYm: "2026-08",
-      mat: "钻料",
     })!
-    const drill = d.drill!
+    const drill = d.drills[0]!
     expect(drill.name).toBe("钻料")
     expect(drill.points.map((p) => p.price)).toEqual([
       110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 120,
@@ -399,6 +415,8 @@ describe("getPriceTrend 取数与缓存", () => {
     mocks.queryRaw.mockReset()
     mocks.settingFind.mockReset()
     mocks.settingUpsert.mockReset()
+    mocks.settingDeleteMany.mockReset()
+    mocks.settingDeleteMany.mockResolvedValue({ count: 1 })
     mocks.queryRaw.mockImplementation(async (sql: string) => {
       if (/MAX\(ym\)/.test(sql)) return [{ ym: "2026-08" }]
       return rawRows()
@@ -448,5 +466,37 @@ describe("getPriceTrend 取数与缓存", () => {
         update: { value: "[]" },
       })
     )
+
+    // 恢复默认：删掉自定义清单记录，回到默认 Top
+    const reset = await resetWatchlist()
+    expect(reset).toEqual({ ok: true, names: [] })
+    expect(mocks.settingDeleteMany).toHaveBeenCalledWith({
+      where: { key: PRICE_WATCH_KEY },
+    })
+  })
+
+  it("getPriceDrill：任意样本材料复用聚合，口径一致且不读盯盘清单", async () => {
+    mocks.settingFind.mockClear()
+    const drill = await getPriceDrill("A料")
+    expect(drill?.name).toBe("A料")
+    expect(drill?.currentPrice).toBe(110)
+    expect(drill?.qty12).toBe(120)
+    expect(drill?.points).toHaveLength(12)
+    // 查询不经过 app_setting（既不读也不写盯盘清单）
+    expect(mocks.settingFind).not.toHaveBeenCalled()
+    expect(mocks.settingUpsert).not.toHaveBeenCalled()
+
+    // 不含税口径按 90% 折算（月度走势价格同步变小）
+    const net = await getPriceDrill("A料", { basis: "net" })
+    expect(net?.currentPrice).toBe(99)
+    expect(net?.points[11].price).toBeLessThan(drill!.points[11].price!)
+
+    // 与盯盘表里同一材料的下钻读数完全一致
+    const page = await getPriceTrend({})
+    expect(page?.drills[0]).toEqual(drill)
+
+    // 非样本材料 / 空白 → null
+    expect(await getPriceDrill("不存在料")).toBeNull()
+    expect(await getPriceDrill("  ")).toBeNull()
   })
 })
