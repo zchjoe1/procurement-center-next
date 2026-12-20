@@ -9,6 +9,7 @@ import { AppHeader } from "./app-header"
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/ledger/suppliers",
+  useSearchParams: () => new URLSearchParams(),
   // The bell's feed navigates; nothing here follows a notification.
   useRouter: () => ({ push: () => {} }),
 }))

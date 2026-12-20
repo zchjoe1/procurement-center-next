@@ -20,7 +20,7 @@ export const TOAST_SUCCESS_ICON = (
 )
 
 export const MAP = {
-  name: "供应星图 · 盘条 H08A",
+  name: "供应关系 · 盘条 H08A",
   id: "sup_7c2e91",
   section: "采购分析",
   /** The one person accountable for the number the whole map points at. */
