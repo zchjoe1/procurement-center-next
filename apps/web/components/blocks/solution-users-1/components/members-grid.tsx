@@ -9,6 +9,7 @@ import { DataGridColumnVisibility } from "@/components/reui/data-grid/data-grid-
 import { DataGridPagination } from "@/components/reui/data-grid/data-grid-pagination"
 import { DataGridScrollArea } from "@/components/reui/data-grid/data-grid-scroll-area"
 import { DataGridTable } from "@/components/reui/data-grid/data-grid-table"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
 import { Filters } from "@/components/reui/filters/filters"
 import {
   createFilterQuery,
@@ -58,7 +59,7 @@ import {
 } from "./data"
 import { MemberDetailSheet } from "./member-detail-sheet"
 import { MembersOverview } from "./members-overview"
-import { UserIcon, ShieldCheckIcon, CircleDotIcon, UserPlusIcon, FilterIcon, FunnelXIcon, Settings2Icon } from "lucide-react"
+import { UserIcon, ShieldCheckIcon, CircleDotIcon, UserPlusIcon, FilterIcon, FunnelXIcon, Settings2Icon, KeyRoundIcon } from "lucide-react"
 
 // ── Helpers ──
 
@@ -268,6 +269,9 @@ export function MembersGrid() {
   const [filteredData, setFilteredData] = useState<IMember[]>(MEMBERS)
   const [loadError, setLoadError] = useState("")
   const [currentId, setCurrentId] = useState(0)
+  const [resetRequests, setResetRequests] = useState<
+    { id: number; userId: number; username: string; createdAt: string }[]
+  >([])
   const isInitialLoad = useRef(true)
 
   // 过滤条件用 ref 镜像，避免 loadUsers 依赖 filters 造成重复注册
@@ -279,9 +283,10 @@ export function MembersGrid() {
     setIsLoading(true)
     setLoadError("")
     try {
-      const [usersRes, meRes] = await Promise.all([
+      const [usersRes, meRes, resetsRes] = await Promise.all([
         fetch("/api/admin/users", { cache: "no-store" }),
         fetch("/api/auth/profile", { cache: "no-store" }),
+        fetch("/api/admin/password-resets", { cache: "no-store" }).catch(() => null),
       ])
       const usersPayload = (await usersRes.json()) as {
         ok?: boolean
@@ -299,6 +304,14 @@ export function MembersGrid() {
       const members = (usersPayload.users ?? []).map((u) => mapApiUser(u, me))
       setRawData(members)
       setFilteredData(applyFiltersToData(members, filtersRef.current))
+      if (resetsRes?.ok) {
+        const resetPayload = (await resetsRes.json().catch(() => null)) as
+          | { requests?: { id: number; userId: number; username: string; createdAt: string }[] }
+          | null
+        setResetRequests(resetPayload?.requests ?? [])
+      } else {
+        setResetRequests([])
+      }
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "加载用户失败")
     } finally {
@@ -478,6 +491,27 @@ export function MembersGrid() {
         `已删除 ${member.name}`
       ),
     [mutate]
+  )
+
+  // 忽略一条「忘记密码」申请（不重置密码，仅清掉待处理提示）。
+  const dismissResetRequest = useCallback(
+    async (request: { id: number; username: string }) => {
+      try {
+        const res = await fetch(`/api/admin/password-resets?id=${request.id}`, {
+          method: "DELETE",
+        })
+        const payload = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+        if (!res.ok || !payload.ok) {
+          toast.error(payload.error ?? "操作失败")
+          return
+        }
+        toast.success(`已忽略 ${request.username} 的重置申请`)
+        await loadUsers()
+      } catch {
+        toast.error("网络错误，请稍后重试")
+      }
+    },
+    [loadUsers]
   )
 
   // 管理员重置他人密码：PATCH 带 password≥6 位，接口会作废该账号全部会话。
@@ -696,6 +730,41 @@ export function MembersGrid() {
             </Button>
           </FrameHeader>
           <FramePanel className="bg-card p-0! shadow-none!">
+            {resetRequests.length > 0 ? (
+              <Alert variant="warning" className="rounded-none border-x-0 border-t-0">
+                <KeyRoundIcon aria-hidden="true" />
+                <AlertTitle>忘记密码申请待处理（{resetRequests.length}）</AlertTitle>
+                <AlertDescription>
+                  {resetRequests.map((request) => (
+                    <div
+                      key={request.id}
+                      className="flex w-full flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="text-muted-foreground">
+                        <span className="text-foreground font-medium">{request.username}</span>
+                        {request.createdAt
+                          ? ` · ${new Date(request.createdAt).toLocaleString("zh-CN", {
+                              month: "numeric",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}`
+                          : ""}
+                        ：请在下方对应用户行点「重置密码」处理
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void dismissResetRequest(request)}
+                      >
+                        忽略
+                      </Button>
+                    </div>
+                  ))}
+                </AlertDescription>
+              </Alert>
+            ) : null}
             <MembersOverview members={rawData} onShowPending={showPendingOnly} />
             <div className="flex flex-wrap items-center justify-between gap-2 px-(--frame-panel-header-px) py-2.5">
               <Filters

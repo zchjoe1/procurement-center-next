@@ -8,8 +8,7 @@
  *   bridge.baseUrl    NC/LIMS 桥地址（现存量/合同发票/质量共用）
  *   llm.baseUrl       大模型网关地址（New API，OpenAI 兼容）
  *   llm.apiKey        大模型网关 Key（机密：接口只回脱敏值）
- *   llm.visionModel   视觉识别模型 id（标准文件图片识别）
- *   llm.textModel     文本解析模型 id（PDF 全文解析）
+ *   llm.visionModel   识别模型 id（历史键名沿用；图片与文本共用同一个模型）
  */
 
 import { prisma } from "@/lib/db"
@@ -20,7 +19,6 @@ export const CHANNEL_KEYS = [  "bridge.baseUrl",
   "llm.baseUrl",
   "llm.apiKey",
   "llm.visionModel",
-  "llm.textModel",
 ] as const
 
 export type ChannelKey = (typeof CHANNEL_KEYS)[number]
@@ -33,7 +31,6 @@ const FALLBACKS: Record<ChannelKey, { env: string; fallback: string }> = {
   "llm.baseUrl": { env: "LLM_BASE_URL", fallback: "http://127.0.0.1:3002/v1" },
   "llm.apiKey": { env: "LLM_API_KEY", fallback: "" },
   "llm.visionModel": { env: "LLM_VISION_MODEL", fallback: "mimo-v2.6-pro" },
-  "llm.textModel": { env: "LLM_TEXT_MODEL", fallback: "deepseek-v4.1-flash" },
 }
 
 export type ChannelSource = "db" | "env" | "default"

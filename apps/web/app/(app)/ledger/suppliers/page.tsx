@@ -26,7 +26,12 @@ export const metadata: Metadata = {
  * 顶部是四张 KPI 卡（2026-12-07 用户拍板的版式，替代原「供应商构成」卡）：
  * 总数 / 已分级 / 资质覆盖 / 资料待完善，数字全部直读库。
  */
-export default async function SuppliersPage() {
+export default async function SuppliersPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ q?: string }>
+} = {}) {
+  const { q } = (await searchParams) ?? {}
   const [initial, coverage, cookieStore] = await Promise.all([
     getSupplierInitial(),
     getSupplierCoverage(),
@@ -44,8 +49,10 @@ export default async function SuppliersPage() {
       <div className="flex flex-col gap-3">
         <SupplierKpiCards stats={initial.stats} coverage={coverage} />
         <SupplierAuditLog
+          key={typeof q === "string" ? q : ""}
           events={events}
           canEditSupplier={canEditSupplier}
+          initialSearch={typeof q === "string" ? q : ""}
           summaryStrip={
             <SupplierHealthStrip data={coverage} stats={initial.stats}>
               <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-5">

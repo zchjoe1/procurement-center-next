@@ -37,6 +37,7 @@ export type ProjectBudgetStateInput = {
   inventory: boolean
   material: boolean
   initialData?: InventoryRowsPayload
+  initialSearch?: string
   demoInventory: boolean
 }
 
@@ -46,12 +47,13 @@ export function useProjectBudgetState({
   inventory,
   material,
   initialData,
+  initialSearch,
   demoInventory,
 }: ProjectBudgetStateInput) {
   const demo = useDemoState(DEMO_STATES)
   const [retried, setRetried] = useState(false)
   const failed = demo === "error" && !retried
-  const [searchQuery, setSearchQuery] = useState("")
+  const [searchQuery, setSearchQuery] = useState(initialSearch ?? "")
   const [view, setView] = useState<LineView | null>(null)
   const [groupBy, setGroupBy] = useState<GroupBy>("workstream")
   const [invCategory, setInvCategory] = useState<string | null>(null)

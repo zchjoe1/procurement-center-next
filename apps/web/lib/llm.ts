@@ -5,8 +5,7 @@
  * 「外部通道」板块，app_setting 表）→ 环境变量 → 代码默认：
  *   llm.baseUrl      LLM_BASE_URL       默认 http://127.0.0.1:3002/v1
  *   llm.apiKey       LLM_API_KEY        New API 网关 Key（必填，未配置时接口直接报缺 Key）
- *   llm.visionModel  LLM_VISION_MODEL   视觉模型（标准识别），默认 mimo-v2.6-pro
- *   llm.textModel    LLM_TEXT_MODEL     文本模型（PDF 全文解析），默认 deepseek-v4.1-flash
+ *   llm.visionModel  LLM_VISION_MODEL   识别模型（图片 + 文本共用；历史键名沿用），默认 mimo-v2.6-pro
  *
  * 配置页面可改，禁止放模块顶层常量，一律调用时读。
  *
@@ -18,19 +17,17 @@ import { getChannelValue } from "@/lib/channel-config"
 export interface LlmChannelConfig {
   baseUrl: string
   apiKey: string
-  visionModel: string
-  textModel: string
+  model: string
 }
 
 /** 调用时解析全部四个键（页面改完即刻生效）。 */
 export async function llmConfig(): Promise<LlmChannelConfig> {
-  const [baseUrl, apiKey, visionModel, textModel] = await Promise.all([
+  const [baseUrl, apiKey, model] = await Promise.all([
     getChannelValue("llm.baseUrl"),
     getChannelValue("llm.apiKey"),
     getChannelValue("llm.visionModel"),
-    getChannelValue("llm.textModel"),
   ])
-  return { baseUrl: baseUrl.replace(/\/+$/, ""), apiKey, visionModel, textModel }
+  return { baseUrl: baseUrl.replace(/\/+$/, ""), apiKey, model }
 }
 
 function chatCompletionsUrl(base: string): string {
@@ -107,9 +104,9 @@ async function callChat(
  * 视觉识别（标准文件图片）。图片/PDF 抽取较慢，实测约 15~109s，内置 180s 硬上限。
  */
 export function callVisionLLM(dataUrl: string, prompt: string): Promise<LlmResult> {
-  return llmConfig().then(({ visionModel }) =>
+  return llmConfig().then(({ model }) =>
     callChat(
-      visionModel,
+      model,
       [
         { type: "text", text: prompt },
         { type: "image_url", image_url: { url: dataUrl } },
@@ -122,9 +119,9 @@ export function callVisionLLM(dataUrl: string, prompt: string): Promise<LlmResul
 
 /** 文本解析（PDF 抽取出的全文走文本模型）。 */
 export function callTextLLM(prompt: string, userText: string): Promise<LlmResult> {
-  return llmConfig().then(({ textModel }) =>
+  return llmConfig().then(({ model }) =>
     callChat(
-      textModel,
+      model,
       prompt + "\n\n以下是标准文件全文文本：\n\n" + userText.slice(0, 60_000),
       120_000,
       "你是原材料采购标准识别助手，擅长从标准文件文本中准确提取结构化字段。只输出要求的结构化内容，不要编造未见信息。"

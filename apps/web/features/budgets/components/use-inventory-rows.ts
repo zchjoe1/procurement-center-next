@@ -30,7 +30,15 @@ export function useInventoryRows(
   const requestKey = JSON.stringify([queryKey, page, pageSize, nonce])
   // SSR 已带首屏数据时跳过第一次 fetch；之后任何参数变化都重新取。
   // 没有 SSR 数据时首帧必须真的取一次，不能把初始 key 当成已取过。
-  const lastRequest = useRef(initialData ? requestKey : null)
+  // ⛔ SSR 首屏数据是「无筛选、名称升序」默认口径；从全局搜索带 ?q= 进来时
+  //    已有筛选条件，必须当成没有首屏数据，否则会把未筛选结果当成搜索结果。
+  const isDefaultQuery =
+    !query.search &&
+    !query.status &&
+    !query.category &&
+    (query.sort ?? "name") === "name" &&
+    (query.dir ?? "asc") === "asc"
+  const lastRequest = useRef(initialData && isDefaultQuery ? requestKey : null)
   const lastQuery = useRef(queryKey)
   // 请求序号：每次发起新请求都递增，只有序号仍是最新的响应才能写状态。
   const requestSeq = useRef(0)
@@ -91,7 +99,15 @@ export function useInventoryRows(
   }, [enabled, queryKey, requestKey, page, pageSize, query, load])
 
   // 卸载时把在飞请求全部作废，避免 setState 落在已卸载组件上。
-  useEffect(() => () => { requestSeq.current += 1 }, [])
+  // ⛔ 同时清掉 lastRequest：开发模式 StrictMode 会「卸载→重挂」同一实例，
+  //    若不清，第一次请求被作废后重挂会误以为已取过而永远不重取（?q= 首屏空表）。
+  useEffect(
+    () => () => {
+      requestSeq.current += 1
+      lastRequest.current = null
+    },
+    []
+  )
 
   const goToPage = useCallback(
     (targetPage: number, size: number = pageSize) => {

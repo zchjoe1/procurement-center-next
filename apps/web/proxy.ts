@@ -16,6 +16,7 @@ const PUBLIC_PATHS = [
   "/api/auth/logout",
   "/api/auth/me",
   "/api/auth/register",
+  "/api/auth/forgot-password",
 ]
 
 /** 只放行真正的静态资源后缀；不用宽泛的「含点就放行」，避免带后缀的业务路径绕过门禁。 */

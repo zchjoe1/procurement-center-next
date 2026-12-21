@@ -23,12 +23,14 @@ export function LoginForm({
   onSubmit,
   error,
   submitting,
+  onForgotPassword,
 }: {
   showPassword: boolean
   onTogglePassword: () => void
   onSubmit: (event: FormSubmitEvent) => void
   error: string
   submitting: boolean
+  onForgotPassword?: () => void
 }) {
   return (
     <section
@@ -66,7 +68,20 @@ export function LoginForm({
               </Field>
 
               <Field className="gap-2">
-                <FieldLabel htmlFor="auth-1-password">密码</FieldLabel>
+                <div className="flex items-center justify-between gap-2">
+                  <FieldLabel htmlFor="auth-1-password">密码</FieldLabel>
+                  {onForgotPassword ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="text-muted-foreground hover:text-foreground h-auto p-0 text-xs font-normal"
+                      onClick={onForgotPassword}
+                    >
+                      忘记密码？
+                    </Button>
+                  ) : null}
+                </div>
 
                 <InputGroup className="bg-background w-full">
                   <InputGroupInput

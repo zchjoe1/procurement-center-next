@@ -1,0 +1,225 @@
+import { prisma } from "@/lib/db"
+import { NAV_ITEMS } from "@/components/app-shell/data"
+
+export type SearchItem = {
+  id: string
+  title: string
+  subtitle: string
+  href: string
+}
+
+export type SearchGroup = {
+  key: string
+  label: string
+  items: SearchItem[]
+}
+
+const PER_GROUP = 5
+
+function includes(value: string | undefined | null, q: string) {
+  return (value ?? "").toLowerCase().includes(q)
+}
+
+function short(value: string | undefined | null, max = 48) {
+  const text = (value ?? "").replace(/\s+/g, " ").trim()
+  return text.length > max ? `${text.slice(0, max)}…` : text
+}
+
+/**
+ * 全局搜索：按业务域分组返回可跳转的结果（每组最多 5 条）。
+ * 数据全部来自本地库；页面入口来自导航配置（adminOnly 仅管理员可见）。
+ * 查询统一用 Prisma 参数化的 contains，不接受任何拼接 SQL。
+ */
+export async function searchAll(input: string, opts: { isAdmin: boolean }): Promise<SearchGroup[]> {
+  const raw = input.trim()
+  if (!raw) return []
+  const q = raw.toLowerCase()
+  const qParam = raw.slice(0, 60)
+  const groups: SearchGroup[] = []
+
+  const pages = NAV_ITEMS.filter(
+    (item) =>
+      (!item.adminOnly || opts.isAdmin) &&
+      (includes(item.title, q) || includes(item.description, q))
+  ).slice(0, PER_GROUP)
+  if (pages.length) {
+    groups.push({
+      key: "pages",
+      label: "页面",
+      items: pages.map((item) => ({
+        id: `page:${item.href}`,
+        title: item.title,
+        subtitle: item.description,
+        href: item.href,
+      })),
+    })
+  }
+
+  const [suppliers, items, standards, contracts, invoices, tests, visits] = await Promise.all([
+    prisma.supplier.findMany({
+      where: {
+        OR: [
+          { name: { contains: qParam } },
+          { materials: { contains: qParam } },
+          { contact: { contains: qParam } },
+        ],
+      },
+      select: { id: true, name: true, category: true, status: true, materials: true },
+      take: PER_GROUP,
+    }),
+    prisma.inventoryItem.findMany({
+      where: {
+        OR: [{ name: { contains: qParam } }, { code: { contains: qParam } }, { spec: { contains: qParam } }],
+      },
+      select: { id: true, kind: true, code: true, name: true, spec: true },
+      take: PER_GROUP,
+    }),
+    prisma.materialStandard.findMany({
+      where: {
+        OR: [
+          { materialName: { contains: qParam } },
+          { standardNo: { contains: qParam } },
+          { grade: { contains: qParam } },
+        ],
+      },
+      select: { id: true, materialName: true, grade: true, standardNo: true },
+      take: PER_GROUP,
+    }),
+    prisma.ledgerContract.findMany({
+      where: {
+        OR: [
+          { billcode: { contains: qParam } },
+          { name: { contains: qParam } },
+          { vendorName: { contains: qParam } },
+        ],
+      },
+      select: { pk: true, billcode: true, name: true, vendorName: true },
+      take: PER_GROUP,
+    }),
+    prisma.ledgerInvoice.findMany({
+      where: {
+        OR: [{ billcode: { contains: qParam } }, { supplierName: { contains: qParam } }],
+      },
+      select: { pk: true, billcode: true, supplierName: true, bizName: true },
+      take: PER_GROUP,
+    }),
+    prisma.qualityTest.findMany({
+      where: {
+        staleAt: null,
+        OR: [{ entrustNo: { contains: qParam } }, { sampleName: { contains: qParam } }],
+      },
+      select: { id: true, entrustNo: true, sampleName: true, month: true },
+      orderBy: { id: "desc" },
+      take: PER_GROUP * 2,
+    }),
+    prisma.supplierVisit.findMany({
+      where: {
+        OR: [{ title: { contains: qParam } }, { supplier: { contains: qParam } }],
+      },
+      select: { id: true, title: true, supplier: true, visitDate: true },
+      orderBy: { id: "desc" },
+      take: PER_GROUP,
+    }),
+  ])
+
+  if (suppliers.length) {
+    groups.push({
+      key: "suppliers",
+      label: "供应商",
+      items: suppliers.map((s) => ({
+        id: `supplier:${s.id}`,
+        title: s.name,
+        subtitle: [s.category ? `${s.category}级` : "", s.status, short(s.materials, 36)]
+          .filter(Boolean)
+          .join(" · "),
+        href: `/ledger/suppliers?q=${encodeURIComponent(s.name)}`,
+      })),
+    })
+  }
+
+  if (items.length) {
+    groups.push({
+      key: "inventory",
+      label: "库存物料",
+      items: items.map((it) => ({
+        id: `inventory:${it.id}`,
+        title: it.name || it.code,
+        subtitle: [it.kind === "raw" ? "原材料" : "产品", it.spec, it.code].filter(Boolean).join(" · "),
+        href: `/inventory/${it.kind === "raw" ? "material" : "product"}?q=${encodeURIComponent(it.name || it.code)}`,
+      })),
+    })
+  }
+
+  if (standards.length) {
+    groups.push({
+      key: "standards",
+      label: "标准",
+      items: standards.map((s) => ({
+        id: `standard:${s.id}`,
+        title: [s.materialName, s.grade].filter(Boolean).join(" "),
+        subtitle: s.standardNo || "标准知识库",
+        href: `/ledger/standards/${s.id}`,
+      })),
+    })
+  }
+
+  if (contracts.length) {
+    groups.push({
+      key: "contracts",
+      label: "采购合同",
+      items: contracts.map((c) => ({
+        id: `contract:${c.pk}`,
+        title: c.name || c.billcode || c.pk,
+        subtitle: [c.billcode, c.vendorName].filter(Boolean).join(" · "),
+        href: `/ledger/records?type=contract&q=${encodeURIComponent(raw)}`,
+      })),
+    })
+  }
+
+  if (invoices.length) {
+    groups.push({
+      key: "invoices",
+      label: "采购发票",
+      items: invoices.map((c) => ({
+        id: `invoice:${c.pk}`,
+        title: c.billcode || c.pk,
+        subtitle: [c.supplierName, c.bizName].filter(Boolean).join(" · "),
+        href: `/ledger/records?type=invoice&q=${encodeURIComponent(raw)}`,
+      })),
+    })
+  }
+
+  if (tests.length) {
+    const seen = new Set<string>()
+    const unique = tests.filter((t) => {
+      if (seen.has(t.entrustNo)) return false
+      seen.add(t.entrustNo)
+      return true
+    })
+    groups.push({
+      key: "quality",
+      label: "质量检测",
+      items: unique.slice(0, PER_GROUP).map((t) => ({
+        id: `quality:${t.id}`,
+        title: t.entrustNo,
+        subtitle: [t.sampleName, t.month].filter(Boolean).join(" · "),
+        href: `/analysis/quality/entrust/${encodeURIComponent(t.entrustNo)}`,
+      })),
+    })
+  }
+
+  if (visits.length) {
+    groups.push({
+      key: "visits",
+      label: "考察报告",
+      items: visits.map((v) => ({
+        id: `visit:${v.id}`,
+        title: v.title || `考察报告 #${v.id}`,
+        subtitle: [v.supplier, v.visitDate].filter(Boolean).join(" · "),
+        href: `/ledger/suppliers/visits/${v.id}`,
+      })),
+    })
+  }
+
+  return groups
+}

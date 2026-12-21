@@ -69,12 +69,11 @@ const ROW_DEFS: RowDef[] = [
   {
     id: "llm-models",
     name: "识别模型",
-    description: "模型 id 须与网关 /v1/models 返回一致；视觉识别图片，文本解析 PDF 全文。",
+    description: "图片与文本共用同一个识别模型，须支持图片输入；模型 id 须与网关 /v1/models 返回一致。",
     fields: [
-      { key: "llm.visionModel", label: "视觉模型", placeholder: "mimo-v2.6-pro" },
-      { key: "llm.textModel", label: "文本模型", placeholder: "deepseek-v4.1-flash" },
+      { key: "llm.visionModel", label: "识别模型", placeholder: "mimo-v2.6-pro" },
     ],
-    required: ["llm.visionModel", "llm.textModel"],
+    required: ["llm.visionModel"],
   },
 ]
 
