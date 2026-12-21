@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server"
 
+import { PRIVATE_SHORT_CACHE } from "@/lib/http-cache"
+
 import { prisma } from "@/lib/db"
 import type { TrendMonth, TrendPayload } from "@/features/dashboard/trend-types"
 
@@ -115,7 +117,7 @@ export async function GET(request: Request) {
       store = { at: Date.now(), rows: await fetchRows() }
     }
     return NextResponse.json(buildPayload(store.rows, requestedYear), {
-      headers: { "Cache-Control": "no-store" },
+      headers: { "Cache-Control": PRIVATE_SHORT_CACHE },
     })
   } catch (error) {
     console.error("采购趋势取数失败", error)

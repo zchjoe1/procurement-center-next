@@ -2,7 +2,7 @@
 
 import { Controller } from "react-hook-form"
 
-import { FieldGroup } from "@/components/ui/field"
+import { FieldGroup, FieldSeparator } from "@/components/ui/field"
 
 import {
   LANDING_VIEW_OPTIONS,
@@ -13,6 +13,7 @@ import {
   ProfileSelectField,
   SettingRow,
 } from "./user-profile-dialog-fields"
+import { MailVoucherSection } from "./user-profile-dialog-mail-section"
 import {
   SETTINGS_FIELD_GROUP_CLASS,
   type SettingsControl,
@@ -60,6 +61,9 @@ export function PreferencesTabContent({ control }: { control: SettingsControl })
           </SettingRow>
         )}
       />
+      <FieldSeparator />
+
+      <MailVoucherSection />
     </FieldGroup>
   )
 }

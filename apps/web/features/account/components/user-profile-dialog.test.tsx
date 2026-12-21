@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { useState } from "react"
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { LANDING_STORAGE_KEY, type ProfileDialogTab } from "./data"
 import { UserProfileDialog } from "./user-profile-dialog"
@@ -66,10 +66,34 @@ beforeAll(() => {
   URL.revokeObjectURL = vi.fn()
 })
 
+const fetchMock = vi.fn<
+  (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+>()
+
+beforeAll(() => {
+  // 偏好设置里新增了「邮箱（发票凭证）」，挂载时读绑定现状；默认返回未绑定。
+  fetchMock.mockImplementation(async (input) => {
+    const url = String(input)
+    if (url === "/api/account/mail") {
+      return new Response(JSON.stringify({ ok: true, providers: [], accounts: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    }
+    throw new Error(`unexpected fetch: ${url}`)
+  })
+  vi.stubGlobal("fetch", fetchMock)
+})
+
+afterAll(() => {
+  vi.unstubAllGlobals()
+})
+
 beforeEach(() => {
   setTheme.mockClear()
   toastSuccess.mockClear()
   window.localStorage.clear()
+  fetchMock.mockClear()
 })
 
 // 2026-11-17, the sheets and dialogs pass ("standard font family и

@@ -101,7 +101,7 @@ model CoverageSnapshot {
 /// stale_at 是对账留痕唯一索引：非空表示跨委托复制品/本轮未回传，所有统计必须排除。
 model QualityTest {
   /// 沿用老库 id，便于导入与逐行核对
-  id           Int     @id
+  id           Int     @id @default(autoincrement())
   month        String
   entrustNo    String  @map("entrust_no")
   origin       String  @default("")
@@ -329,7 +329,7 @@ model SupplierOrigin {
 
 /// 供应商资质与调查表。filename 是相对 uploads/ 的路径。
 model SupplierDoc {
-  id           Int    @id
+  id           Int    @id @default(autoincrement())
   supplierId   Int    @map("supplier_id")
   /// 证件类型原文（营业执照 / ISO9001 / 危化品经营许可证 …）
   type         String @default("")
@@ -388,7 +388,7 @@ model SupplierVisitPhoto {
 /// 没有迁移：NC 当前版本不回传它们，建列只会是永久空白。
 model PurchaseInvoice {
   /// 沿用老库 id
-  id             Int    @id
+  id             Int    @id @default(autoincrement())
   invoiceNo      String @map("invoice_no")
   /// 采购方式原文（友好协商 / 自主公开招标 / 询比价采购 …）
   purchaseMethod String @map("purchase_method")
@@ -456,7 +456,7 @@ model PurchaseInvoice {
 
 model MaterialStandard {
   /// 沿用老库 id
-  id              Int    @id
+  id              Int    @id @default(autoincrement())
   standardNo      String @default("") @map("standard_no")
   materialName    String @map("material_name")
   /// 牌号（部分标准为空）
@@ -496,7 +496,7 @@ model MaterialStandard {
 
 /// 标准原件（PDF / 扫描件）。filename 是相对 uploads/ 的路径。
 model StandardDoc {
-  id           Int    @id
+  id           Int    @id @default(autoincrement())
   title        String @default("")
   filename     String @default("")
   originalName String @default("") @map("original_name")
@@ -661,4 +661,112 @@ model InventoryItemDay {
   @@unique([kind, code, snapDate])
   @@index([snapDate])
   @@map("inventory_item_day")
+}
+
+/// 邮箱发票凭证：每人至多一个（同人同邮箱唯一）的只读收信绑定（2026-12-20 从老系统迁移）。
+/// 凭据只存密文（lib/mail-secrets.ts，AES-256-GCM，前缀 enc:v1:）；接口永不回显。
+/// 运行时由 lib/mail-tables.ts 幂等建表（生产镜像无 prisma CLI，不能依赖 db push）。
+model LedgerMailAccount {
+  id        Int    @id @default(autoincrement())
+  userId    Int    @map("user_id")
+  provider  String @default("")
+  host      String @default("")
+  port      Int    @default(993)
+  tls       Int    @default(1)
+  username  String @default("")
+  secretEnc String @default("") @map("secret_enc")
+  folders   String @default("INBOX")
+  enabled   Int    @default(1)
+  readonly  Int    @default(1)
+  sinceDays Int    @default(400) @map("since_days")
+  /// 已拉取到的最大 IMAP UID（增量水位）
+  lastUid   Int    @default(0) @map("last_uid")
+  lastOkAt  String @default("") @map("last_ok_at")
+  lastError String @default("") @map("last_error")
+  bindAt    String @default("") @map("bind_at")
+
+  @@unique([userId, username])
+  @@map("ledger_mail_accounts")
+}
+
+/// 一封邮件一行：只存必要元数据（不落邮件全文、不落附件正文）。
+/// 金额存分（ADR-003）；accountId=0 表示人工标记已收到合成的记录（无邮件实体）。
+model LedgerMailMessage {
+  id              Int     @id @default(autoincrement())
+  accountId       Int     @default(0) @map("account_id")
+  userId          Int?    @map("user_id")
+  mailbox         String  @default("INBOX")
+  uid             Int
+  msgDate         String  @default("") @map("msg_date")
+  fromAddr        String  @default("") @map("from_addr")
+  subject         String  @default("")
+  invoiceNo       String  @default("") @map("invoice_no")
+  invoiceDate     String  @default("") @map("invoice_date")
+  amountCents     Int     @default(0) @map("amount_cents")
+  netCents        Int     @default(0) @map("net_cents")
+  taxCents        Int     @default(0) @map("tax_cents")
+  seller          String  @default("")
+  buyer           String  @default("")
+  hasAttach       Int     @default(0) @map("has_attach")
+  attachNames     String  @default("") @map("attach_names")
+  archivePath     String  @default("") @map("archive_path")
+  matchedBillcode String  @default("") @map("matched_billcode")
+  matchKind       String  @default("") @map("match_kind")
+  claimedBy       Int?    @map("claimed_by")
+  claimedAt       String  @default("") @map("claimed_at")
+  fetchedAt       String  @default("") @map("fetched_at")
+
+  @@unique([accountId, uid])
+  @@index([invoiceNo])
+  @@index([matchedBillcode])
+  @@index([userId])
+  @@map("ledger_mail_messages")
+}
+
+/// 年度采购计划（封面 KPI + 分类汇总）。来源：三份年度计划 Excel 的解析结果。
+/// 种子在 lib/annual-plans-seed.json，首次读由 lib/annual-plan-tables.ts 幂等建表 + 空库导入
+/// （生产镜像无 prisma CLI，不能依赖 db push）。
+model AnnualPlan {
+  year       Int     @id
+  draft      Boolean @default(false)
+  total      Float   @default(0)
+  monthly    Float   @default(0)
+  cash       Float?
+  acceptance Float?
+  coverage   String  @default("")
+  /// 分类汇总 JSON（name/qty/amount/monthlyQty/monthlyAmount/quarterlyQty/quarterlyAmount/rows/color）
+  categories String  @default("[]")
+
+  @@map("annual_plans")
+}
+
+/// 年度采购计划明细行。同一年内 no 可重复（按分类各自编号），行序由 seq 保持（原 Excel 行序）。
+model AnnualPlanDetail {
+  id        Int    @id @default(autoincrement())
+  year      Int
+  seq       Int    @default(0)
+  no        Int
+  category  String
+  name      String
+  spec      String @default("")
+  unit      String @default("")
+  price     Float  @default(0)
+  need      Float  @default(0)
+  reserve   Float  @default(0)
+  total     Float  @default(0)
+  stock     Float  @default(0)
+  qty       Float  @default(0)
+  amount    Float  @default(0)
+  q1        Float  @default(0)
+  q2        Float  @default(0)
+  q3        Float  @default(0)
+  q4        Float  @default(0)
+  q1Amount  Float  @default(0) @map("q1_amount")
+  q2Amount  Float  @default(0) @map("q2_amount")
+  q3Amount  Float  @default(0) @map("q3_amount")
+  q4Amount  Float  @default(0) @map("q4_amount")
+  source    String @default("")
+
+  @@index([year, seq])
+  @@map("annual_plan_details")
 }

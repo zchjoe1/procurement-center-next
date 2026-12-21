@@ -14,6 +14,8 @@
 
 import { prisma } from "@/lib/db"
 
+import { decryptSecret, encryptSecret, isEncrypted } from "./mail-secrets"
+
 export const CHANNEL_KEYS = [  "bridge.baseUrl",
   "llm.baseUrl",
   "llm.apiKey",
@@ -79,7 +81,17 @@ export async function ensureAppSettingTable(): Promise<void> {
 export async function getChannel(key: ChannelKey): Promise<ChannelValue> {
   await ensureAppSettingTable()
   const row = await prisma.appSetting.findUnique({ where: { key } })
-  if (row && row.value.trim()) return { value: row.value.trim(), source: "db" }
+  if (row && row.value.trim()) {
+    const stored = row.value.trim()
+    if (!SECRET_KEYS.includes(key)) return { value: stored, source: "db" }
+    if (isEncrypted(stored)) return { value: decryptSecret(stored), source: "db" }
+    // 旧版明文机密：读出照常可用，顺手就地加密回写，消除明文落库。
+    const encrypted = encryptSecret(stored)
+    void prisma.appSetting
+      .update({ where: { key }, data: { value: encrypted } })
+      .catch(() => undefined)
+    return { value: stored, source: "db" }
+  }
   const env = process.env[FALLBACKS[key].env]
   if (env && env.trim()) return { value: env.trim(), source: "env" }
   return { value: FALLBACKS[key].fallback, source: "default" }
@@ -98,7 +110,10 @@ export async function setChannelValue(key: ChannelKey, value: string): Promise<v
     await prisma.appSetting.deleteMany({ where: { key } })
     return
   }
-  await prisma.appSetting.upsert({ where: { key }, create: { key, value: trimmed }, update: { value: trimmed } })
+  // 机密键（llm.apiKey）只存 AES-256-GCM 密文（enc:v1:，见 mail-secrets）；
+  // 与邮箱授权码共用主密钥（SETTINGS_ENC_KEY / data/.enc_key）。
+  const stored = SECRET_KEYS.includes(key) ? encryptSecret(trimmed) : trimmed
+  await prisma.appSetting.upsert({ where: { key }, create: { key, value: stored }, update: { value: stored } })
 }
 
 /** 保存的值是否是脱敏占位（接口回显的掩码串被原样提交回来时防误存）。 */

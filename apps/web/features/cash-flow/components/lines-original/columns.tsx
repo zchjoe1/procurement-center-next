@@ -23,7 +23,7 @@ const LABEL_FIELDS = ["物料名称", "产地", "规格", "检验日期", "状�
 
 /** 对照实验：六列中文表头对应的真实检测字段 cell（不改表头，只改显示内容）。 */
 function QualityFieldCell({ row, index }: { row: FinanceTableRow; index: number }) {
-  const d = (row.line as unknown as { detail?: { origin: string; spec: string; date: string; status: string } }).detail
+  const d = row.line.detail
   const value =
     index === 0 ? row.line.label :
     index === 1 ? d?.origin ?? "—" :
@@ -85,9 +85,7 @@ export function createTreasuryColumns({
         ),
         // 物料名称是唯一点击入口：跳检测明细整页（样式照正式表 MaterialCell）。
         cell: ({ row }) => {
-          const entrust = (
-            row.original.line as unknown as { detail?: { entrust?: string } }
-          ).detail?.entrust
+          const entrust = row.original.line.detail?.entrust
           if (index === 0 && entrust) {
             return (
               <Link
@@ -130,7 +128,7 @@ export function createTreasuryColumns({
       ),
       cell: ({ row }) => (
         <span className="block w-full truncate text-sm tabular-nums">
-          {(row.original.line as unknown as { detail?: { entrust?: string } }).detail?.entrust ?? row.original.line.label}
+          {row.original.line.detail?.entrust ?? row.original.line.label}
         </span>
       ),
       enableSorting: false,

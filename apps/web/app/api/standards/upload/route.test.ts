@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { hashPassword, login, SESSION_COOKIE } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 
-import { POST, safeCategoryDir } from "./route"
+import { safeCategoryDir } from "@/lib/standards-upload-service"
+import { POST } from "./route"
 
 const ROOT = path.join(process.cwd(), "data", "uploads", "standards")
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`

@@ -2,12 +2,11 @@
  * 年度计划的展示派生：KPI、分类占比、明细合计、完成率。
  * 只做纯计算，不取数、不碰 Prisma —— 数据来自 data/*.ts 静态文件。
  */
-import {
-  ANNUAL_PLANS,
-  type AnnualPlan,
-  type PlanCategory,
-  type PlanDetail,
-} from "./data/annual-plans"
+import type {
+  AnnualPlan,
+  PlanCategory,
+  PlanDetail,
+} from "./plan-types"
 import {
   ACTUAL_BY_CATEGORY_YUAN,
   ACTUAL_THROUGH,
@@ -71,10 +70,6 @@ export function actualAmountOf(
   byCategory: Readonly<Record<string, number>>
 ): number {
   return actualKeysOf(name).reduce((sum, key) => sum + (byCategory[key] ?? 0), 0)
-}
-
-export function planOf(year: number): AnnualPlan | null {
-  return ANNUAL_PLANS[year] ?? null
 }
 
 export const num = (value: number, digits = 0) =>

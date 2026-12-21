@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { getHomeKpi } from "@/lib/home-kpi"
+import { PRIVATE_SHORT_CACHE } from "@/lib/http-cache"
 
 /**
  * 首页四卡汇总口：本地表算，不再代理老采购中心。
@@ -22,7 +23,7 @@ export async function GET() {
       store = { at: Date.now(), payload: await getHomeKpi() }
     }
     return NextResponse.json(store.payload, {
-      headers: { "Cache-Control": "no-store" },
+      headers: { "Cache-Control": PRIVATE_SHORT_CACHE },
     })
   } catch (error) {
     console.error("首页KPI取数失败", error)

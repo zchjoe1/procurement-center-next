@@ -57,6 +57,7 @@ import {
   Package,
   Plus,
   ShieldCheck,
+  Download,
   Trash2,
 } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -759,6 +760,28 @@ export function SupplierSheetBody({
                           ) : (
                             <Badge variant="success-light">有效</Badge>
                           )}
+                          {cert.filename ? (
+                            <>
+                              <a
+                                href={`/api/suppliers/${supplier.id}/docs/${cert.id}/file`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center border transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                                aria-label={`查看 ${cert.name || cert.type || "证件"} 原件`}
+                                title="查看原件"
+                              >
+                                <FileText className="size-3.5" aria-hidden="true" />
+                              </a>
+                              <a
+                                href={`/api/suppliers/${supplier.id}/docs/${cert.id}/file?download=1`}
+                                className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center border transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                                aria-label={`下载 ${cert.name || cert.type || "证件"}`}
+                                title="下载原件"
+                              >
+                                <Download className="size-3.5" aria-hidden="true" />
+                              </a>
+                            </>
+                          ) : null}
                           {canEditSupplier ? (
                             <Button
                               type="button"

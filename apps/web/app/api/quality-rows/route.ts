@@ -12,6 +12,7 @@ export async function GET(request: NextRequest) {
   const verdict = params.get("verdict")
   try {
     const payload = await getQualityBatches({
+      year: params.get("year") ?? undefined,
       page: Number(params.get("page")) || 1,
       pageSize: Number(params.get("pageSize")) || 20,
       status: status === "judged" || status === "testing" ? status : "all",

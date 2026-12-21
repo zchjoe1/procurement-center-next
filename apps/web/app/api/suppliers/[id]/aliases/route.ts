@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { LIST_LIMITS } from "@/lib/query-limits"
+
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { requireAdmin } from "@/lib/require-admin"
@@ -56,6 +58,7 @@ export async function GET(
     prisma.supplierAlias.findMany({
       where: { supplierId: id },
       orderBy: { id: "asc" },
+      take: LIST_LIMITS.supplierAliases,
       select: { id: true, alias: true },
     }),
     getSupplierAliasMap(),

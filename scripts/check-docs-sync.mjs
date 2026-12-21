@@ -29,8 +29,12 @@ const WATCHED = [
   "apps/web/app/layout.tsx",
 ]
 
-/** 动了这些就算同步过文档。 */
-const DOC_PATHS = ["AGENTS.md", "docs/"]
+/** 动了这些就算同步过文档。
+ *  仓库里实际被跟踪的文档是 README.md / CHANGELOG.md 等；
+ *  AGENTS.md 与 docs/ 只在部分机器本地存在（见 .git/info/exclude），
+ *  仍保留在清单里，谁提交了它们也算数。 */
+const DOC_PATHS = ["AGENTS.md", "docs/", "README.md", "CHANGELOG.md",
+  ".github/pull_request_template.md"]
 
 function git(args) {
   return execFileSync("git", args, { encoding: "utf8" }).trim()
@@ -128,7 +132,7 @@ if (codeHits.length === 0) {
 
 // 只提醒，不改退出码。GitHub Actions 会把 ::warning:: 那行渲染成 job 上的黄色提示。
 const hint =
-  "这次改了外壳/手机端相关代码，但 AGENTS.md 与 docs/ 都没有改动。" +
+  "这次改了外壳/手机端相关代码，但 README/CHANGELOG 与 AGENTS.md / docs/ 都没有改动。" +
   " 如果行为、规矩或验收方式变了，请补 docs/app-shell.md / AGENTS.md；确实不需要就忽略本条。"
 console.log("")
 console.log("================ 文档同步提醒 ================")

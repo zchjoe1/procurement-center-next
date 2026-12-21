@@ -8,6 +8,15 @@ import {
   throttleKey,
 } from "@/lib/login-throttle"
 
+/** 客户端 IP：仅当部署在可信反代之后（AUTH_TRUST_PROXY=1）才采信转发头。 */
+function clientIp(request: NextRequest): string {
+  if (String(process.env.AUTH_TRUST_PROXY ?? "").trim() !== "1") return "direct"
+  const xff = (request.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim()
+  if (xff) return xff
+  const real = request.headers.get("x-real-ip")?.trim()
+  return real || "direct"
+}
+
 /** 账号密码登录：验口令 + 写会话 + 下发 HttpOnly cookie，全在本进程内完成。 */
 export async function POST(request: NextRequest) {
   let body: { username?: string; password?: string }
@@ -25,11 +34,9 @@ export async function POST(request: NextRequest) {
 
   // 限速：同一 (用户名, IP) 连错 5 次锁 5 分钟，之后翻倍；锁定期间 429。
   // ⛔ 提示语不区分「账号不存在 / 密码错 / 已锁定」，避免用户枚举。
-  const ip =
-    (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() ||
-    request.headers.get("x-real-ip") ||
-    "local"
-  const key = throttleKey(username, ip)
+  // ⛔ X-Forwarded-For / X-Real-IP 客户端可伪造，不能直接当 key；只有明确
+  //    配置了可信反代（AUTH_TRUST_PROXY=1）才采用，否则统一按 "direct"。
+  const key = throttleKey(username, clientIp(request))
   const wait = lockedSeconds(key)
   if (wait > 0) {
     return NextResponse.json(

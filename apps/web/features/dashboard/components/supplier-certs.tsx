@@ -96,10 +96,15 @@ function CertStats({ data }: { data: CertPayload }) {
 const CERT_LINES =
   "bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_calc(3rem-1px),var(--border)_calc(3rem-1px),var(--border)_3rem)]"
 
-export function SupplierCerts() {
-  const [data, setData] = useState<CertPayload | null>(null)
+export function SupplierCerts({
+  initial,
+}: {
+  /** 服务端预取的数据；有值时首屏不再发 /api/cert-alerts（性能审计 P2-4）。 */
+  initial?: CertPayload | null
+} = {}) {
+  const [data, setData] = useState<CertPayload | null>(initial ?? null)
   const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!initial)
 
   const load = useCallback(async () => {
     try {
@@ -116,9 +121,11 @@ export function SupplierCerts() {
   }, [])
 
   useEffect(() => {
+    // 服务端已预取就不在挂载后再打一次；预取失败（null）才回退客户端取数。
+    if (initial) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load()
-  }, [load])
+  }, [initial, load])
 
   const rows = data?.rows.slice(0, PREVIEW_ROWS) ?? []
 

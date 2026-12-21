@@ -1039,7 +1039,7 @@ export const KpiRow = memo(function KpiRow({
     let alive = true
     const load = async () => {
       try {
-        const res = await fetch("/api/home-kpi", { cache: "no-store" })
+        const res = await fetch("/api/home-kpi")
         if (!res.ok) throw new Error(`取数失败 HTTP ${res.status}`)
         const json = (await res.json()) as HomeKpiPayload
         if (!alive) return

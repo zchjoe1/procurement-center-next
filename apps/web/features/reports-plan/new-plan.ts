@@ -4,8 +4,8 @@
  * ⛔ 三处未定规则保守兜底：水玻璃 / 焊带 / 有色焊丝无桥分类，
  *   宽松归并项暂不合并，未匹配行一律保留草案 need 并在来源列标明。
  */
+import { getAnnualPlan } from "@/lib/annual-plan-store"
 import { prisma } from "@/lib/db"
-import { ANNUAL_PLANS } from "./data/annual-plans"
 
 const BRIDGE = process.env.PLAN_BRIDGE || "http://127.0.0.1:18080"
 const CAT_CODE: Record<string, string> = {
@@ -256,7 +256,7 @@ export async function buildNewPlan(force = false): Promise<NewPlan> {
     reserveWu: 150,  // L(武钢) 150，H6 为空不取
   }
 
-  const draft = ANNUAL_PLANS[2027]?.details ?? []
+  const draft = (await getAnnualPlan(2027))?.details ?? []
   const rows: NewPlanRow[] = []
   const usedKeys = new Set<string>()
   for (const d of draft) {

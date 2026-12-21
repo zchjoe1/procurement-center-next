@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 
 import { prisma } from "@/lib/db"
+import { PRIVATE_STEADY_CACHE } from "@/lib/http-cache"
+import { LIST_LIMITS } from "@/lib/query-limits"
 
 /**
  * 标准知识库清单。
@@ -16,6 +18,7 @@ export async function GET() {
   try {
     const rows = await prisma.materialStandard.findMany({
       orderBy: [{ materialName: "asc" }, { standardNo: "asc" }, { id: "asc" }],
+      take: LIST_LIMITS.standards,
       select: {
         id: true,
         standardNo: true,
@@ -41,6 +44,8 @@ export async function GET() {
         hasChem: chemComposition.trim() !== "",
       })),
       total: rows.length,
+    }, {
+      headers: { "Cache-Control": PRIVATE_STEADY_CACHE },
     })
   } catch (error) {
     console.error("标准清单查询失败", error)

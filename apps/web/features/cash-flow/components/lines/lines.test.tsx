@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs"
 
-import { act, render, screen, within } from "@testing-library/react"
+import { act, render, screen, within, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderToString } from "react-dom/server"
 import { Toaster } from "sonner"
@@ -203,12 +203,14 @@ describe("检测数据表格", () => {
 
     await user.type(screen.getByRole("textbox", { name: "搜索批次" }), "萤石")
 
+    // 搜索有 250ms 防抖（性能审计 P1-2）：等过滤生效再断言。
+    await waitFor(() => expect(screen.queryByText("铝矾土")).not.toBeInTheDocument())
     expect(screen.getByText("萤石")).toBeInTheDocument()
     expect(screen.queryByText("铝矾土")).not.toBeInTheDocument()
     expect(screen.getAllByText("1 条批次线").length).toBeGreaterThan(0)
 
     await user.click(screen.getByRole("button", { name: "清除筛选" }))
-    expect(screen.getByText("铝矾土")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText("铝矾土")).toBeInTheDocument())
     expect(screen.getAllByText("8 条批次线").length).toBeGreaterThan(0)
   })
 

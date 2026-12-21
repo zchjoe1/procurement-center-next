@@ -60,6 +60,23 @@ describe("调度器", () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
+  it("单轮耗时超过阈值时记慢日志，状态仍是成功", async () => {
+    const { store, rows } = fakeStore()
+    const logs: string[] = []
+    const task = job()
+    const scheduler = createScheduler([task], store, {
+      log: (message) => logs.push(message),
+      slowWarnMs: 0,
+    })
+
+    await scheduler.start()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(logs.some((line) => line.includes("耗时") && line.includes("quality-sync"))).toBe(true)
+    expect(rows.get("quality-sync")?.status).toBe("ok")
+    expect(rows.get("quality-sync")?.error).toBe("")
+    scheduler.stop()
+  })
+
   it("按启动延迟首跑，之后按间隔跑，stop 后彻底停", async () => {
     const { store } = fakeStore()
     const task = job()

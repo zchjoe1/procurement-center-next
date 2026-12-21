@@ -1,5 +1,5 @@
 /** 把重建计划数据转成年度计划页共用的 AnnualPlan，让四卡/玫瑰图/明细表同源。 */
-import type { AnnualPlan, PlanCategory, PlanDetail } from "./data/annual-plans"
+import type { AnnualPlan, PlanCategory, PlanDetail } from "./plan-types"
 import type { RebuildPlanData } from "./rebuild-plan-data"
 
 /** 把采购数量均分到四季。

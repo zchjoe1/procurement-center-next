@@ -2,7 +2,6 @@ import type { Metadata } from "next"
 
 import { getNavItem } from "@/components/app-shell/data"
 import { SupplierGeoView } from "@/features/ledger/suppliers/supplier-geo-view"
-import chinaPaths from "@/lib/china-provinces.json"
 import { getSupplierGeo } from "@/lib/supplier-geo"
 
 const PAGE = getNavItem("/ledger/suppliers")
@@ -17,7 +16,8 @@ export const metadata: Metadata = {
  *
  * 实现约定：
  * - 纯 SVG `<path>`，省界在构建期从公开 GeoJSON 转好（`lib/china-provinces.json`），
- *   运行时不请求外网、不引入 d3 / echarts / maplibre。
+ *   运行时不请求外网、不引入 d3 / echarts / maplibre；
+ * - 省界 JSON 292KB 由客户端组件按需动态 import，不进 RSC payload（性能审计 P1-3）。
  * - 数据 `getSupplierGeo()` 直读 Prisma 的 supplier 表；比例分母是「已定位」家数。
  * - 0 家省份用最浅档，是真实的 0，不是缺失。
  */
@@ -27,7 +27,7 @@ export default async function SupplierMapPage() {
   return (
     <>
       <h1 className="sr-only">{PAGE.title} · 地理分布</h1>
-      <SupplierGeoView data={data} geo={chinaPaths} />
+      <SupplierGeoView data={data} />
     </>
   )
 }

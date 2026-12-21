@@ -179,6 +179,7 @@ export type AuditEvent = {
       expiryDate: string
       expired: boolean
       expiring: boolean
+      filename: string
     }[]
     visits: {
       id: number

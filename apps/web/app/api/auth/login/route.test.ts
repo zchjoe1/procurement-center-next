@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 
-import { afterAll, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { hashPassword } from "@/lib/auth"
 import { prisma } from "@/lib/db"
@@ -19,7 +19,14 @@ function request(body: unknown, ip = "10.9.8.7") {
   })
 }
 
-beforeEach(() => resetLoginThrottle())
+beforeEach(() => {
+  resetLoginThrottle()
+  delete process.env.AUTH_TRUST_PROXY
+})
+
+afterEach(() => {
+  delete process.env.AUTH_TRUST_PROXY
+})
 
 afterAll(async () => {
   await prisma.session.deleteMany({ where: { user: { username } } })
@@ -54,10 +61,20 @@ describe("登录失败限速", () => {
     expect(body.error).toContain("尝试次数过多")
   })
 
-  it("锁定按 (用户名, IP) 隔离：换 IP 仍可登录", async () => {
+  it("可信反代下按 (用户名, IP) 隔离：换 IP 仍可登录", async () => {
+    process.env.AUTH_TRUST_PROXY = "1"
     for (let i = 0; i < 5; i++) await POST(request({ username, password: "bad-pass-000" }, "10.9.8.7"))
     expect((await POST(request({ username, password }, "10.9.8.7"))).status).toBe(429)
     expect((await POST(request({ username, password }, "10.9.8.8"))).status).toBe(200)
+  })
+
+  it("默认不信任转发头：伪造 X-Forwarded-For 绕不过锁定", async () => {
+    const spoof = ["1.1.1.1", "2.2.2.2", "3.3.3.3", "4.4.4.4", "5.5.5.5"]
+    for (let i = 0; i < 5; i++) {
+      await POST(request({ username, password: "bad-pass-000" }, spoof[i]))
+    }
+    // 第 6 次换一个新 IP 头也照样被锁（key 用 direct，不看头）
+    expect((await POST(request({ username, password }, "6.6.6.6"))).status).toBe(429)
   })
 
   it("成功登录后计数清零，不会攒到下次误锁", async () => {

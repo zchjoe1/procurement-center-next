@@ -18,8 +18,12 @@ export type CertStatus = "expired" | "due" | "valid" | "noExpiry"
 
 export interface CertRow {
   id: number
+  /** 供应商 id（原件文件路由 /api/suppliers/[id]/docs/[docId]/file 用） */
+  supplierId: number
   /** 供应商名（关联不到时给「（未登记）」） */
   supplier: string
+  /** 原件相对路径（suppliers/…）；空串表示该证件没有文件 */
+  filename: string
   /** 证件类型原文（营业执照 / ISO9001 …） */
   type: string
   /** 证件名称原文 */
@@ -86,6 +90,7 @@ export async function getSupplierCerts(): Promise<SupplierCertData> {
       note: true,
       issuedDate: true,
       expiryDate: true,
+      filename: true,
     },
   })
 
@@ -103,7 +108,9 @@ export async function getSupplierCerts(): Promise<SupplierCertData> {
     const supplier = supplierMap.get(doc.supplierId)
     return {
       id: doc.id,
+      supplierId: doc.supplierId,
       supplier: supplier?.name || "（未登记）",
+      filename: (doc.filename ?? "").trim(),
       type: doc.type ?? "",
       name: doc.name || doc.type || "资质",
       certNo: certNoOf(doc.note),
