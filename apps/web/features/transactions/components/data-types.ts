@@ -166,12 +166,12 @@ export type AuditEvent = {
     yearInvoiceCount: number
     /** 今年供应过的材料名（按金额降序、去重）；无发票时为空数组 */
     yearMaterials: string[]
-    /** 今年各材料采购额（分），与 yearMaterials 同序 */
-    yearMaterialAmounts: { name: string; cents: number }[]
-    /** 近 5 年（含今年）逐年供货额（分），年份倒序；无发票年份为 0 */
-    yearTotals: { year: number; cents: number }[]
-    /** 未被替代的 cert 明细，与资质页同一口径 */
-    certs: {
+    /** 今年各材料采购额（分），与 yearMaterials 同序；首屏摘要不传，打开抽屉时按需取 */
+    yearMaterialAmounts?: { name: string; cents: number }[]
+    /** 近 5 年（含今年）逐年供货额（分），年份倒序；无发票年份为 0；首屏摘要不传，按需取 */
+    yearTotals?: { year: number; cents: number }[]
+    /** 未被替代的 cert 明细，与资质页同一口径；首屏摘要不传，打开抽屉时按需取 */
+    certs?: {
       id: number
       type: string
       name: string
@@ -181,7 +181,8 @@ export type AuditEvent = {
       expiring: boolean
       filename: string
     }[]
-    visits: {
+    /** 考察记录；首屏摘要不传，打开抽屉时按需取 */
+    visits?: {
       id: number
       visitDate: string
       title: string

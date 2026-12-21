@@ -91,6 +91,7 @@ export function AuditLog({
   canEditSupplier = false,
   supplierView = false,
   onSupplierSaved,
+  resolveEventDetail,
 }: {
   /** 外部数据源（如供应商档案映射）。不传则沿用块自带的演示事件。 */
   initialEvents?: AuditEvent[]
@@ -112,6 +113,10 @@ export function AuditLog({
   supplierView?: boolean
   /** 供应商保存成功后回写列表（抽屉与表格立即回显）。 */
   onSupplierSaved?: (updated: SupplierSaved) => void
+  /** 供应商页首屏只传摘要；打开抽屉前按需补全明细（失败则直接用摘要打开）。 */
+  resolveEventDetail?: (
+    event: AuditEvent
+  ) => Promise<Partial<NonNullable<AuditEvent["supplier"]>> | null>
 } = {}) {
   const seedEvents = initialEvents ?? EVENTS
   const [events, setEvents] = useState<AuditEvent[]>(seedEvents)
@@ -523,15 +528,36 @@ export function AuditLog({
   // ── Sheet ──
 
   const handleOpenEvent = useCallback(
-    (id: string) =>
-      sheet.set({
-        activeId: id,
-        retainedId: id,
-        open: true,
-        form: null,
-        focusAfterClose: null,
-      }),
-    [sheet]
+    (id: string) => {
+      const open = () =>
+        sheet.set({
+          activeId: id,
+          retainedId: id,
+          open: true,
+          form: null,
+          focusAfterClose: null,
+        })
+      const target = events.find((event) => event.id === id)
+      // 摘要事件没有 certs（首屏瘦身）：打开抽屉前按需取本家明细再打开，避免抽屉先空后跳。
+      if (!resolveEventDetail || !target?.supplier || target.supplier.certs !== undefined) {
+        open()
+        return
+      }
+      void resolveEventDetail(target)
+        .then((detail) => {
+          if (!detail) return
+          setEvents((current) =>
+            current.map((event) =>
+              event.id === id && event.supplier
+                ? { ...event, supplier: { ...event.supplier, ...detail } }
+                : event
+            )
+          )
+        })
+        .catch(() => {})
+        .finally(open)
+    },
+    [sheet, resolveEventDetail, events]
   )
 
   // 供应商明细列：走外部工厂生成，台账页 columnFactory 为空则 Grid 用默认列。

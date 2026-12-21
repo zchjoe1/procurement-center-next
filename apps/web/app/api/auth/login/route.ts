@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const result = await login(username, password)
+    const result = await login(username, password, clientIp(request))
     if (!result.ok) {
       recordFailure(key)
       return NextResponse.json(result, {

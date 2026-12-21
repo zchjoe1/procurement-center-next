@@ -92,3 +92,21 @@ export function suppliersToEvents(
 ): AuditEvent[] {
   return rows.map((row) => supplierToEvent(row, details?.[row.id]))
 }
+
+/**
+ * 首屏瘦身（性能审计 A2）：去掉仅抽屉详情才用的四块重字段
+ * （年度分材料金额 / 近 5 年合计 / 资质明细 / 考察明细），
+ * 列表、筛选、排序、导出所需字段（含 yearMaterials、summary、certCount 等）保留。
+ * 抽屉打开时由 GET /api/suppliers/[id] 按需补回同一口径的完整数据。
+ */
+export function slimSupplierEvents(events: AuditEvent[]): AuditEvent[] {
+  return events.map((event) => {
+    if (!event.supplier) return event
+    const supplier = { ...event.supplier }
+    delete supplier.yearMaterialAmounts
+    delete supplier.yearTotals
+    delete supplier.certs
+    delete supplier.visits
+    return { ...event, supplier }
+  })
+}

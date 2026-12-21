@@ -216,7 +216,15 @@ model User {
   role         String    @default("viewer")
   /// approved=已批准可用；pending=注册待审批（密码正确也不发会话）
   status       String    @default("approved")
+  /// 绑定的用友 NC 工号（个人设置自助绑定；老栈 users.nc_person）
+  ncPerson     String    @default("") @map("nc_person")
+  /// 联系邮箱（个人设置自助填写；与登录账号 username 分开）
+  email        String    @default("")
+  /// 头像地址（预留；空串时侧栏/用户管理用姓名缩写）
+  avatar       String    @default("")
   lastLoginAt  DateTime? @map("last_login_at")
+  /// 最近一次登录 IP（登录成功时写入；AUTH_TRUST_PROXY=1 时取转发头）
+  lastLoginIp  String    @default("") @map("last_login_ip")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
   sessions     Session[]

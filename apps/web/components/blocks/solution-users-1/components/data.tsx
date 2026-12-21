@@ -15,7 +15,14 @@ export interface IMember {
   rawStatus: "approved" | "pending" | "disabled"
   name: string
   avatar: string
+  /** 登录账号（username） */
+  username: string
+  /** 个人设置绑定的联系邮箱；未填为空串 */
   email: string
+  /** 个人设置绑定的 NC 工号；未绑为空串 */
+  ncPerson: string
+  /** 最近一次登录 IP；无记录为空串 */
+  loginIp: string
   role: MemberRole
   title: string
   status: MemberStatus
@@ -74,6 +81,9 @@ export interface ApiUser {
   role: string
   status: string
   lastLoginAt: string | null
+  lastLoginIp?: string | null
+  ncPerson?: string | null
+  email?: string | null
   createdAt: string
 }
 
@@ -118,7 +128,10 @@ export function mapApiUser(user: ApiUser, currentId: number): IMember {
     rawStatus,
     name: user.name || user.username,
     avatar: "",
-    email: user.username,
+    username: user.username,
+    email: user.email || "",
+    ncPerson: user.ncPerson || "",
+    loginIp: user.lastLoginIp || "",
     role,
     title: user.id === currentId ? "当前登录账号" : "采购中心账号",
     status,
