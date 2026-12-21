@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { getInventoryRows } from "@/lib/inventory-rows"
+import { PRIVATE_SHORT_CACHE } from "@/lib/http-cache"
 
 /** 库存行级取数口：服务端登录采购中心，逻辑与库存页 SSR 共用 lib。 */
 export async function GET(request: NextRequest) {
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
       dir: dir === "asc" || dir === "desc" ? dir : undefined,
     })
     return NextResponse.json(payload, {
-      headers: { "Cache-Control": "no-store" },
+      headers: { "Cache-Control": PRIVATE_SHORT_CACHE },
     })
   } catch (error) {
     console.error("库存行取数失败", error)

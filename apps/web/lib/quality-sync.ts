@@ -203,8 +203,6 @@ async function landLeaving(
   pending: Set<string>
 ): Promise<void> {
   if (!entrusts.length) return
-  const max = await prisma.qualityTest.aggregate({ _max: { id: true } })
-  let nextId = (max._max.id ?? 0) + 1
   for (const entrust of entrusts) {
     try {
       // 单批次查询返回对象 {page,total,columns,rows,detail}，不是数组；
@@ -254,7 +252,7 @@ async function landLeaving(
           where: {
             month_entrustNo_sampleNo: { month, entrustNo: root, sampleNo },
           },
-          create: { ...data, id: nextId++ },
+          create: data,
           update: data,
         })
       }
@@ -312,59 +310,63 @@ export async function syncQuality(): Promise<QualitySyncResult> {
   // 在检段失败不中断已判定快照，但要如实回报给调用方：状态统一由调度器
   // 写 job_state，这里不再往专属表塞 error（那是重复状态的历史遗留）。
   let partialError = ""
-  const max = await prisma.qualityTest.aggregate({ _max: { id: true } })
-    let nextId = (max._max.id ?? 0) + 1
-    for (const row of rows) {
-      const batch = clean(row.batch)
-      const root = batchKey(batch)
-      const date = clean(row.judgeDate)
-      const month = date.slice(0, 7)
-      if (!month || month < from || month > to) continue
-      // 条目是 {detail:{...}} 包装，剥到内层完整明细；failItems/sampleNos 口径不变。
-      const detail = unwrapDetail(details.get(root))
-      // A. 明细落库：每批只写一次，只在本地还没有该批 detail 时 upsert。
-      //    写失败不影响主判定快照，下轮会再补。
-      if (detail && !writtenDetails.has(root)) {
-        writtenDetails.add(root)
-        await saveTestDetail(row, root, date, detail, now).catch(() => {
-          // 明细写库失败不中断同步，下轮重试
-        })
-      }
-      const sampleNos = (detail?.samples ?? [])
-        .map((sample) => clean(sample.id))
-        .filter(Boolean)
-      if (!sampleNos.length) sampleNos.push(clean(row.rowid) || root)
-      for (const sampleNo of sampleNos) {
-        seen.add(`${month}|${root}|${sampleNo}`)
-        seenByMonth.set(month, (seenByMonth.get(month) ?? 0) + 1)
-        const labVerdict = verdict(clean(row.result))
-        const data = {
-          month,
-          entrustNo: root,
-          origin: clean(row.factory),
-          sampleName: clean(row.name),
-          spec: clean(row.spec),
-          testDate: date,
-          judgeBy: "",
-          sampleNo,
-          verdict: labVerdict,
-          failItems: labVerdict === "不合格" ? reasonsOf(detail) : "",
-          labVerdict,
-          src: "lims",
-          limsSyncedAt: now,
-          customer: clean(row.customer),
-          limsRowid: clean(row.rowid),
-          staleAt: null,
+    // 并发写窗口上限 CHUNK：原来逐行 await 串行（性能审计 P2-7），
+    // 也避免一次性 Promise.all 铺满 glibc arena（见下方在检段的注释）。
+    for (let start = 0; start < rows.length; start += CHUNK) {
+      await Promise.all(
+        rows.slice(start, start + CHUNK).map(async (row) => {
+        const batch = clean(row.batch)
+        const root = batchKey(batch)
+        const date = clean(row.judgeDate)
+        const month = date.slice(0, 7)
+        if (!month || month < from || month > to) return
+        // 条目是 {detail:{...}} 包装，剥到内层完整明细；failItems/sampleNos 口径不变。
+        const detail = unwrapDetail(details.get(root))
+        // A. 明细落库：每批只写一次，只在本地还没有该批 detail 时 upsert。
+        //    写失败不影响主判定快照，下轮会再补。
+        if (detail && !writtenDetails.has(root)) {
+          writtenDetails.add(root)
+          await saveTestDetail(row, root, date, detail, now).catch(() => {
+            // 明细写库失败不中断同步，下轮重试
+          })
         }
-        await prisma.qualityTest.upsert({
-          where: {
-            month_entrustNo_sampleNo: { month, entrustNo: root, sampleNo },
-          },
-          create: { ...data, id: nextId++ },
-          update: data,
+        const sampleNos = (detail?.samples ?? [])
+          .map((sample) => clean(sample.id))
+          .filter(Boolean)
+        if (!sampleNos.length) sampleNos.push(clean(row.rowid) || root)
+        for (const sampleNo of sampleNos) {
+          seen.add(`${month}|${root}|${sampleNo}`)
+          seenByMonth.set(month, (seenByMonth.get(month) ?? 0) + 1)
+          const labVerdict = verdict(clean(row.result))
+          const data = {
+            month,
+            entrustNo: root,
+            origin: clean(row.factory),
+            sampleName: clean(row.name),
+            spec: clean(row.spec),
+            testDate: date,
+            judgeBy: "",
+            sampleNo,
+            verdict: labVerdict,
+            failItems: labVerdict === "不合格" ? reasonsOf(detail) : "",
+            labVerdict,
+            src: "lims",
+            limsSyncedAt: now,
+            customer: clean(row.customer),
+            limsRowid: clean(row.rowid),
+            staleAt: null,
+          }
+          await prisma.qualityTest.upsert({
+            where: {
+              month_entrustNo_sampleNo: { month, entrustNo: root, sampleNo },
+            },
+            create: data,
+            update: data,
+          })
+          inserted++
+        }
         })
-        inserted++
-      }
+      )
     }
 
     // 对账：只对「当月」做 stale 判定，上月只增量 upsert。
@@ -383,14 +385,21 @@ export async function syncQuality(): Promise<QualitySyncResult> {
         take: SCAN_PAGE,
       })
       if (page.length === 0) break
+      // 同页内同样按 CHUNK 并发更新，避免每行一次串行往返（性能审计 P2-7）。
+      const staleIds: number[] = []
       for (const row of page) {
         const key = `${row.month}|${row.entrustNo}|${row.sampleNo}`
-        if (!seen.has(key) && (seenByMonth.get(row.month) ?? 0) > 0) {
-          await prisma.qualityTest.update({
-            where: { id: row.id },
-            data: { staleAt: now },
-          })
-        }
+        if (!seen.has(key) && (seenByMonth.get(row.month) ?? 0) > 0) staleIds.push(row.id)
+      }
+      for (let i = 0; i < staleIds.length; i += CHUNK) {
+        await Promise.all(
+          staleIds.slice(i, i + CHUNK).map((id) =>
+            prisma.qualityTest.update({
+              where: { id },
+              data: { staleAt: now },
+            })
+          )
+        )
       }
       windowCursor = page[page.length - 1].id
     }

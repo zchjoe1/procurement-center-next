@@ -69,7 +69,7 @@ export function UserProfileDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         {/* Content */}
         <DialogContent
-          className="flex h-[min(88svh,48rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 **:data-[slot=dialog-close]:top-4 **:data-[slot=dialog-close]:right-4 sm:max-w-4xl lg:max-w-[60rem]"
+          className="flex h-[min(88svh,50rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 **:data-[slot=dialog-close]:top-4 **:data-[slot=dialog-close]:right-4 sm:max-w-4xl lg:max-w-[65rem]"
           initialFocus={false}
         >
           {/* Mounted with the popup, so every open starts from the account as

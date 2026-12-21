@@ -1,10 +1,11 @@
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 
 import { AppShell } from "@/components/app-shell/app-shell"
 import {
   isSidebarOpen,
   SIDEBAR_STATE_COOKIE,
 } from "@/components/app-shell/sidebar-state"
+import { SESSION_ROLE_HEADER } from "@/lib/session-header"
 import { getSessionRole, SESSION_COOKIE } from "@/lib/auth"
 
 // The shell mounts once, here, so the sidebar and its collapsed state survive
@@ -26,8 +27,12 @@ export default async function AppLayout({
   const defaultOpen = isSidebarOpen(
     cookieStore.get(SIDEBAR_STATE_COOKIE)?.value
   )
-  // 导航按角色过滤：服务端读会话，避免客户端再拉一次接口造成闪烁。
-  const role = await getSessionRole(cookieStore.get(SESSION_COOKIE)?.value)
+  // 导航按角色过滤：proxy 已在本请求验过会话并把角色放进内部请求头，
+  // 这里直接读，不再查第二次库；无头时（如未走 proxy 的调用）才回退查会话。
+  const requestHeaders = await headers()
+  const role =
+    requestHeaders.get(SESSION_ROLE_HEADER) ||
+    (await getSessionRole(cookieStore.get(SESSION_COOKIE)?.value))
 
   return (
     <AppShell defaultOpen={defaultOpen} role={role} actions={actions}>

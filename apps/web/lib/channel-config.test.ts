@@ -26,6 +26,19 @@ vi.mock("@/lib/db", () => ({
         for (const key of keys) if (store.delete(key)) count++
         return { count }
       },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { key: string }
+        data: { value: string }
+      }) => {
+        const existing = store.get(where.key)
+        if (!existing) throw new Error("not found")
+        existing.value = data.value
+        existing.updatedAt = new Date()
+        return existing
+      },
       upsert: async ({
         where,
         create,
@@ -109,6 +122,23 @@ describe("通道配置解析顺序", () => {
     await clearChannelKeys(["llm.apiKey", "llm.baseUrl"])
     expect((await getChannel("llm.apiKey")).source).toBe("default")
     expect((await getChannel("llm.baseUrl")).source).toBe("default")
+  })
+})
+
+describe("机密加密落库", () => {
+  it("llm.apiKey 库内存密文，读出是明文", async () => {
+    await setChannelValue("llm.apiKey", "sk-secret-value-1234")
+    const raw = store.get("llm.apiKey")?.value ?? ""
+    expect(raw.startsWith("enc:v1:")).toBe(true)
+    expect(raw).not.toContain("sk-secret-value-1234")
+    expect((await getChannel("llm.apiKey")).value).toBe("sk-secret-value-1234")
+  })
+
+  it("历史明文值读出照常，并顺手加密回写", async () => {
+    store.set("llm.apiKey", { key: "llm.apiKey", value: "sk-legacy-plain", updatedAt: new Date() })
+    expect((await getChannel("llm.apiKey")).value).toBe("sk-legacy-plain")
+    await new Promise((r) => setTimeout(r, 10))
+    expect(store.get("llm.apiKey")?.value.startsWith("enc:v1:")).toBe(true)
   })
 })
 

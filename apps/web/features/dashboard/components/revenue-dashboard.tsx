@@ -4,6 +4,7 @@ import type { ChartDataPayload } from "./revenue/data"
 import type { HomeStockTrendPayload } from "@/lib/home-stock-trend"
 import type { HomeKpiTrendPayload } from "@/lib/home-kpi-trend"
 import type { HomeQualitySummary } from "@/lib/quality-data"
+import type { CertPayload } from "@/features/dashboard/ops-types"
 import type { HomeKpiPayload } from "./kpi/home-kpi-types"
 import { REFERENCE_MONTH } from "./kpi/data"
 import { KpiRow } from "./kpi/kpi-row"
@@ -29,6 +30,7 @@ export function RevenueDashboard({
   stockTrendInitial,
   kpiTrendInitial,
   qualitySummaryInitial,
+  certInitial,
 }: {
   /** 服务端预取的四卡数据；null 表示取数失败，客户端自己 fetch 兜底。 */
   kpiInitial?: HomeKpiPayload | null
@@ -40,6 +42,8 @@ export function RevenueDashboard({
   kpiTrendInitial?: HomeKpiTrendPayload | null
   /** 服务端预取的本月亮点质量数据；null 时卡片显示错误态，不用假数据。 */
   qualitySummaryInitial?: HomeQualitySummary | null
+  /** 服务端预取的资质到期数据；null 时卡片挂载后自行 fetch 兜底。 */
+  certInitial?: CertPayload | null
 }) {
   return (
     <div className="w-full bg-background text-foreground">
@@ -59,6 +63,7 @@ export function RevenueDashboard({
           stockTrendData={stockTrendInitial}
           qualityData={qualitySummaryInitial}
           kpiInitial={kpiInitial}
+          certInitial={certInitial}
         />
       </div>
     </div>

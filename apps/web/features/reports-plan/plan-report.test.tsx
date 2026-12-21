@@ -20,7 +20,8 @@ const rebuildFixture: RebuildPlanData = {
   bridgeRows: 1, rawmatRows: 1, invoiceRows: 1,
 }
 
-import { ANNUAL_PLANS } from "./data/annual-plans"
+import seed from "@/lib/annual-plans-seed.json"
+import type { AnnualPlan } from "./plan-types"
 import { ACTUAL_BY_CATEGORY_YUAN, ACTUAL_TOTAL_YUAN } from "./data/plan-actuals"
 import {
   actualAmountOf,
@@ -30,8 +31,12 @@ import {
   compareRows,
   detailTotals,
   kpiOf,
-  planOf,
 } from "./plan-data"
+
+// 年度计划已入库（lib/annual-plan-store.ts），数据断言直接对着同一份种子：
+// 页面/接口读到的就是这份种子播种进去的行，测试不再依赖已删除的静态生成物。
+const ANNUAL_PLANS = seed as unknown as Record<number, AnnualPlan>
+const planOf = (year: number): AnnualPlan | null => ANNUAL_PLANS[year] ?? null
 import { PlanReport } from "./plan-report"
 import { annualPlanFromRebuild } from "./rebuild-plan-view"
 import {

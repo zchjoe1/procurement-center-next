@@ -1,4 +1,5 @@
 import { prisma } from "./db"
+import { logger } from "./logger"
 import { syncInvoicesJob } from "./invoice-sync"
 import { syncLedgerJob } from "./ledger-sync"
 import { syncInventoryAll } from "./inventory-sync"
@@ -6,6 +7,7 @@ import { syncQuality } from "./quality-sync"
 import { MARKET_TABLE_DDL, syncMarketJob } from "./market-sync"
 import { runDbBackup } from "./db-backup"
 import { runDataHealth } from "./data-health"
+import { runMailSync } from "./mail-service"
 import { INVENTORY_DAY_TABLE_DDL } from "./inventory-quote"
 import { invalidateQualitySnapshot } from "./quality-data"
 
@@ -72,11 +74,19 @@ function envInt(name: string, fallback: number) {
 export function createScheduler(
   jobs: Job[],
   store: JobStateStore,
-  options: { now?: () => Date; shadow?: boolean; log?: (message: string) => void } = {}
+  options: {
+    now?: () => Date
+    shadow?: boolean
+    log?: (message: string) => void
+    /** 单轮耗时告警阈值（毫秒）；不传读 SCHEDULER_SLOW_WARN_MS，默认 30 分钟。 */
+    slowWarnMs?: number
+  } = {}
 ): Scheduler {
   // 默认函数只是兜底；真正的时间在每次 run 里取，不在模块顶层缓存。
   const now = options.now ?? (() => new Date())
-  const log = options.log ?? ((message: string) => console.log(message))
+  const log = options.log ?? ((message: string) => logger.info(message))
+  // 时间常量在 run 期按环境现读，不放模块顶层。
+  const slowWarnMs = options.slowWarnMs ?? envInt("SCHEDULER_SLOW_WARN_MS", 30 * 60 * 1000)
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
   async function runJob(job: Job) {
@@ -101,12 +111,13 @@ export function createScheduler(
     }
 
     const finishedAt = now().toISOString()
+    const elapsedMs = Date.now() - started
     try {
       await store.write(job.name, {
         lastAt: finishedAt,
         ...(ok && !shadowed ? { lastOkAt: finishedAt } : {}),
         status: shadowed ? "shadow" : ok ? "ok" : "warn",
-        lastMs: Date.now() - started,
+        lastMs: elapsedMs,
         error: ok ? "" : message.slice(0, 500),
       })
     } catch (writeError) {
@@ -120,6 +131,10 @@ export function createScheduler(
 
     if (!ok) {
       log(`[scheduler] ${job.name} 未成功: ${message}`)
+    }
+    // 慢任务告警：状态不变（仍按成功记），只留一条耗时线索便于调阈值（P2-7）。
+    if (!shadowed && elapsedMs >= slowWarnMs) {
+      log(`[scheduler] ${job.name} 耗时 ${elapsedMs}ms，超过慢任务阈值 ${slowWarnMs}ms`)
     }
   }
 
@@ -374,6 +389,8 @@ export async function ensureJobStateTable() {
     "material",
     "_bak_20261129_quality_tests",
   ]) {
+    // 表名来自上面的字面量清单；插值前再校验一次，防以后有人把外部输入传进来。
+    if (!/^[a-z_][a-z0-9_]*$/.test(table)) throw new Error(`非法表名：${table}`)
     await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS "${table}"`)
   }
 
@@ -454,7 +471,7 @@ export function startScheduler() {
   globalForScheduler.__pcnScheduler = { started: true }
 
   if (process.env.SCHEDULER_ENABLED === "0") {
-    console.log("[scheduler] SCHEDULER_ENABLED=0，未启动")
+    logger.info("[scheduler] SCHEDULER_ENABLED=0，未启动")
     return
   }
 
@@ -532,6 +549,16 @@ export function startScheduler() {
         const result = await runDbBackup()
         return { ok: result.ok, message: result.message }
       },
+    },
+    {
+      name: "mail-sync",
+      // 邮箱发票凭证（只读 IMAP）：每 30 分钟一轮；没绑定任何邮箱时直接空转。
+      // 首次不补跑（绑定后由接口后台触发首次同步），避免重启时集中打外部 IMAP。
+      intervalMs: envInt("MAIL_SYNC_INTERVAL_MS", 30 * 60 * 1000),
+      startupDelayMs: envInt("SCHEDULER_STARTUP_DELAY_MS", 90_000),
+      catchUp: false,
+      shadow,
+      run: runMailSync,
     },
     {
       name: "data-health",

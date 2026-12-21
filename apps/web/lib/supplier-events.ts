@@ -75,6 +75,7 @@ export function supplierToEvent(row: SupplierRecord, details?: SupplierDetails):
         expiryDate: cert.expiryDate,
         expired: cert.expired,
         expiring: cert.expiring,
+        filename: cert.filename,
       })),
       visits: (details?.visits ?? []).map((visit) => ({
         id: visit.id,

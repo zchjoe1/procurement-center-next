@@ -51,9 +51,8 @@ export function useInventoryRows(
         if (params.search) search.set("search", params.search)
         if (params.sort) search.set("sort", params.sort)
         if (params.dir) search.set("dir", params.dir)
-        const res = await fetch(`/api/inventory-rows?${search}`, {
-          cache: "no-store",
-        })
+        // 接口带 private 短时缓存（60s）；筛选/分页参数都在 URL 上，按 URL 缓存即可。
+        const res = await fetch(`/api/inventory-rows?${search}`)
         const json = (await res.json()) as InventoryRowsPayload & {
           error?: string
         }

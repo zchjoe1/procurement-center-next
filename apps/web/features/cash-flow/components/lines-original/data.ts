@@ -31,6 +31,16 @@ interface IFinanceMonth {
   label: string
 }
 
+/** 批次检测明细（真实数据由 lines/data.ts 的 buildQualityBook 写入）。 */
+export interface FinanceLineDetail {
+  entrust?: string
+  origin?: string
+  spec?: string
+  date?: string
+  status?: string
+  verdict?: string
+}
+
 export interface IFinanceLine {
   id: string
   label: string
@@ -38,6 +48,7 @@ export interface IFinanceLine {
   searchTerms?: string[]
   values: FinanceSeries
   children?: IFinanceLine[]
+  detail?: FinanceLineDetail
 }
 
 export type FinanceTableRow =

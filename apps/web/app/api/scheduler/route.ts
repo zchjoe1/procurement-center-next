@@ -4,6 +4,7 @@ import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { requireAdmin } from "@/lib/require-admin"
 import { prisma } from "@/lib/db"
 import { getScheduler } from "@/lib/scheduler"
+import { LIST_LIMITS } from "@/lib/query-limits"
 
 /**
  * 后台调度器设置（系统设置页「后台调度」板块）。
@@ -66,7 +67,7 @@ export async function GET(request: NextRequest) {
   const denied = await requireAdmin(request)
   if (denied) return denied
 
-  const rows = await prisma.jobState.findMany()
+  const rows = await prisma.jobState.findMany({ take: LIST_LIMITS.jobStates })
   const byName = new Map(rows.map((row) => [row.name, row]))
   return NextResponse.json({
     ok: true,

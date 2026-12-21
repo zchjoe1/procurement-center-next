@@ -19,6 +19,8 @@ import {
 } from "@/components/reui/frame"
 import { useTable, type PaginationState } from "@tanstack/react-table"
 import { cn } from "cn"
+
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { endOfMonth, format, parseISO } from "date-fns"
 import { type DateRange } from "react-day-picker"
 
@@ -263,7 +265,9 @@ export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
     [visibleRange.endIndex, visibleRange.startIndex]
   )
 
-  const search = searchQuery.trim().toLowerCase()
+  // 搜索防抖 250ms：输入停下才发 /api/quality-rows，避免每敲一键一次全量查询（性能审计 P1-2）。
+  const debouncedQuery = useDebouncedValue(searchQuery, 250)
+  const search = debouncedQuery.trim().toLowerCase()
 
   // 真实模式：翻页/tab/搜索走 /api/quality-rows 服务端分页。
   // SSR 首屏只给了 20 行，不能当全量；book 与分页总数都改成 API 的当前页。

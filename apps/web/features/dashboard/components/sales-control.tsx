@@ -12,6 +12,7 @@ import type { ChartDataPayload } from "./revenue/data"
 import { RevenueChart } from "./revenue/revenue-chart"
 import { SupplierCerts } from "./supplier-certs"
 import { MarginSummary } from "./summary/margin-summary"
+import type { CertPayload } from "@/features/dashboard/ops-types"
 import type { HomeKpiPayload } from "./kpi/home-kpi-types"
 import type { QualitySummaryPayload } from "./summary/quality-types"
 
@@ -45,6 +46,7 @@ export const SalesControl = memo(function SalesControl({
   stockTrendData,
   qualityData,
   kpiInitial,
+  certInitial,
 }: {
   /** 首页采购趋势的真数据；未传时 chart-9 保持 ReUI 原版 demo。 */
   trendData?: ChartDataPayload | null
@@ -54,6 +56,8 @@ export const SalesControl = memo(function SalesControl({
   qualityData?: HomeQualitySummary | null
   /** 首页 KPI 真值，提供采购额环比 mom/momPartial。 */
   kpiInitial?: HomeKpiPayload | null
+  /** 服务端预取的资质到期数据；null 时资质卡自己 fetch。 */
+  certInitial?: CertPayload | null
 }) {
   const router = useRouter()
 
@@ -159,7 +163,7 @@ export const SalesControl = memo(function SalesControl({
         />
       </div>
       <div className="grid min-w-0 gap-4 [&>*]:min-w-0 @[53rem]/board:col-start-2 @[53rem]/board:row-start-2">
-        <SupplierCerts />
+        <SupplierCerts initial={certInitial} />
       </div>
     </section>
   )

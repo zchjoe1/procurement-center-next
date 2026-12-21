@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { prisma } from "@/lib/db"
+import { LIST_LIMITS } from "@/lib/query-limits"
 
 /** 管理员用户列表：?status=pending 只取待审批，其余取全部。 */
 export const dynamic = "force-dynamic"
@@ -31,6 +32,7 @@ export async function GET(request: NextRequest) {
         createdAt: true,
       },
       orderBy: { id: "asc" },
+      take: LIST_LIMITS.adminUsers,
     })
     return NextResponse.json({ ok: true, users })
   } catch (error) {

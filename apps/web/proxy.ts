@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { SESSION_ROLE_HEADER } from "@/lib/session-header"
+
 /**
  * 登录守卫（Next 16 的 proxy，即旧 middleware）。
  * 未登录访问业务页 → 跳 /sign-in；非管理员访问 /admin/* → 跳业务首页。
@@ -16,6 +18,31 @@ const PUBLIC_PATHS = [
   "/api/auth/register",
 ]
 
+/** 只放行真正的静态资源后缀；不用宽泛的「含点就放行」，避免带后缀的业务路径绕过门禁。 */
+const STATIC_ASSET_RE =
+  /\.(?:ico|png|jpe?g|gif|svg|webp|avif|css|js|mjs|map|txt|xml|woff2?|ttf|otf|eot|webmanifest)$/i
+
+/**
+ * 会话校验结果短缓存：一次文档请求只做一次内部 fetch，连续导航/静态接口
+ * 复用 15 秒内的结果，避免每次请求都多一跳 /api/auth/me。
+ * 只缓存「已登录」结果；cookie 变化（重新登录/退出）自然换 key，换代最迟 15s。
+ */
+const SESSION_CACHE_TTL_MS = 15_000
+const SESSION_CACHE_MAX = 500
+type SessionCacheEntry = { role?: string; expiresAt: number }
+const sessionCache = new Map<string, SessionCacheEntry>()
+
+/**
+ * 放行并把（已验过的）角色写进下游请求头。
+ * ⛔ 先删掉客户端自带的同名头，防伪造管理员角色骗过导航过滤。
+ */
+function passThrough(request: NextRequest, role?: string | null) {
+  const headers = new Headers(request.headers)
+  headers.delete(SESSION_ROLE_HEADER)
+  if (role) headers.set(SESSION_ROLE_HEADER, role)
+  return NextResponse.next({ request: { headers } })
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
@@ -24,20 +51,35 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/_next") ||
     pathname.startsWith("/images/") ||
     pathname === "/favicon.ico" ||
-    /\.[a-zA-Z0-9]+$/.test(pathname)
+    STATIC_ASSET_RE.test(pathname)
   ) {
-    return NextResponse.next()
+    return passThrough(request)
   }
   if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
-    return NextResponse.next()
+    return passThrough(request)
   }
 
   try {
-    const me = await fetch(new URL("/api/auth/me", request.url), {
-      headers: { cookie: request.headers.get("cookie") ?? "" },
-      cache: "no-store",
-    })
-    const payload = (await me.json()) as { ok?: boolean; role?: string }
+    const cookie = request.headers.get("cookie") ?? ""
+    const now = Date.now()
+    const cached = cookie ? sessionCache.get(cookie) : undefined
+    let payload: { ok?: boolean; role?: string }
+    if (cached && cached.expiresAt > now) {
+      payload = { ok: true, role: cached.role }
+    } else {
+      const me = await fetch(new URL("/api/auth/me", request.url), {
+        headers: { cookie },
+        cache: "no-store",
+      })
+      payload = (await me.json()) as { ok?: boolean; role?: string }
+      if (payload.ok && cookie) {
+        if (sessionCache.size >= SESSION_CACHE_MAX) sessionCache.clear()
+        sessionCache.set(cookie, {
+          role: payload.role,
+          expiresAt: now + SESSION_CACHE_TTL_MS,
+        })
+      }
+    }
     if (payload.ok) {
       // 管理页只放管理员：后端 API 虽已查 role，前端这层提前挡住，
       // 免得普通用户看到入口、打开页面后才吃一个 403。
@@ -51,7 +93,7 @@ export async function proxy(request: NextRequest) {
         home.searchParams.set("denied", "admin")
         return NextResponse.redirect(home)
       }
-      return NextResponse.next()
+      return passThrough(request, payload.role ?? null)
     }
   } catch {
     // 校验失败按未登录处理。

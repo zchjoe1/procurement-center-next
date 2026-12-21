@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 
 import { getNavItem } from "@/components/app-shell/data"
 import { RevenueDashboard } from "@/features/dashboard/components/revenue-dashboard"
+import { getCertAlerts } from "@/lib/cert-alerts"
 import { getHomeKpi } from "@/lib/home-kpi"
 import { getHomeKpiTrend } from "@/lib/home-kpi-trend"
 import { getHomeProcurementTrend } from "@/lib/home-procurement-trend"
@@ -33,6 +34,7 @@ export default async function DashboardPage() {
     stockTrendInitial,
     kpiTrendInitial,
     qualitySummaryInitial,
+    certInitial,
   ] = await Promise.all([
     getHomeKpi().catch(() => null),
     // 采购趋势真数据；失败时传 null，chart-9 回退到原 demo，整页不受影响。
@@ -44,6 +46,8 @@ export default async function DashboardPage() {
     // 本月亮点质量真数据；失败时传 null，卡片显示「质量数据不可用」，
     // ⛔ 不回退 quality-stub 假数据。
     getHomeQualitySummary().catch(() => null),
+    // 资质到期预警：服务端预取后传 prop，首屏不再等客户端二次请求（P2-4）。
+    getCertAlerts().catch(() => null),
   ])
   return (
     <>
@@ -54,6 +58,7 @@ export default async function DashboardPage() {
         stockTrendInitial={stockTrendInitial}
         kpiTrendInitial={kpiTrendInitial}
         qualitySummaryInitial={qualitySummaryInitial}
+        certInitial={certInitial}
       />
     </>
   )

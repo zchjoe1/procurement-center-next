@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
   ChevronRight,
@@ -133,18 +133,29 @@ function KpiCard({
 
 type HoverTip = { name: string; left: number; top: number }
 
-export function SupplierGeoView({
-  data,
-  geo,
-}: {
-  data: SupplierGeoData
-  geo: ChinaPaths
-}) {
+export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
   const [selected, setSelected] = useState<string | null>(
     data.provinces[0]?.name ?? null
   )
   const [hover, setHover] = useState<HoverTip | null>(null)
   const mapRef = useRef<HTMLDivElement>(null)
+  // 省界路径 292KB：不再随 RSC payload 每请求下发，改为客户端独立 chunk 懒加载
+  // （性能审计 P1-3）。加载完后渲染与原版一致的 SVG，期间占位保持同尺寸。
+  const [geo, setGeo] = useState<ChinaPaths | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    void import("@/lib/china-provinces.json")
+      .then((mod) => {
+        if (alive) setGeo(mod.default as ChinaPaths)
+      })
+      .catch(() => {
+        // 静态 chunk 加载失败（网络异常）：保持占位，刷新页面重试。
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const byName = useMemo(
     () => new Map(data.provinces.map((province) => [province.name, province])),
@@ -264,6 +275,7 @@ export function SupplierGeoView({
           <FramePanel className="flex min-h-0 flex-1 flex-col p-0">
             <div ref={mapRef} className="relative min-h-0 flex-1 px-3.5 pt-1">
               <div className="mx-auto aspect-[780/573.5] w-full lg:h-full">
+                {geo ? (
                 <svg
                   className="block h-full w-full"
                   viewBox={`0 0 ${geo.width} ${geo.height}`}
@@ -326,8 +338,16 @@ export function SupplierGeoView({
                     )
                   })}
                 </svg>
+                ) : (
+                  <div
+                    className="text-muted-foreground flex h-full w-full items-center justify-center text-xs"
+                    aria-label="地图加载中"
+                  >
+                    正在加载地图…
+                  </div>
+                )}
               </div>
-              {hover ? (
+              {hover && geo ? (
                 <div
                   className="bg-foreground text-background pointer-events-none absolute z-10 w-max max-w-44 px-2.5 py-1.5 text-[11px] leading-4 shadow-sm"
                   style={{ left: hover.left, top: hover.top }}

@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs"
 import path from "node:path"
 
+import { afterEach, vi } from "vitest"
+
 import { USER } from "@/components/app-shell/data"
 
 import {
@@ -40,6 +42,21 @@ describe("auth service", () => {
     )
     expect(existsSync(path.join(APP, "(app)", HOME_PATH, "page.tsx"))).toBe(
       true
+    )
+  })
+})
+
+describe("signOut", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("调用服务端注销接口（删会话 + 清 cookie）", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true })))
+    vi.stubGlobal("fetch", fetchMock)
+    const { signOut } = await import("./auth-service")
+    await signOut()
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/logout",
+      expect.objectContaining({ method: "POST" })
     )
   })
 })

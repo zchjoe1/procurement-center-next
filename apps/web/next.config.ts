@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
   // allowlisted. Browsing the dev server by LAN IP (not localhost) sends that
   // IP as the Origin, so without this the HMR client never connects, React
   // never hydrates, and every button on the page stops responding.
-  allowedDevOrigins: ["192.168.1.48"],
+  allowedDevOrigins: ["192.168.1.48", "192.168.1.5"],
   // `next dev` injects a dev-tools badge (the "N" bubble, bottom-left by
   // default) into a <nextjs-portal> on every page. It lands on top of the
   // sidebar's user card and shows up in every review screenshot, which reads

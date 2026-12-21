@@ -30,6 +30,8 @@ export interface SupplierCertItem {
   expiring: boolean
   /** 到期日已过 */
   expired: boolean
+  /** 原件相对路径（suppliers/…）；空串表示没有原件 */
+  filename: string
 }
 
 export interface SupplierVisitItem {
@@ -359,6 +361,7 @@ export async function getSupplierInitial(): Promise<SupplierInitial> {
         name: true,
         note: true,
         expiryDate: true,
+        filename: true,
       },
     }),
     prisma.supplierVisit.findMany({
@@ -393,6 +396,7 @@ export async function getSupplierInitial(): Promise<SupplierInitial> {
       expiryDate: doc.expiryDate ?? "",
       expiring: expiringIn(doc.expiryDate),
       expired: doc.expiryDate ? Date.parse(doc.expiryDate) < Date.now() : false,
+      filename: (doc.filename ?? "").trim(),
     })
   }
 

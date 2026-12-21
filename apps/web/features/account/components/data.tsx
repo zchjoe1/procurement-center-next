@@ -87,7 +87,7 @@ export const PROFILE_DIALOG_TABS: ProfileDialogTabRecord[] = [
     value: "preferences",
     label: "偏好设置",
     title: "偏好设置",
-    description: "界面主题与登录后的默认板块。",
+    description: "界面主题、登录后的默认板块与发票凭证邮箱。",
     icon: <SlidersHorizontalIcon aria-hidden="true" />,
   },
 ]

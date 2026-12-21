@@ -231,8 +231,6 @@ function monthRange(ym: string) {
 export async function syncInvoices(months: string[]): Promise<InvoiceSyncResult> {
   const report: InvoiceSyncResult["months"] = []
   let inserted = 0
-  let nextId = ((await prisma.purchaseInvoice.aggregate({ _max: { id: true } }))._max.id ?? 0) + 1
-
   for (const ym of months) {
     try {
       const { from, to } = monthRange(ym)
@@ -248,7 +246,6 @@ export async function syncInvoices(months: string[]): Promise<InvoiceSyncResult>
       }
       const linesByPk = parseLines(payload)
       const data: {
-        id: number
         invoiceNo: string
         purchaseMethod: string
         invoiceDate: string
@@ -285,7 +282,6 @@ export async function syncInvoices(months: string[]): Promise<InvoiceSyncResult>
         if (!lines.length) {
           // 无明细行也要留一张发票头，否则单据数会少。
           data.push({
-            id: nextId++,
             invoiceNo: head.no,
             purchaseMethod: head.method,
             invoiceDate: head.date.slice(0, 10),
@@ -321,7 +317,6 @@ export async function syncInvoices(months: string[]): Promise<InvoiceSyncResult>
         scaleAmounts(lines, head.total)
         for (const line of lines) {
           data.push({
-            id: nextId++,
             invoiceNo: head.no,
             purchaseMethod: head.method,
             invoiceDate: head.date.slice(0, 10),

@@ -49,7 +49,7 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
 ## 部署（飞牛 NAS）
 
 CI 在 `.github/workflows/ci.yml`：
-- **PR**：只校验 —— 类型检查 + 构建 + 单测（单测当前有 7 个既有失败，暂设 `continue-on-error`，修完删掉这行让它成为门禁）。
+- **PR**：校验门禁 —— 类型检查 + 构建 + 单测（单测自 2026-12-04 起阻塞合并，无 `continue-on-error`）。
 - **push 到 main**：额外构建并推送镜像 `pcn-web`（`latest` + `sha-<commit>`，可精确回滚）。
 
 镜像 job 需要两个仓库设置，缺任一个它会自动跳过（校验 job 照跑）：

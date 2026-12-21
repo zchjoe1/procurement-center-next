@@ -25,6 +25,8 @@ import {
 } from "@/components/reui/frame"
 import { useTable, type PaginationState } from "@tanstack/react-table"
 import { cn } from "cn"
+
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { endOfMonth, format, parseISO } from "date-fns"
 import { type DateRange } from "react-day-picker"
 
@@ -250,7 +252,9 @@ export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
     [visibleRange.endIndex, visibleRange.startIndex]
   )
 
-  const search = searchQuery.trim().toLowerCase()
+  // 搜索防抖 250ms：输入停下才发请求，避免每敲一键一次全量查询（性能审计 P1-2）。
+  const debouncedQuery = useDebouncedValue(searchQuery, 250)
+  const search = debouncedQuery.trim().toLowerCase()
 
   const filteredLines = useMemo(() => {
     if (realBook) return materialLinesOf(realBook)

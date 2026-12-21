@@ -37,10 +37,18 @@ export async function sendMagicLink(email: string): Promise<MagicLinkResult> {
   return { ok: true }
 }
 
-// BACKEND: POST to your sign-out endpoint, which revokes the session and
-// clears its cookie.
+// POST /api/auth/logout：服务端删会话行 + 清 HttpOnly cookie。
+// 失败（网络异常等）也立即返回，由调用方继续跳登录页；会话只能靠服务端删。
 export async function signOut() {
-  await delay()
+  try {
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+    })
+  } catch {
+    // 网络异常：仍让调用方跳到登录页，避免卡在弹窗里。
+  }
 }
 
 /** A full load rather than a client navigation: it drops the router cache,

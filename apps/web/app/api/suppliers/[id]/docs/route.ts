@@ -118,24 +118,10 @@ export async function POST(
   const actor = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
   if (!actor) return fail("未登录", 401)
 
-  // 7) 事务：supplier_doc id 手动取 max+1（表无自增）+ 审计。
+  // 7) 事务：新建 supplier_doc（id 由自增主键分配）+ 审计。
   const saved = await prisma.$transaction(async (tx) => {
-    const max = await tx.supplierDoc.aggregate({ _max: { id: true } })
-    const docId = (max._max.id ?? 0) + 1
-    const after = {
-      id: docId,
-      supplierId: id,
-      type,
-      name,
-      issuedDate,
-      expiryDate,
-      note,
-      filename,
-      docKind,
-    }
-    await tx.supplierDoc.create({
+    const created = await tx.supplierDoc.create({
       data: {
-        id: docId,
         supplierId: id,
         type,
         name,
@@ -148,10 +134,21 @@ export async function POST(
         supersededAt: "",
       },
     })
+    const after = {
+      id: created.id,
+      supplierId: id,
+      type,
+      name,
+      issuedDate,
+      expiryDate,
+      note,
+      filename,
+      docKind,
+    }
     await tx.auditLog.create({
       data: {
         entity: "supplier_doc",
-        entityId: String(docId),
+        entityId: String(created.id),
         action: "create",
         actorId: actor.id,
         actorName: actor.name || actor.username,

@@ -5,6 +5,8 @@ import {
   CalendarX2,
   ChevronRight,
   Clock,
+  Download,
+  FileText,
   Search,
   ShieldCheck,
   TriangleAlert,
@@ -101,6 +103,91 @@ function expiryNote(
     text: `剩 ${row.daysLeft} 天`,
     className: "text-muted-foreground",
   };
+}
+
+
+/** 原件文件地址：查看（inline）/ 下载（attachment）。 */
+function docFileHref(row: CertRow, download = false) {
+  const base = `/api/suppliers/${row.supplierId}/docs/${row.id}/file`;
+  return download ? `${base}?download=1` : base;
+}
+
+const DOC_ACTION_CLASS =
+  "border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center border transition-colors focus-visible:ring-2 focus-visible:outline-none";
+
+function DocActions({ row }: { row: CertRow }) {
+  if (!row.filename) {
+    return (
+      <span className="text-muted-foreground text-xs" title="该证件没有原件文件">
+        —
+      </span>
+    );
+  }
+  const label = row.name || row.type || "证件";
+  return (
+    <div className="flex items-center gap-1">
+      <a
+        href={docFileHref(row)}
+        target="_blank"
+        rel="noreferrer"
+        className={DOC_ACTION_CLASS}
+        aria-label={`查看 ${label} 原件`}
+        title="查看原件"
+      >
+        <FileText className="size-3.5" aria-hidden="true" />
+      </a>
+      <a
+        href={docFileHref(row, true)}
+        className={DOC_ACTION_CLASS}
+        aria-label={`下载 ${label}`}
+        title="下载原件"
+      >
+        <Download className="size-3.5" aria-hidden="true" />
+      </a>
+    </div>
+  );
+}
+
+const CSV_STATUS: Record<CertStatus, string> = {
+  valid: "有效",
+  due: "30 天内到期",
+  expired: "已过期",
+  noExpiry: "无到期日",
+};
+
+function csvCell(value: string | number): string {
+  const text = String(value ?? "");
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** 导出当前筛选结果为 CSV（UTF-8 BOM，Excel 直接打开不乱码）。 */
+function downloadCertsCsv(rows: CertRow[]) {
+  const head = ["供应商", "定点状态", "证件类型", "证件名称", "证号", "发证日期", "到期日", "剩余天数", "状态"];
+  const lines = rows.map((row) =>
+    [
+      row.supplier,
+      row.designated,
+      row.type,
+      row.name,
+      row.certNo ?? "",
+      row.issuedDate,
+      row.expiryDate,
+      row.daysLeft === null ? "" : row.daysLeft,
+      CSV_STATUS[row.status],
+    ]
+      .map(csvCell)
+      .join(",")
+  );
+  const csv = "\ufeff" + [head.join(","), ...lines].join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `供应商资质-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 function createColumns(): ColumnDef<DataGridFeatures, CertRow>[] {
@@ -200,6 +287,15 @@ function createColumns(): ColumnDef<DataGridFeatures, CertRow>[] {
       cell: ({ row }) => <StatusBadge row={row.original} />,
       size: 148,
     },
+    {
+      id: "actions",
+      header: "原件",
+      enableSorting: false,
+      enableResizing: false,
+      enableHiding: false,
+      size: 82,
+      cell: ({ row }) => <DocActions row={row.original} />,
+    },
   ];
 }
 
@@ -291,6 +387,9 @@ function CertCard({ row }: { row: CertRow }) {
           </span>
         ) : null}
       </div>
+      <div className="flex items-center justify-end gap-1">
+        <DocActions row={row} />
+      </div>
     </div>
   );
 }
@@ -299,6 +398,7 @@ export function SupplierCertView({ data }: { data: SupplierCertData }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [type, setType] = useState("all");
+  const [group, setGroup] = useState<"none" | "supplier" | "type">("none");
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 25,
@@ -324,6 +424,18 @@ export function SupplierCertView({ data }: { data: SupplierCertData }) {
         .includes(keyword);
     });
   }, [data.rows, search, status, type]);
+
+  const grouped = useMemo(() => {
+    if (group === "none") return [];
+    const map = new Map<string, CertRow[]>();
+    for (const row of filteredRows) {
+      const key = group === "supplier" ? row.supplier : row.type || "未分类";
+      const list = map.get(key) ?? [];
+      list.push(row);
+      map.set(key, list);
+    }
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], "zh-CN"));
+  }, [filteredRows, group]);
 
   const table = useTable({
     features: dataGridFeatures,
@@ -551,6 +663,39 @@ export function SupplierCertView({ data }: { data: SupplierCertData }) {
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="flex shrink-0 items-center gap-2 @3xl:order-4">
+                  <Select
+                    value={group}
+                    onValueChange={(value) => {
+                      if (value) setGroup(value as "none" | "supplier" | "type")
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="分组方式"
+                      className="border-border bg-card h-8 w-fit min-w-24 justify-between px-2.5 text-xs"
+                    >
+                      <SelectValue>
+                        {group === "none" ? "不分组" : group === "supplier" ? "按供应商" : "按类型"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent align="start">
+                      <SelectItem value="none">不分组</SelectItem>
+                      <SelectItem value="supplier">按供应商</SelectItem>
+                      <SelectItem value="type">按类型</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8"
+                    disabled={filteredRows.length === 0}
+                    onClick={() => downloadCertsCsv(filteredRows)}
+                  >
+                    <Download className="size-3.5" aria-hidden="true" />
+                    导出
+                  </Button>
+                </div>
               </div>
               <div
                 role="group"
@@ -615,6 +760,58 @@ export function SupplierCertView({ data }: { data: SupplierCertData }) {
                   清除筛选
                 </Button>
               </Empty>
+            ) : group !== "none" ? (
+              <div className="flex flex-col">
+                {grouped.map(([key, rows]) => (
+                  <section
+                    key={key}
+                    className="border-border border-b last:border-b-0"
+                  >
+                    <header className="bg-muted/40 flex items-center justify-between gap-2 px-4 py-2">
+                      <span className="text-xs font-semibold">{key}</span>
+                      <span className="text-muted-foreground text-[11px] tabular-nums">
+                        {rows.length} 张
+                      </span>
+                    </header>
+                    <ul className="divide-y">
+                      {rows.map((row) => (
+                        <li
+                          key={row.id}
+                          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
+                        >
+                          {group === "type" ? (
+                            <span className="text-muted-foreground min-w-0 max-w-44 shrink truncate text-xs">
+                              {row.supplier}
+                            </span>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              size="sm"
+                              className="shrink-0 font-mono text-[10px] tracking-wide"
+                            >
+                              {row.type || "未分类"}
+                            </Badge>
+                          )}
+                          <span
+                            className="min-w-0 flex-1 truncate text-[13px]"
+                            title={row.name}
+                          >
+                            {row.name}
+                          </span>
+                          <span className="text-muted-foreground hidden shrink-0 font-mono text-[11px] @2xl:inline">
+                            {row.certNo || "—"}
+                          </span>
+                          <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                            {row.expiryDate || "无到期日"}
+                          </span>
+                          <StatusBadge row={row} />
+                          <DocActions row={row} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
             ) : (
               <>
                 <div className="flex flex-col sm:hidden">
@@ -630,7 +827,7 @@ export function SupplierCertView({ data }: { data: SupplierCertData }) {
               </>
             )}
           </FramePanel>
-          {filteredRows.length > 0 ? (
+          {filteredRows.length > 0 && group === "none" ? (
             <FrameFooter>
               <DataGridPagination
                 sizes={[10, 25, 50]}

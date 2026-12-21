@@ -50,7 +50,7 @@ import {
   normalizeCategoryName,
   yi,
 } from "./plan-data"
-import { PLAN_YEARS, type PlanDetail } from "./data/annual-plans"
+import { PLAN_YEARS, type PlanDetail } from "./plan-types"
 import type { RebuildPlanData } from "./rebuild-plan-data"
 import { annualPlanFromRebuild, splitQuarters } from "./rebuild-plan-view"
 import { toRebuildCategoryPeriods } from "./rebuild-chart-data"
