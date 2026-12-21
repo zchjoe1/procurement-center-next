@@ -87,6 +87,7 @@ describe("保存附件", () => {
     const r = await saveLedgerAttachment({
       kind: "invoice",
       billcode: "TEST-INV-ATT-1",
+      person: "000271",
       filename: "随便名字.pdf",
       buf: PDF,
       contentType: "application/pdf",
@@ -124,6 +125,7 @@ describe("保存附件", () => {
     const r = await saveLedgerAttachment({
       kind: "contract",
       billcode: "ANY",
+      person: "000271",
       filename: "伪装.pdf",
       buf: Buffer.from("MZ\x90\x00 not a pdf", "latin1"),
       contentType: "application/pdf",
@@ -138,6 +140,7 @@ describe("保存附件", () => {
     const r = await saveLedgerAttachment({
       kind: "contract",
       billcode: "ANY",
+      person: "000271",
       filename: "木马.exe",
       buf: Buffer.from("MZ"),
     })
@@ -147,15 +150,46 @@ describe("保存附件", () => {
   })
 
   it("同单据同内容幂等去重", async () => {
+    mocks.contractFindFirst.mockResolvedValue({
+      vendorName: "测试供应商",
+      name: "测试合同",
+      makedate: "2026-12-19 10:00:00",
+      month: "2026-12",
+    })
     mocks.attFindFirst.mockResolvedValue({ id: 88 })
     const r = await saveLedgerAttachment({
       kind: "contract",
       billcode: "C1",
+      person: "000271",
       filename: "x.pdf",
       buf: PDF,
     })
     expect(r).toMatchObject({ ok: true, dup: true, id: 88 })
     expect(mocks.attCreate).not.toHaveBeenCalled()
+  })
+
+  it("单据不是本人经手或未绑工号：不做去重探询，直接拒", async () => {
+    mocks.contractFindFirst.mockResolvedValue(null)
+    const wrongPerson = await saveLedgerAttachment({
+      kind: "contract",
+      billcode: "C1",
+      person: "000268",
+      filename: "x.pdf",
+      buf: PDF,
+    })
+    expect(wrongPerson).toEqual({ ok: false, message: "找不到这条单据" })
+    expect(mocks.attFindFirst).not.toHaveBeenCalled()
+
+    mocks.contractFindFirst.mockClear()
+    const unbound = await saveLedgerAttachment({
+      kind: "contract",
+      billcode: "C1",
+      person: "   ",
+      filename: "x.pdf",
+      buf: PDF,
+    })
+    expect(unbound).toEqual({ ok: false, message: "尚未绑定 NC 工号" })
+    expect(mocks.contractFindFirst).not.toHaveBeenCalled()
   })
 
   it("单据不存在返回失败，不落盘", async () => {
@@ -164,6 +198,7 @@ describe("保存附件", () => {
     const r = await saveLedgerAttachment({
       kind: "contract",
       billcode: "NOPE",
+      person: "000271",
       filename: "x.pdf",
       buf: PDF,
     })
@@ -232,23 +267,70 @@ describe("列表 / 权限 / 路径", () => {
   })
 
   it("resolveLedgerAttachment 围栏掉越界路径", async () => {
+    mocks.contractFindFirst.mockResolvedValue({
+      vendorName: "测试供应商",
+      name: "测试合同",
+      makedate: "2026-12-01 10:00:00",
+      month: "2026-12",
+    })
     mocks.attFindUnique.mockResolvedValue({
       id: 1,
+      kind: "contract",
+      billcode: "C1",
       relPath: "../../etc/passwd",
       fileName: "passwd",
       ext: "",
     })
-    expect(await resolveLedgerAttachment(1)).toBeNull()
+    expect(await resolveLedgerAttachment(1, "000271")).toBeNull()
 
     mocks.attFindUnique.mockResolvedValue({
       id: 2,
+      kind: "contract",
+      billcode: "C1",
       relPath: "ledger/contracts/2026/12/x.pdf",
       fileName: "x.pdf",
       ext: ".pdf",
     })
-    const hit = await resolveLedgerAttachment(2)
+    const hit = await resolveLedgerAttachment(2, "000271")
     expect(hit).toMatchObject({ id: 2, fileName: "x.pdf", ext: ".pdf", mime: "application/pdf" })
     expect(hit?.abs.startsWith(LEDGER_ATTACH_ROOT + path.sep)).toBe(true)
+  })
+
+  it("非本人经手的单据附件不可解析；未绑工号直接拒绝", async () => {
+    mocks.attFindUnique.mockResolvedValue({
+      id: 3,
+      kind: "contract",
+      billcode: "C-OTHER",
+      relPath: "ledger/contracts/2026/12/x.pdf",
+      fileName: "x.pdf",
+      ext: ".pdf",
+    })
+    mocks.contractFindFirst.mockResolvedValue(null)
+    expect(await resolveLedgerAttachment(3, "000268")).toBeNull()
+
+    mocks.contractFindFirst.mockClear()
+    mocks.attFindUnique.mockClear()
+    expect(await resolveLedgerAttachment(3, "")).toBeNull()
+    expect(mocks.attFindUnique).not.toHaveBeenCalled()
+    expect(mocks.contractFindFirst).not.toHaveBeenCalled()
+  })
+
+  it("删除附件时校验单据归属：非本人经手拒绝", async () => {
+    mocks.attFindUnique.mockResolvedValue({
+      id: 11,
+      kind: "invoice",
+      billcode: "I-OTHER",
+      source: "manual",
+      uploaderId: 6,
+      relPath: "ledger/invoices/2026/12/none.pdf",
+    })
+    mocks.invoiceFindFirst.mockResolvedValue(null)
+    const denied = await removeLedgerAttachment(11, {
+      userId: 6,
+      person: "000268",
+    })
+    expect(denied).toMatchObject({ ok: false, forbidden: true })
+    expect(mocks.attDelete).not.toHaveBeenCalled()
   })
 })
 

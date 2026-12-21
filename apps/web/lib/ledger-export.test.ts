@@ -35,7 +35,7 @@ describe("台账导出 CSV", () => {
         month: "2026-12",
       },
     ])
-    const csv = await exportLedgerCsv("invoice", { month: "2026-12" })
+    const csv = await exportLedgerCsv("invoice", { month: "2026-12" }, "000271")
     expect(csv.startsWith("\uFEFF")).toBe(true)
     const lines = csv.replace(/^\uFEFF/, "").split("\r\n")
     expect(lines[0]).toBe("发票单号,日期,供应商,价税合计,状态,币种,采购方式,业务员,月份")
@@ -55,7 +55,11 @@ describe("台账导出 CSV", () => {
         month: "2026-12",
       },
     ])
-    const csv = await exportLedgerCsv("contract", { month: "2026-12", status: "1", q: "镍粉" })
+    const csv = await exportLedgerCsv(
+      "contract",
+      { month: "2026-12", status: "1", q: "镍粉" },
+      "000271"
+    )
     const lines = csv.replace(/^\uFEFF/, "").split("\r\n")
     expect(lines[0]).toBe("合同单号,签订日,合同名称,供应商,价税合计,状态,月份")
     expect(lines[1]).toBe("C001,2026-12-01 10:00:00,10月镍粉,金昌公司,200000,生效,2026-12")
@@ -69,8 +73,42 @@ describe("台账导出 CSV", () => {
             { name: { contains: "镍粉" } },
             { vendorName: { contains: "镍粉" } },
           ],
+          AND: [
+            {
+              OR: [
+                { makerCode: "000271" },
+                { makerName: "000271" },
+                { makerPk: "000271" },
+              ],
+            },
+          ],
         },
         orderBy: { makedate: "desc" },
+      })
+    )
+  })
+
+  it("未绑工号拒绝导出，且发票 where 带业务员分权条件", async () => {
+    await expect(
+      exportLedgerCsv("invoice", {}, "")
+    ).rejects.toThrow("未绑定 NC 工号")
+    expect(mocks.invoiceFindMany).not.toHaveBeenCalled()
+
+    mocks.invoiceFindMany.mockResolvedValue([])
+    await exportLedgerCsv("invoice", {}, "000271")
+    expect(mocks.invoiceFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            {
+              OR: [
+                { bizCode: "000271" },
+                { bizName: "000271" },
+                { bizPk: "000271" },
+              ],
+            },
+          ],
+        },
       })
     )
   })

@@ -18,7 +18,10 @@ function csvCell(value: unknown): string {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-function invoiceWhere(query: ListQuery): Prisma.LedgerInvoiceWhereInput {
+function invoiceWhere(
+  query: ListQuery,
+  person: string
+): Prisma.LedgerInvoiceWhereInput {
   return {
     ...(query.month ? { month: String(query.month) } : {}),
     ...(query.status ? { statusCode: String(query.status) } : {}),
@@ -30,10 +33,22 @@ function invoiceWhere(query: ListQuery): Prisma.LedgerInvoiceWhereInput {
           ],
         }
       : {}),
+    AND: [
+      {
+        OR: [
+          { bizCode: person },
+          { bizName: person },
+          { bizPk: person },
+        ],
+      },
+    ],
   }
 }
 
-function contractWhere(query: ListQuery): Prisma.LedgerContractWhereInput {
+function contractWhere(
+  query: ListQuery,
+  person: string
+): Prisma.LedgerContractWhereInput {
   return {
     ...(query.month ? { month: String(query.month) } : {}),
     ...(query.status ? { statusCode: String(query.status) } : {}),
@@ -46,17 +61,29 @@ function contractWhere(query: ListQuery): Prisma.LedgerContractWhereInput {
           ],
         }
       : {}),
+    AND: [
+      {
+        OR: [
+          { makerCode: person },
+          { makerName: person },
+          { makerPk: person },
+        ],
+      },
+    ],
   }
 }
 
-/** 生成带 BOM 的 CSV 文本（Excel 直接打开不乱码）。 */
+/** 生成带 BOM 的 CSV 文本（Excel 直接打开不乱码）。只导当前登录人工号经手的单据。 */
 export async function exportLedgerCsv(
   kind: ExportKind,
-  query: ListQuery
+  query: ListQuery,
+  person: string
 ): Promise<string> {
+  const p = String(person ?? "").trim()
+  if (!p) throw new Error("未绑定 NC 工号，无法导出台账")
   if (kind === "invoice") {
     const rows = await prisma.ledgerInvoice.findMany({
-      where: invoiceWhere(query),
+      where: invoiceWhere(query, p),
       orderBy: { billdate: "desc" },
       select: {
         billcode: true,
@@ -89,7 +116,7 @@ export async function exportLedgerCsv(
   }
 
   const rows = await prisma.ledgerContract.findMany({
-    where: contractWhere(query),
+    where: contractWhere(query, p),
     orderBy: { makedate: "desc" },
     select: {
       billcode: true,

@@ -107,7 +107,12 @@ function visionTables(raw: string): {
   }
 }
 
-/** 纯文本表格形如「表1%\nMn Si C S P\n牌号 a b c ...」，按第一行表头切列。 */
+/** 数据行首 token 是数值/范围（单牌号标准无牌号列）还是牌号。 */
+const SPEC_VALUE_TOKEN =
+  /^[≥≤＜＞<>—–]|^[-+]?\d[\d.]*([±~～\-–]\d[\d.]*)?\s*(mm|μm|um|%|％)?$/
+
+/** 纯文本表格形如「表1%\nMn Si C S P\n牌号 a b c ...」，按第一行表头切列。
+ *  单牌号标准的数据行首 token 直接是数值（无牌号列）：不能把它当牌号，否则整行错位。 */
 function textTable(source: string, title: string): SpecTable {
   const lines = source
     .split("\n")
@@ -120,7 +125,10 @@ function textTable(source: string, title: string): SpecTable {
   const columns = lines[headerIndex].split(/\s+/).filter(Boolean)
   const rows = lines.slice(headerIndex + 1).map((line) => {
     const cells = line.split(/\s+/).filter(Boolean)
-    return { grade: cells[0] ?? "", values: cells.slice(1, columns.length + 1) }
+    const hasGrade = cells.length > 1 && !SPEC_VALUE_TOKEN.test(cells[0])
+    return hasGrade
+      ? { grade: cells[0], values: cells.slice(1, columns.length + 1) }
+      : { grade: "", values: cells.slice(0, columns.length) }
   })
   return { title, note: lines.slice(0, headerIndex).join(" "), columns, rows }
 }
@@ -140,6 +148,44 @@ function tableFromVision(
       grade: row[firstKey] ?? "",
       values: columns.map((column) => row[column] ?? ""),
     })),
+  }
+}
+
+/** 日期统一展示为 YYYY-MM-DD（老数据就是日期串；新上传曾写 ISO 时间戳，如 2026-12-21T07:58:01.533Z）。 */
+export function formatStandardDate(value: unknown): string {
+  const s = text(value)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    const date = new Date(s)
+    if (!Number.isNaN(date.getTime())) {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(date)
+    }
+  }
+  return s
+}
+
+/** other_indicators 落库是 [{name, cond}] 的 JSON 串；解析失败/旧文本原样返回 null。 */
+export function parseOtherIndicators(
+  raw: string
+): { name: string; cond: string }[] | null {
+  const s = text(raw)
+  if (!s) return null
+  try {
+    const parsed: unknown = JSON.parse(s)
+    if (!Array.isArray(parsed)) return null
+    const items = parsed
+      .filter(
+        (item): item is Record<string, unknown> =>
+          typeof item === "object" && item !== null
+      )
+      .map((item) => ({
+        name: text(item.name),
+        cond: text(item.cond),
+      }))
+      .filter((item) => item.name && item.cond)
+    return items.length ? items : null
+  } catch {
+    return null
   }
 }
 
@@ -169,8 +215,8 @@ export function parseStandard(raw: RawStandard): StandardDetail {
     subcategory: text(raw.subcategory),
     status: text(raw.status),
     replaces: text(raw.replaces),
-    effectiveDate: text(raw.effective_date),
-    updatedAt: text(raw.updated_at),
+    effectiveDate: formatStandardDate(raw.effective_date),
+    updatedAt: formatStandardDate(raw.updated_at),
     scope: vision.scope || text(raw.applicable_scope),
     remark: text(raw.remark),
     mechanical: text(raw.mechanical),

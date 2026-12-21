@@ -7,7 +7,11 @@
  * 列表只取轻字段（不含 rawVisionOutput 大文本），详情才取全量。
  */
 
-import { parseStandard, type StandardDetail } from "@/features/standards-detail/data"
+import {
+  formatStandardDate,
+  parseStandard,
+  type StandardDetail,
+} from "@/features/standards-detail/data"
 import { prisma } from "@/lib/db"
 
 export type StandardRow = {
@@ -50,6 +54,7 @@ export async function getStandards(): Promise<StandardRow[]> {
     })
     return rows.map(({ chemComposition, ...rest }) => ({
       ...rest,
+      updatedAt: formatStandardDate(rest.updatedAt),
       hasChem: chemComposition.trim() !== "",
     }))
   } catch (error) {

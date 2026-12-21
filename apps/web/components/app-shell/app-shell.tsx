@@ -8,6 +8,7 @@ import { useScrollRestore } from "@/hooks/use-scroll-restore"
 
 import { AppHeader } from "./app-header"
 import { AppSidebar } from "./app-sidebar"
+import type { ShellUser } from "./nav-user"
 import { SIDEBAR_LOOK } from "./sidebar-look"
 
 // The shell of ReUI Signal's inset skeleton: the sidebar is the primitive's
@@ -23,6 +24,7 @@ const SHELL_STYLE = { "--sidebar-width": "260px" } as CSSProperties
 export function AppShell({
   defaultOpen,
   role,
+  user = null,
   actions,
   children,
 }: {
@@ -30,6 +32,8 @@ export function AppShell({
   defaultOpen: boolean
   /** 当前用户角色，供导航按角色过滤管理入口。 */
   role?: string | null
+  /** 当前登录账号（姓名/账号/角色），侧栏与手机导航显示真实登录者。 */
+  user?: ShellUser | null
   /** The page's own header buttons, from the @actions parallel route. */
   actions?: ReactNode
   children: ReactNode
@@ -52,7 +56,7 @@ export function AppShell({
       style={SHELL_STYLE}
       className={`${SIDEBAR_LOOK} md:h-svh md:overflow-hidden`}
     >
-      <AppSidebar role={role} />
+      <AppSidebar role={role} user={user} />
       {/* One surface at every width: the page is white, the cards are white,
           and a card is told apart by its border, not by a tint behind it. From
           md up the panel is the raised inset card, inset 8px from the viewport
@@ -80,7 +84,7 @@ export function AppShell({
           ref={scrollerRef}
           className="flex flex-1 flex-col md:min-h-0 md:overflow-y-auto md:overflow-x-clip md:overscroll-x-none md:scroll-pt-16 md:scroll-pb-10 md:[scrollbar-gutter:stable]"
         >
-          <AppHeader actions={actions} role={role} />
+          <AppHeader actions={actions} role={role} user={user} />
           <div className="flex flex-1 flex-col p-4">{children}</div>
           {/* Hidden on a phone: iOS Safari's floating address bar sits over the
               very bottom edge and blurs whatever is under it, so the shade there

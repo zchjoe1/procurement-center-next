@@ -58,7 +58,7 @@ export function StandardWriteActions({ detail }: { detail: StandardDetail }) {
   }
 
   return (
-    <div className="flex justify-end px-1">
+    <div className="flex items-center">
       <Button variant="destructive" size="sm" onClick={() => setDelOpen(true)}>
         <Trash2Icon className="size-3.5" aria-hidden="true" />
         删除

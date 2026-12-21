@@ -310,7 +310,7 @@ Object.assign(COL_ALIAS, {
   cao: "CaO", na2o: "Na2O", na20: "Na2O", k2o: "K2O", k20: "K2O", h2o: "H2O",
   tio2: "TiO2", ti02: "TiO2", sno2: "SnO2", sno: "SnO2", li2co3: "Li2CO3", li2c03: "Li2CO3",
   reo: "REO", ceo2: "CeO2", ceo: "CeO2", zro2: "ZrO2", cr2o3: "Cr2O3", nio: "NiO",
-  p2o5: "P2O5", b2o3: "B2O3", wo3: "WO3",
+  p2o5: "P2O5", b2o3: "B2O3", wo3: "WO3", nb2o5: "Nb2O5", v2o5: "V2O5",
   s: "S", p: "P", c: "C", si: "Si", al: "Al", fe: "Fe",
   mn: "Mn", cr: "Cr", ni: "Ni", ti: "Ti", cu: "Cu", mo: "Mo", v: "V", nb: "Nb",
   w: "W", co: "Co", mg: "Mg", ca: "Ca", ba: "Ba", li: "Li", k: "K", na: "Na",

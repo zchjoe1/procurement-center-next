@@ -10,7 +10,7 @@ import {
 } from "@/features/account/components/data"
 
 import { USER } from "./data"
-import { NavUser } from "./nav-user"
+import { NavUser, type ShellUser } from "./nav-user"
 
 /** The names of a labelled group's items, as the menu reads them. */
 function itemsIn(menu: HTMLElement, group: string) {
@@ -21,15 +21,17 @@ function itemsIn(menu: HTMLElement, group: string) {
 
 // userEvent wraps each step in act, so the menu's and the dialog's own
 // transitions settle inside the test's awaits rather than after them.
-async function openMenu() {
-  const user = userEvent.setup()
+const ADMIN_USER: ShellUser = { name: "管理员", username: "admin", role: "admin" }
+
+async function openMenu(user: ShellUser = ADMIN_USER) {
+  const userEvent_ = userEvent.setup()
   render(
     <SidebarProvider>
-      <NavUser />
+      <NavUser user={user} />
     </SidebarProvider>
   )
-  await user.click(screen.getByRole("button", { name: "Open user menu" }))
-  return { user, menu: await screen.findByRole("menu") }
+  await userEvent_.click(screen.getByRole("button", { name: "Open user menu" }))
+  return { user: userEvent_, menu: await screen.findByRole("menu") }
 }
 
 describe("NavUser account items", () => {
@@ -127,16 +129,31 @@ describe("NavUser account items", () => {
   })
 })
 
-describe("侧栏头像", () => {
-  it("直接显示采购中心账号缩写，不带模板照片", () => {
+describe("侧栏账号", () => {
+  it("显示真实登录者姓名与缩写，不带模板账号", () => {
     render(
       <SidebarProvider>
-        <NavUser />
+        <NavUser user={{ name: "曾超", username: "zchjoe", role: "admin" }} />
       </SidebarProvider>
     )
 
-    expect(screen.getAllByText("GL").length).toBeGreaterThan(0)
-    expect(screen.getAllByText("管理员").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("曾").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("曾超").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("采购中心管理员").length).toBeGreaterThan(0)
+    expect(screen.queryByText("管理员")).not.toBeInTheDocument()
     expect(screen.queryByDisplayValue(USER.subtitle)).not.toBeInTheDocument()
+  })
+
+  it("普通用户显示自己的姓名与普通用户副标题", () => {
+    render(
+      <SidebarProvider>
+        <NavUser user={{ name: "明军", username: "000268", role: "viewer" }} />
+      </SidebarProvider>
+    )
+
+    expect(screen.getAllByText("明").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("明军").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("采购中心用户").length).toBeGreaterThan(0)
+    expect(screen.queryByText("采购中心管理员")).not.toBeInTheDocument()
   })
 })

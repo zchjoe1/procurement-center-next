@@ -3,10 +3,6 @@
 import { Badge } from "@/components/reui/badge"
 import { type DataGridFeatures } from "@/components/reui/data-grid/data-grid"
 import { DataGridColumnHeader } from "@/components/reui/data-grid/data-grid-column-header"
-import {
-  DataGridTableRowSelect,
-  DataGridTableRowSelectAll,
-} from "@/components/reui/data-grid/data-grid-table"
 import { type ColumnDef, type Row } from "@tanstack/react-table"
 
 import { Button } from "@/components/ui/button"
@@ -201,20 +197,6 @@ export function createLedgerColumns({
   onView: (item: LedgerRow) => void
 }): ColumnDef<DataGridFeatures, LedgerRow>[] {
   return [
-    {
-      accessorKey: "id",
-      id: "select",
-      header: () => <DataGridTableRowSelectAll />,
-      cell: ({ row }) => <DataGridTableRowSelect row={row} />,
-      enableSorting: false,
-      enableResizing: false,
-      enableHiding: false,
-      size: 36,
-      meta: {
-        headerClassName: "ps-(--frame-panel-px)",
-        cellClassName: "ps-(--frame-panel-px)",
-      },
-    },
     {
       accessorFn: (row) => row.name,
       id: "standard",

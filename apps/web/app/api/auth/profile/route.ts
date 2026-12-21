@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
 /**
  * 个人自助绑定：只允许改自己的 ncPerson（NC 工号）与 email（联系邮箱）。
  * 角色 / 状态 / 用户名等仍由管理员在用户管理中维护，这里不接受。
- * 工号只写入 users.nc_person，当前不改变任何数据可见范围（轻量恢复 A 档口径）。
+ * 工号决定台账可见范围（合同按制单人、发票按业务员）：必须唯一，不能占用别人已绑的工号。
  */
 export async function PATCH(request: NextRequest) {
   try {
@@ -43,6 +43,20 @@ export async function PATCH(request: NextRequest) {
           { ok: false, error: "工号格式不正确（1–32 位字母、数字、下划线或短横线）" },
           { status: 400 }
         )
+      }
+      if (value) {
+        // 工号唯一：不能被其他账号占用（否则两人会看到同一份台账）。
+        const taken = await prisma.user.findFirst({
+          where: { ncPerson: value, NOT: { id: user.id } },
+          select: { name: true, username: true },
+        })
+        if (taken) {
+          const who = taken.name || taken.username || "其他账号"
+          return NextResponse.json(
+            { ok: false, error: `该工号已被「${who}」占用，请核对后再填` },
+            { status: 409 }
+          )
+        }
       }
       data.ncPerson = value
     }

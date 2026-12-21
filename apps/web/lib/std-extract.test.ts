@@ -111,6 +111,17 @@ describe("标准识别解析器（照老项目 lib/stdparse.js 口径）", () =>
     expect(fields.chem_composition).toContain("—") // 模板有而文档无的列补 —
   })
 
+  it("下标列名归一：Nb₂O₅/V₂O₅ 别名补全（钛酸钾D 表头统一为 ASCII）", () => {
+    const vf = parseVisionStandard(
+      '{"standard_no":"Q/DGS B 2545-2025","material_name":"钛酸钾D(药)","category":"药芯焊丝","chem_composition":[{"grade":"","TiO₂":"65.0-77.0","K₂O":"16.5-21.0","Nb₂O₅":"≤0.45","V₂O₅":"≤0.45","ZrO₂":"提供数据"}],"particle_size":[{"grade":"","-60目":"100","-80目":"≥85","-200目":"≤35"}]}'
+    )
+    const fields = finalizeStandardFields(vf!)
+    const header = fields.chem_composition.split("\n")[1]
+    expect(header).toBe("TiO2 K2O Nb2O5 V2O5 ZrO2")
+    expect(fields.chem_composition).not.toContain("₂")
+    expect(fields.chem_composition).not.toContain("₅")
+  })
+
   it("结构无效（列数不一致）→ parseVisionStandard 返回 null", () => {
     const vf = parseVisionStandard(
       '{"material_name":"萤石","chem_composition":[{"a":"1"},{"a":"1","b":"2"}],"particle_size":[]}'

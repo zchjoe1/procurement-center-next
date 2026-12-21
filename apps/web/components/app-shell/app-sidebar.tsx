@@ -14,7 +14,7 @@ import { cn } from "cn"
 import { BRAND } from "./data"
 import { Logo } from "./logo"
 import { NavMain } from "./nav-main"
-import { NavUser } from "./nav-user"
+import { NavUser, type ShellUser } from "./nav-user"
 
 /**
  * ReUI Signal's edge handle: two 0.5×2 lines at the sidebar's right edge.
@@ -96,7 +96,8 @@ function SidebarColumn({
       data-variant="inset"
       data-side="left"
       className={cn(
-        "group h-full p-2 transition-opacity duration-200 motion-reduce:transition-none",
+        // pt 额外吃掉 iOS PWA 顶部安全区（iPad 横屏状态栏），桌面 env=0 仍是 8px。
+        "group h-full p-2 pt-[calc(0.5rem+env(safe-area-inset-top))] transition-opacity duration-200 motion-reduce:transition-none",
         className
       )}
     >
@@ -116,7 +117,13 @@ function SidebarColumn({
 // its width as the clip slides over it while the rail fades in, so labels are
 // never squeezed. The hidden copy is inert. On a phone the header's dropdown
 // panel (MobileNav) is the navigation, so no sidebar is rendered.
-export function AppSidebar({ role = null }: { role?: string | null }) {
+export function AppSidebar({
+  role = null,
+  user = null,
+}: {
+  role?: string | null
+  user?: ShellUser | null
+}) {
   const { isMobile, open } = useSidebar()
 
   if (isMobile) return null
@@ -160,7 +167,7 @@ export function AppSidebar({ role = null }: { role?: string | null }) {
           the marker that ends it, is in the document, as the header's
           actions do. */}
       <SidebarFooter className="[&:not(:has(>[data-footer-end]))]:invisible">
-        <NavUser />
+        <NavUser user={user} />
         <span data-footer-end hidden />
       </SidebarFooter>
     </>

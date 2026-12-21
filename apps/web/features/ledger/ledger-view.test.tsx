@@ -69,6 +69,7 @@ const invoice: InvoiceRow = {
 }
 
 const initial: LedgerInitial = {
+  needBind: false,
   summary,
   month: "2026-11",
   contracts: {
