@@ -423,6 +423,16 @@ describe("导出 xlsx", () => {
       expect(xml).toContain(`<mergeCell ref="I${signIdx + 1}:N${signIdx + 1}"/>`)
       expect(xml).toContain('<pageSetup paperSize="9" orientation="landscape"/>')
       expect(xml).toContain('s="14"')
+      // 边框完整性：合并区尾部空列也要写出带边框的空白格；第 8 行用样式 23、第 29 行用样式 24
+      expect(xml).toContain('<c r="K6" s="16"/>')
+      expect(xml).toContain('<c r="N7" s="15"/>')
+      expect(xml).toContain('<c r="A8" s="23"')
+      expect(xml).toContain('<c r="N8" s="23"/>')
+      expect(xml).toContain('<c r="N12" s="15"/>')
+      const note2Row = cover.findIndex((r) => String(r[0] ?? "").startsWith("2、需要量"))
+      expect(note2Row).toBeGreaterThan(-1)
+      expect(xml).toContain(`<c r="A${note2Row + 1}" s="24"`)
+      expect(xml).toContain(`<c r="N${note2Row + 1}" s="24"/>`)
       const stylesXml = new TextDecoder().decode(bytes).match(/<styleSheet[\s\S]*?<\/styleSheet>/)?.[0] ?? ""
       expect(stylesXml).toContain('<name val="宋体"/>')
       expect(stylesXml).toMatch(/<fonts count="6">/)

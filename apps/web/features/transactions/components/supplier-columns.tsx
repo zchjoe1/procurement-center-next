@@ -165,7 +165,7 @@ export function createSupplierColumns(): ColumnDef<DataGridFeatures, AuditEvent>
           ).items.join("、") || "—"
         return (
           <span
-            className="text-muted-foreground line-clamp-2 block text-xs leading-4"
+            className="text-muted-foreground line-clamp-2 text-xs leading-4"
             title={materials}
           >
             {materials}

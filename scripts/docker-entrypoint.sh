@@ -11,6 +11,41 @@ PRISMA="node /app/node_modules/prisma/build/index.js"
 SCHEMA="apps/web/prisma/schema.prisma"
 
 echo "[migrate] 检查表结构与 schema 差异…"
+
+# ── 加法列预对齐（幂等）────────────────────────────────────────────────
+# prisma migrate diff 对 SQLite 的「新增带默认值 NOT NULL 列」会生成重建表
+# （CREATE new_users / DROP TABLE users / RENAME），会被下面的安全闸误拦。
+# 这里先用与 apps/web/lib/user-columns.ts 同一份清单把已知加法列补上，
+# 让后续 diff 为空。只做 ALTER TABLE ADD COLUMN，不删不改任何既有列。
+node - <<'NODE' || { echo "[migrate] ✗ 预对齐加法列失败" >&2; exit 1; }
+const { existsSync } = require("node:fs")
+const { DatabaseSync } = require("node:sqlite")
+const url = process.env.DATABASE_URL || ""
+const file = url.startsWith("file:") ? url.slice(5).split("?")[0] : url
+if (file && file !== ":memory:" && existsSync(file)) {
+  const db = new DatabaseSync(file)
+  try {
+    const hasUsers = db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'")
+      .get()
+    if (hasUsers) {
+      const cols = new Set(db.prepare("PRAGMA table_info(users)").all().map((c) => c.name))
+      const add = [
+        ["nc_person", "TEXT NOT NULL DEFAULT ''"],
+        ["email", "TEXT NOT NULL DEFAULT ''"],
+        ["avatar", "TEXT NOT NULL DEFAULT ''"],
+        ["last_login_ip", "TEXT NOT NULL DEFAULT ''"],
+      ]
+      for (const [name, ddl] of add) {
+        if (!cols.has(name)) db.exec(`ALTER TABLE "users" ADD COLUMN "${name}" ${ddl}`)
+      }
+    }
+  } finally {
+    db.close()
+  }
+}
+NODE
+
 DIFF_FILE=/tmp/pcn-schema-diff.sql
 if ! $PRISMA migrate diff \
       --from-schema-datasource "$SCHEMA" \

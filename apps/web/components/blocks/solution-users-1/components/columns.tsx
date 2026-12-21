@@ -422,6 +422,30 @@ export function createMemberColumns({
       },
     },
     {
+      accessorKey: "loginIp",
+      id: "loginIp",
+      header: ({ column }) => (
+        <DataGridColumnHeader
+          title="登录IP"
+          visibility={true}
+          column={column}
+        />
+      ),
+      cell: ({ row }) => (
+        <span className="text-muted-foreground font-mono text-xs">
+          {row.original.loginIp || "—"}
+        </span>
+      ),
+      size: 120,
+      enableSorting: false,
+      enableHiding: true,
+      enableResizing: true,
+      meta: {
+        headerTitle: "登录IP",
+        skeleton: <Skeleton className="h-4 w-24" />,
+      },
+    },
+    {
       id: "actions",
       header: "",
       cell: ({ row }) => (

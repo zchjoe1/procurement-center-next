@@ -241,6 +241,8 @@ export function PlanReport({
     const CS_NUM = 15 // 宋体 10 常规 居中 黑框 0_
     const CS_BOLD_NUM = 17 // 宋体 10 加粗 居中 黑框 0_
     const CS_SIGN = 22 // 宋体 10 加粗 居中无框
+    const CS_SECTION_LRT = 23 // 宋体 10 加粗 左对齐 上/左/右边框（正式版第 8 行样式）
+    const CS_NOTE_TOP = 24 // 宋体 10 左对齐 仅上边框（正式版第 29 行样式）
 
     // 分类汇总引用明细汇总行，合计行 SUM 分类行；月均/季均 = 数量/金额 ÷ 12、4，改明细封面跟着动。
     const catCached = cats.map((c) => {
@@ -298,14 +300,14 @@ export function PlanReport({
     ], [CS_NUM, null, null, null, null, CS_NUM, null, null, null, null, CS_TEXT], {
       merge: ["A5:E7", "F5:J5", "K5:N5"],
     })
-    pushCover([null, null, null, null, null, "现款（预付款）", null, "承兑汇票", null, null, null, null, null, null], [null, null, null, null, null, CS_HEAD, null, CS_HEAD], {
+    pushCover([null, null, null, null, null, "现款（预付款）", null, "承兑汇票", null, null, null, null, null, null], [null, null, null, null, null, CS_HEAD, null, CS_HEAD, null, null, CS_HEAD], {
       merge: ["F6:G6", "H6:J6", "K6:N6"],
     })
-    pushCover([null, null, null, null, null, { f: "F5-H7", v: cash }, null, { f: "F5*0.6", v: acceptance }], [null, null, null, null, null, CS_NUM, null, CS_NUM], {
+    pushCover([null, null, null, null, null, { f: "F5-H7", v: cash }, null, { f: "F5*0.6", v: acceptance }], [null, null, null, null, null, CS_NUM, null, CS_NUM, null, null, CS_NUM], {
       merge: ["F7:G7", "H7:J7", "K7:N7"],
     })
     // 第 8–24 行：二、物资采购分类汇总
-    pushCover([`二、${year}年物资采购分类汇总：`], [CS_SECTION], { merge: ["A8:N8"] })
+    pushCover([`二、${year}年物资采购分类汇总：`], [CS_SECTION_LRT], { merge: ["A8:N8"] })
     pushCover([null, null, null, null, null, null, null, null, null, null, null, null, "单位：吨、元"], Array(14).fill(CS_UNIT), { merge: ["M9:N9"] })
     pushCover(["类别", null, "数量", null, "金额", null, "月平均", null, null, null, "季平均", null, null, null], Array(14).fill(CS_HEAD), {
       merge: ["A10:B11", "C10:D11", "E10:F11", "G10:J10", "K10:N10"],
@@ -388,7 +390,7 @@ export function PlanReport({
       merge: spanPairs(salesValueRow),
     })
     const note2Row = coverRows.length + 1
-    pushCover(["2、需要量：根据销售计划中各种焊条、焊丝品种、规格数量，按现行“配方”结合实际消耗数量综合计算的。"], [CS_NOTE], {
+    pushCover(["2、需要量：根据销售计划中各种焊条、焊丝品种、规格数量，按现行“配方”结合实际消耗数量综合计算的。"], [CS_NOTE_TOP], {
       merge: [`A${note2Row}:N${note2Row}`],
     })
     const note3Row = coverRows.length + 1
