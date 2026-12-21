@@ -96,6 +96,31 @@ afterEach(() => {
 })
 
 describe("buildRebuildPlanData 磁盘快照", () => {
+  it("不再生成 3602 反包焊丝汇总行（加工原材料不计那 3000 多万）", async () => {
+    // 对照：只有正常发票时的总额
+    const baseline = await buildRebuildPlanData(true)
+
+    queryMock.mockResolvedValue([
+      ...invoiceFixture,
+      {
+        y: "2026",
+        mc: "36020000000001",
+        nm: "焊丝T492T1-1C1A",
+        unit: "吨",
+        q: "0",
+        amt: "3079874034",
+      },
+    ])
+    const data = await buildRebuildPlanData(true)
+
+    expect(data.rows.some((r) => r.code.startsWith("3602") || r.name.includes("反包"))).toBe(false)
+    const processing = data.categories.find((c) => c.name === "加工原材料")
+    expect(processing?.amount ?? 0).toBe(0)
+    expect(processing?.rows ?? 0).toBe(0)
+    // 3602 的 2026 发票金额不进总额，结果与无该发票时完全一致
+    expect(data.total).toBe(baseline.total)
+  })
+
   it("缓存空但有快照：立即返回快照，后台刷新成功后更新内存缓存与快照", async () => {
     await savePlanSnapshot(oldSnapshot, root)
     let releaseBridge!: () => void

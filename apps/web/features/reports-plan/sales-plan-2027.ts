@@ -98,7 +98,8 @@ export const SALES_PLAN_GROUPS: readonly SalesPlanGroupSpec[] = [
     material: "有色金属",
     materialAliases: ["有色金属", "有色"],
     defaultSales: 636,
-    defaultConsumption: 0.8,
+    // 0.36：按 2024–2026 历史出库中位 229.13 吨 / 销量 636 ≈ 0.36（原 0.8 的 508.8 吨偏离实际约 2.2 倍）
+    defaultConsumption: 0.36,
   },
   {
     key: "焊带",

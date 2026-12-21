@@ -45,7 +45,7 @@ describe("2027 销售计划映射与三年出库分摊", () => {
       不锈钢丝: 4480,
       碳钢钢带: 7192,
       不锈钢钢带: 1031.2,
-      有色金属: 508.8,
+      有色金属: 228.96,
       焊带: 288,
     })
   })
@@ -109,7 +109,7 @@ describe("2027 销售计划映射与三年出库分摊", () => {
 
     expect(rows[1].need).toBe(0)
     expect(rows[0].need).toBeGreaterThan(rows[2].need)
-    expect(rows.reduce((sum, r) => sum + r.need, 0)).toBeCloseTo(508.8, 2)
+    expect(rows.reduce((sum, r) => sum + r.need, 0)).toBeCloseTo(228.96, 2)
     expect(rows.reduce((sum, r) => sum + r.qty, 0)).toBeGreaterThan(0)
   })
 
