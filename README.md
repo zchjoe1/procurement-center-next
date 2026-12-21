@@ -80,7 +80,7 @@ docker compose --env-file .env.deploy up -d --build
 
 | 服务 | 默认宿主端口 | 说明 |
 |---|---|---|
-| web | 宿主 3012（host 网络） | 老采购中心占着 3000；容器与宿主共用网络栈，`PORT` 由 `.env.deploy` 控制 |
+| web | 宿主 3000（host 网络） | 老采购中心已停用，新版接管 3000；容器与宿主共用网络栈，`PORT` 由 `.env.deploy` 控制 |
 
 ⛔ **必须 host 网络模式**：NC/LIMS 桥只绑宿主回环 `127.0.0.1:18080`；bridge 模式下
 `host.docker.internal` 解析到 `172.17.0.1`，实测连接超时，四个同步任务会全部 `fetch failed`。

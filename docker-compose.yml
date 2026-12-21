@@ -9,7 +9,7 @@ services:
     network_mode: host
     env_file: .env.deploy
     environment:
-      PORT: ${PUBLISH_WEB_PORT:-3012}
+      PORT: ${PUBLISH_WEB_PORT:-3000}
       TZ: Asia/Shanghai
       DATABASE_URL: "file:/app/apps/web/data/app.db"
       NC_BRIDGE_URL: ${NC_BRIDGE_URL:-http://127.0.0.1:18080}

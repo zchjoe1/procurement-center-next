@@ -76,7 +76,9 @@ export function AppHeader({
   return (
     <>
       <div className="sticky top-0 z-30 shrink-0">
-        <header className="relative flex h-14 shrink-0 items-center gap-2 bg-background/95 px-4 backdrop-blur-sm md:h-12 md:border-b md:border-border/60">
+        {/* iOS PWA 全屏 standalone（viewport-fit=cover）下内容会伸到状态栏下：
+            header 自身吃掉 safe-area 顶部安全区，sticky 时也保持在状态栏下方。 */}
+        <header className="relative flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 bg-background/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-sm md:h-12 md:pt-0 md:border-b md:border-border/60">
           <Link
             href="/"
             aria-label={BRAND.product}
