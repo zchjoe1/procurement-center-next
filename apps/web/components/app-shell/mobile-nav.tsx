@@ -3,16 +3,20 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Menu, X } from "lucide-react"
+import { ChevronsUpDownIcon, Menu, X } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { ChangePasswordDialog } from "@/features/account/components/change-password-dialog"
+import { type ProfileDialogTab } from "@/features/account/components/data"
+import { UserProfileDialog } from "@/features/account/components/user-profile-dialog"
 import { SignOutDialog } from "@/features/auth/components/sign-out-dialog"
 
 import { isActiveHref, NAV_GROUPS } from "./data"
-import { displayUser, type ShellUser } from "./nav-user"
+import { displayUser, UserMenuContent, type ShellUser } from "./nav-user"
 import { NotificationsMenu } from "./notifications-menu"
 import type { Notification } from "./notifications-data"
 import { SearchMenu } from "./search-menu"
@@ -42,6 +46,10 @@ export function MobileNav({
   const reduce = useReducedMotion()
   const [open, setOpen] = useState(false)
   const [signOutOpen, setSignOutOpen] = useState(false)
+  // 手机底栏账号菜单：复用桌面的 UserProfileDialog / ChangePasswordDialog（工号绑定、改密都在这里）。
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsTab, setSettingsTab] = useState<ProfileDialogTab>("profile")
+  const [passwordOpen, setPasswordOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const groups = groupsFor(role)
@@ -180,16 +188,49 @@ export function MobileNav({
           })}
         </div>
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-border px-3 pt-3 pb-1">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Avatar className="size-8">
-              <AvatarFallback className="text-xs">
-                {view.initials}
-              </AvatarFallback>
-            </Avatar>
-            <span className="truncate text-sm font-semibold text-foreground">
-              {view.name}
-            </span>
-          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label="打开账号菜单"
+                  className="focus-visible:ring-ring hover:bg-muted data-popup-open:bg-muted flex h-11 min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                />
+              }
+            >
+              <Avatar className="size-8 shrink-0">
+                <AvatarFallback className="text-xs">
+                  {view.initials}
+                </AvatarFallback>
+              </Avatar>
+              <span className="truncate text-sm font-semibold text-foreground">
+                {view.name}
+              </span>
+              <ChevronsUpDownIcon
+                className="text-muted-foreground size-4 shrink-0"
+                aria-hidden="true"
+              />
+            </DropdownMenuTrigger>
+            <UserMenuContent
+              user={user}
+              side="top"
+              align="start"
+              hideThemeAndSignOut
+              onOpenSettings={(tab) => {
+                setOpen(false)
+                setSettingsTab(tab)
+                setSettingsOpen(true)
+              }}
+              onOpenChangePassword={() => {
+                setOpen(false)
+                setPasswordOpen(true)
+              }}
+              onSignOut={() => {
+                setOpen(false)
+                setSignOutOpen(true)
+              }}
+            />
+          </DropdownMenu>
           <div className="flex shrink-0 items-center gap-2">
             <ThemeToggle size="panel" />
             <Button
@@ -204,6 +245,13 @@ export function MobileNav({
           </div>
         </div>
       </motion.nav>
+      <UserProfileDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        activeTab={settingsTab}
+        onActiveTabChange={setSettingsTab}
+      />
+      <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
       <SignOutDialog open={signOutOpen} onOpenChange={setSignOutOpen} />
     </>
   )

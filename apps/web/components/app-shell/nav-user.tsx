@@ -121,23 +121,47 @@ function UserMenuHeader({ user }: { user?: ShellUser | null }) {
   )
 }
 
-function UserMenuContent({
-  user,
-  onOpenSettings,
-  onOpenChangePassword,
-  onSignOut,
-}: {
+export type UserMenuContentProps = {
   user?: ShellUser | null
   onOpenSettings: (tab: ProfileDialogTab) => void
   onOpenChangePassword: () => void
   onSignOut: () => void
-}) {
-  const { isMobile } = useSidebar()
+  /** 对齐边；手机导航底栏的触发器在左下，传 start 防右侧越界。 */
+  align?: "start" | "center" | "end"
+  /** 手机底栏已有主题/退出快捷按钮时传 true：菜单只留个人资料/偏好设置/修改密码。 */
+  hideThemeAndSignOut?: boolean
+}
 
+/**
+ * 账号菜单内容（桌面侧栏 + 手机导航底栏共用）。
+ * 手机端显式传 side（不依赖 SidebarProvider）；桌面侧不传时沿用侧栏规则（窄屏 top / 桌面 right）。
+ */
+export function UserMenuContent({
+  side,
+  ...rest
+}: UserMenuContentProps & { side?: "top" | "right" | "bottom" | "left" }) {
+  if (side) return <UserMenuContentBody {...rest} side={side} />
+  return <DesktopUserMenuContent {...rest} />
+}
+
+function DesktopUserMenuContent(props: UserMenuContentProps) {
+  const { isMobile } = useSidebar()
+  return <UserMenuContentBody {...props} side={isMobile ? "top" : "right"} />
+}
+
+function UserMenuContentBody({
+  user,
+  onOpenSettings,
+  onOpenChangePassword,
+  onSignOut,
+  side,
+  align = "end",
+  hideThemeAndSignOut = false,
+}: UserMenuContentProps & { side: "top" | "right" | "bottom" | "left" }) {
   return (
     <DropdownMenuContent
-      side={isMobile ? "top" : "right"}
-      align="end"
+      side={side}
+      align={align}
       sideOffset={8}
       className="w-60"
       data-account-menu=""
@@ -162,20 +186,24 @@ function UserMenuContent({
           </DropdownMenuGroup>
         </Fragment>
       ))}
-      <DropdownMenuSeparator />
-      <DropdownMenuGroup>
-        {/* The toggle sets a value in place, so the menu outlives the click. */}
-        <DropdownMenuItem
-          closeOnClick={false}
-          className="cursor-default focus:bg-transparent!"
-        >
-          <PaletteIcon aria-hidden="true" />
-          主题
-          <div className="ml-auto">
-            <ThemeToggle />
-          </div>
-        </DropdownMenuItem>
-      </DropdownMenuGroup>
+      {!hideThemeAndSignOut && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            {/* The toggle sets a value in place, so the menu outlives the click. */}
+            <DropdownMenuItem
+              closeOnClick={false}
+              className="cursor-default focus:bg-transparent!"
+            >
+              <PaletteIcon aria-hidden="true" />
+              主题
+              <div className="ml-auto">
+                <ThemeToggle />
+              </div>
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </>
+      )}
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
         <DropdownMenuItem onClick={onOpenChangePassword}>
@@ -183,13 +211,17 @@ function UserMenuContent({
           修改密码
         </DropdownMenuItem>
       </DropdownMenuGroup>
-      <DropdownMenuSeparator />
-      <DropdownMenuGroup>
-        <DropdownMenuItem onClick={onSignOut}>
-          <LogOutIcon aria-hidden="true" />
-          退出登录
-        </DropdownMenuItem>
-      </DropdownMenuGroup>
+      {!hideThemeAndSignOut && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={onSignOut}>
+              <LogOutIcon aria-hidden="true" />
+              退出登录
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </>
+      )}
     </DropdownMenuContent>
   )
 }
