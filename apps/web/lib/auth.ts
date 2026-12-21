@@ -1,6 +1,7 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto"
 
 import { prisma } from "@/lib/db"
+import { ensureUserColumns } from "@/lib/user-columns"
 
 /**
  * 会话与口令校验。
@@ -40,8 +41,10 @@ export function verifyPassword(password: string, stored: string): boolean {
 
 export async function login(
   username: string,
-  password: string
+  password: string,
+  loginIp = ""
 ): Promise<LoginResult> {
+  await ensureUserColumns()
   const user = await prisma.user.findUnique({ where: { username } })
   // 不区分「用户不存在」和「密码错」，避免账号枚举。
   if (!user || !verifyPassword(password, user.passwordHash)) {
@@ -61,7 +64,7 @@ export async function login(
   await prisma.session.create({ data: { token, userId: user.id, expiresAt } })
   await prisma.user.update({
     where: { id: user.id },
-    data: { lastLoginAt: new Date() },
+    data: { lastLoginAt: new Date(), lastLoginIp: loginIp },
   })
 
   return { ok: true, token, expiresAt, name: user.name || user.username }
@@ -79,6 +82,10 @@ export type SessionUser = {
   name: string
   role: string
   status: string
+  /** 个人设置绑定的 NC 工号（未绑定为空串） */
+  ncPerson: string
+  /** 个人设置填写的联系邮箱（未填写为空串） */
+  email: string
 }
 
 /** 查会话并带出用户；过期会话顺手清掉。 */
@@ -86,6 +93,7 @@ export async function getSessionUser(
   token: string | undefined
 ): Promise<SessionUser | null> {
   if (!token) return null
+  await ensureUserColumns()
   const session = await prisma.session.findUnique({
     where: { token },
     include: { user: true },
@@ -95,8 +103,8 @@ export async function getSessionUser(
     await prisma.session.delete({ where: { token } }).catch(() => {})
     return null
   }
-  const { id, username, name, role, status } = session.user
-  return { id, username, name, role, status }
+  const { id, username, name, role, status, ncPerson, email } = session.user
+  return { id, username, name, role, status, ncPerson, email }
 }
 
 /** 校验会话是否有效；过期会话顺手清掉。 */

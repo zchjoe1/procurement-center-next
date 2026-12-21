@@ -9,7 +9,7 @@ import { SupplierGapsPanel } from "@/features/suppliers/supplier-gaps"
 import { SupplierAuditLog } from "@/features/transactions/components/supplier-audit-log"
 import { getSupplierCoverage, getSupplierInitial } from "@/lib/supplier-data"
 import { SESSION_COOKIE, getSessionUser } from "@/lib/auth"
-import { suppliersToEvents } from "@/lib/supplier-events"
+import { slimSupplierEvents, suppliersToEvents } from "@/lib/supplier-events"
 
 const PAGE = getNavItem("/ledger/suppliers")
 
@@ -34,7 +34,9 @@ export default async function SuppliersPage() {
   ])
   const user = await getSessionUser(cookieStore.get(SESSION_COOKIE)?.value)
   const canEditSupplier = user?.role === "admin"
-  const events = suppliersToEvents(initial.rows, initial.details)
+  // 首屏只传摘要事件（年度分材料金额 / 近 5 年合计 / 资质 / 考察明细打开抽屉时按需取），
+  // 354 家供应商的 RSC 载荷从 ~389KB 降到 ~277KB，HTML 同步瘦身（性能审计 A2）。
+  const events = slimSupplierEvents(suppliersToEvents(initial.rows))
 
   return (
     <>

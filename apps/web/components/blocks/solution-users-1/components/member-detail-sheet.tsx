@@ -109,14 +109,22 @@ export function MemberDetailSheet({
                       {member.title}
                     </div>
                     <div className="text-muted-foreground truncate text-xs">
-                      {member.email}
+                      {member.email || member.username}
                     </div>
                   </div>
                 </div>
 
                 <div className="flex flex-col gap-0 border-t pt-1">
                   <DetailRow label="登录账号">
-                    <span className="truncate">{member.email}</span>
+                    <span className="truncate">{member.username}</span>
+                  </DetailRow>
+                  <DetailRow label="NC工号">
+                    <span className="truncate font-mono text-xs">
+                      {member.ncPerson || "—"}
+                    </span>
+                  </DetailRow>
+                  <DetailRow label="邮箱">
+                    <span className="truncate">{member.email || "—"}</span>
                   </DetailRow>
                   <DetailRow label="角色">
                     <RoleBadge role={member.role} />
@@ -125,6 +133,11 @@ export function MemberDetailSheet({
                     <StatusBadge status={member.status} />
                   </DetailRow>
                   <DetailRow label="最后登录">{member.lastActive}</DetailRow>
+                  <DetailRow label="登录IP">
+                    <span className="truncate font-mono text-xs">
+                      {member.loginIp || "—"}
+                    </span>
+                  </DetailRow>
                   <DetailRow label="用户编号">
                     <span className="truncate font-mono text-xs">
                       {member.userId}

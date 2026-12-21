@@ -120,9 +120,9 @@ const MemberCell = memo(function MemberCell({
         <div className="text-foreground line-clamp-1 font-medium">{o.name}</div>
         <div
           className="text-muted-foreground line-clamp-1 text-xs"
-          title={o.email}
+          title={o.email || o.username}
         >
-          {o.email}
+          {o.email || o.username}
         </div>
       </div>
     </div>
@@ -375,6 +375,26 @@ export function createMemberColumns({
       meta: {
         headerTitle: "状态",
         skeleton: <Skeleton className="h-6 w-24 rounded-full" />,
+      },
+    },
+    {
+      accessorKey: "ncPerson",
+      id: "ncPerson",
+      header: ({ column }) => (
+        <DataGridColumnHeader title="NC工号" visibility={true} column={column} />
+      ),
+      cell: ({ row }) => (
+        <span className="text-muted-foreground font-mono text-xs">
+          {row.original.ncPerson || "—"}
+        </span>
+      ),
+      size: 110,
+      enableSorting: false,
+      enableHiding: true,
+      enableResizing: true,
+      meta: {
+        headerTitle: "NC工号",
+        skeleton: <Skeleton className="h-4 w-16" />,
       },
     },
     {

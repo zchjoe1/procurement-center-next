@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { prisma } from "@/lib/db"
 import { hashPassword } from "@/lib/auth"
+import { ensureUserColumns } from "@/lib/user-columns"
 
 /** 注册 = 提交申请：建号后 status=pending，不发会话，等管理员批准。 */
 export const dynamic = "force-dynamic"
@@ -46,6 +47,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    await ensureUserColumns()
     const existing = await prisma.user.findUnique({
       where: { username: parsed.username },
       select: { id: true },

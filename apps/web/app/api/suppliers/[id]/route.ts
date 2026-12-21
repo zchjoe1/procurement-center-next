@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { requireAdmin } from "@/lib/require-admin"
+import { getSupplierInitial } from "@/lib/supplier-data"
+import { suppliersToEvents } from "@/lib/supplier-events"
 
 /**
  * 供应商档案编辑（写操作试点）。
@@ -61,6 +63,32 @@ const SNAPSHOT_FIELDS = [
 
 function snapshot(row: Record<(typeof SNAPSHOT_FIELDS)[number], string>) {
   return Object.fromEntries(SNAPSHOT_FIELDS.map((key) => [key, row[key]]))
+}
+
+/**
+ * 供应商详情（只读）：首屏摘要事件按需补全用（性能审计 A2）。
+ * 返回与列表事件 supplier 字段同构的完整对象（年度分材料金额 / 近5年 / 资质 / 考察）。
+ * 权限：任意已登录用户可读（与 /ledger/suppliers 页面一致）；未登录 401，非法 id 400，不存在 404。
+ */
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
+  if (!user) {
+    return NextResponse.json({ ok: false, error: "未登录" }, { status: 401, headers: NO_STORE })
+  }
+  const { id } = await params
+  if (!/^\d+$/.test(id)) {
+    return NextResponse.json({ ok: false, error: "供应商编号无效" }, { status: 400, headers: NO_STORE })
+  }
+  const initial = await getSupplierInitial()
+  const row = initial.rows.find((item) => item.id === id)
+  if (!row) {
+    return NextResponse.json({ ok: false, error: "供应商不存在" }, { status: 404, headers: NO_STORE })
+  }
+  const supplier = suppliersToEvents([row], initial.details)[0]?.supplier ?? null
+  return NextResponse.json({ ok: true, supplier }, { headers: NO_STORE })
 }
 
 export async function PATCH(

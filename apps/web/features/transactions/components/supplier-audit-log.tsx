@@ -25,6 +25,24 @@ export function SupplierAuditLog({
   canEditSupplier?: boolean
 }) {
   const columnFactory = useCallback(() => createSupplierColumns(), [])
+  // 首屏事件已瘦身；打开某家抽屉前按其 id 取回明细（年度分材料金额 / 近5年 / 资质 / 考察）。
+  const resolveEventDetail = useCallback(
+    async (
+      event: AuditEvent
+    ): Promise<Partial<NonNullable<AuditEvent["supplier"]>> | null> => {
+      const id = event.supplier?.id
+      if (!id) return null
+      const res = await fetch(`/api/suppliers/${encodeURIComponent(id)}`, {
+        cache: "no-store",
+      })
+      if (!res.ok) return null
+      const data = (await res.json().catch(() => null)) as
+        | { ok?: boolean; supplier?: Partial<NonNullable<AuditEvent["supplier"]>> }
+        | null
+      return data?.ok && data.supplier ? data.supplier : null
+    },
+    []
+  )
 
   return (
     <AuditLog
@@ -36,6 +54,7 @@ export function SupplierAuditLog({
       supplierView
       showNewEntry={false}
       canEditSupplier={canEditSupplier}
+      resolveEventDetail={resolveEventDetail}
     />
   )
 }

@@ -157,6 +157,8 @@ describe("logout / getSessionUser / checkSession / getSessionRole", () => {
       name: "带出用户",
       role: "viewer",
       status: "approved",
+      ncPerson: "",
+      email: "",
     })
     await expect(checkSession(result.token)).resolves.toBe(true)
     await expect(getSessionRole(result.token)).resolves.toBe("viewer")
