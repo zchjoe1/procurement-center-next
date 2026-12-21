@@ -372,7 +372,7 @@ export function MarginSummary({
                     <TableCell
                       title={batch.failItems || undefined}
                       className={cn(
-                        "px-0 py-1 text-right align-middle text-xs leading-4 whitespace-nowrap tabular-nums",
+                        "overflow-hidden px-0 py-1 text-right align-middle text-xs leading-4 text-ellipsis whitespace-nowrap tabular-nums",
                         batch.failItems
                           ? "text-destructive"
                           : "text-muted-foreground"
