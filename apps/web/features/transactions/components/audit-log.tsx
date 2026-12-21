@@ -83,6 +83,7 @@ const entryLine = (event: AuditEvent) =>
 
 export function AuditLog({
   initialEvents,
+  initialSearch,
   columnFactory,
   outcomeLabels,
   signalModules,
@@ -95,6 +96,8 @@ export function AuditLog({
 }: {
   /** 外部数据源（如供应商档案映射）。不传则沿用块自带的演示事件。 */
   initialEvents?: AuditEvent[]
+  /** 初始搜索词（全局搜索深链 ?q= 用；后续 prop 变化会同步进搜索框）。 */
+  initialSearch?: string
   /** 外部列工厂（如供应商明细列）；不传则沿用审计日志默认列。 */
   columnFactory?: (handlers: {
     onOpen: (id: string) => void
@@ -171,7 +174,7 @@ export function AuditLog({
   const [timeRange, setTimeRange] = useState<TimeRange>("7d")
   const [appliedRange, setAppliedRange] = useState<TimeRange>("7d")
   const [isLoading, setIsLoading] = useState(false)
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(initialSearch ?? "")
   const [bucketSpan, setBucketSpan] = useState<BucketSpan | null>(null)
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,

@@ -66,6 +66,8 @@ export type ProjectBudgetProps = {
   material?: boolean
   /** 页面 SSR 预取的真数据；不传时组件自己 fetch（测试/降级路径）。 */
   initialData?: InventoryRowsPayload
+  /** 全局搜索跳转带入的初始搜索词（?q=）。 */
+  initialSearch?: string
   /** 仅供单测/演示注入种子行；正式页永不传，取数失败不再拿假数据兜底。 */
   demoInventory?: boolean
 }
@@ -76,6 +78,7 @@ export function ProjectBudget({
   inventory = false,
   material = false,
   initialData,
+  initialSearch,
   demoInventory = false,
 }: ProjectBudgetProps = {}) {
   // 窄屏库存页换成一物料一卡的视图；桌面 DataGrid 保持原样。
@@ -84,6 +87,7 @@ export function ProjectBudget({
     inventory,
     material,
     initialData,
+    initialSearch,
     demoInventory,
   })
   const budgetTable = useProjectBudgetTable({ state, inventory, material })

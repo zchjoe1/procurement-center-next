@@ -149,11 +149,21 @@ type ListState<T> = LedgerPage<T>
  *      期间下拉同时禁用（否则点了月份数据不动，就是静默失效）。
  *   ② 四卡与列表同口径：期间选了哪个月就统计哪个月，搜索态是全期间。
  */
-export function LedgerView({ initial }: { initial: LedgerInitial }) {
-  const [tab, setTab] = useState<Tab>("contract")
+export function LedgerView({
+  initial,
+  initialTab = "contract",
+  initialQuery = "",
+}: {
+  initial: LedgerInitial
+  /** 全局搜索深链带入的账本（合同 / 发票）。 */
+  initialTab?: Tab
+  /** 全局搜索深链带入的搜索词（?q=）。 */
+  initialQuery?: string
+}) {
+  const [tab, setTab] = useState<Tab>(initialTab === "invoice" ? "invoice" : "contract")
   const [month, setMonth] = useState(initial.month)
-  const [keyword, setKeyword] = useState("")
-  const [search, setSearch] = useState("")
+  const [keyword, setKeyword] = useState(initialQuery)
+  const [search, setSearch] = useState(initialQuery.trim())
   const [status, setStatus] = useState("")
   const [page, setPage] = useState(1)
   // 默认按业务日期倒序（合同=签订日、发票=开票日），与后端默认一致。

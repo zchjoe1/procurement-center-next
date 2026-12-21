@@ -14,6 +14,7 @@ export function SupplierAuditLog({
   events,
   signalModules,
   summaryStrip,
+  initialSearch,
   canEditSupplier = false,
 }: {
   events: AuditEvent[]
@@ -21,6 +22,8 @@ export function SupplierAuditLog({
   signalModules?: { left: ReactNode; right: ReactNode }
   /** 供应商页：列表上方的整宽摘要条带（档案健康度），展开后是原两块面板。 */
   summaryStrip?: ReactNode
+  /** 全局搜索跳转带入的初始搜索词。 */
+  initialSearch?: string
   /** 只有 admin 能看到抽屉里的「编辑」入口（写操作试点）。 */
   canEditSupplier?: boolean
 }) {
@@ -51,6 +54,7 @@ export function SupplierAuditLog({
       outcomeLabels={{ success: "定点", denied: "非定点", failed: "待完善" }}
       signalModules={signalModules}
       summaryStrip={summaryStrip}
+      initialSearch={initialSearch}
       supplierView
       showNewEntry={false}
       canEditSupplier={canEditSupplier}

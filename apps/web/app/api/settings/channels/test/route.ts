@@ -9,7 +9,7 @@ import { getChannelValue, setLastTest } from "@/lib/channel-config"
  * bridge：对桥根地址发一次短超时 GET —— 桥无统一 health 端点，能拿到
  *         任何 HTTP 响应（含 404）即视为网络可达；连接失败/超时判失败。
  * llm：   GET {base}/models（带 Bearer Key），200 即通；顺带核对
- *         配置的视觉/文本模型 id 是否在网关模型列表里（id 写错是最常见故障）。
+ *         配置的识别模型 id 是否在网关模型列表里（id 写错是最常见故障）。
  *
  * 结果持久化到 `${channelId}.lastTest`，列表接口带回作徽标状态。
  */
@@ -60,11 +60,9 @@ async function probeLlm(): Promise<{ ok: boolean; message: string }> {
     }
     const data = (await res.json()) as { data?: { id?: string }[] }
     const ids = (data.data ?? []).map((item) => String(item.id ?? ""))
-    const vision = await getChannelValue("llm.visionModel")
-    const text = await getChannelValue("llm.textModel")
-    const missing = [vision, text].filter((id) => id && !ids.includes(id))
-    if (missing.length > 0) {
-      return { ok: true, message: `网关可达；但模型 id 不在列表：${missing.join("、")}` }
+    const model = await getChannelValue("llm.visionModel")
+    if (model && !ids.includes(model)) {
+      return { ok: true, message: `网关可达；但模型 id 不在列表：${model}` }
     }
     return { ok: true, message: "网关可达，Key 有效，识别模型 id 均在网关列表" }
   } catch (error) {

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { LANDING_STORAGE_KEY } from "@/features/account/components/data"
 
 import { AuthPreviewPanel } from "./auth-preview-panel"
+import { ForgotPasswordDialog } from "./forgot-password-dialog"
 import { LoginForm } from "./login-form"
 
 type FormSubmitHandler = NonNullable<ComponentProps<"form">["onSubmit"]>
@@ -16,6 +17,7 @@ export function Auth() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  const [forgotOpen, setForgotOpen] = useState(false)
 
   /**
    * 提交走 `/api/auth/login`（与 auth-2 / auth-5 已验证的同一套），成功后按 `?next=` 跳转。
@@ -67,9 +69,11 @@ export function Auth() {
         onSubmit={handleSubmit}
         error={error}
         submitting={submitting}
+        onForgotPassword={() => setForgotOpen(true)}
       />
       {/* Preview */}
       <AuthPreviewPanel />
+      <ForgotPasswordDialog open={forgotOpen} onOpenChange={setForgotOpen} />
     </div>
   )
 }

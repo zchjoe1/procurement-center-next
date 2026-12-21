@@ -106,7 +106,7 @@ const SECTIONS: ChannelSection[] = [
 const ROW_CLEAR_KEYS: Record<string, string[]> = {
   bridge: ["bridge.baseUrl", "bridge.lastTest"],
   "llm-gateway": ["llm.baseUrl", "llm.apiKey", "llm.lastTest"],
-  "llm-models": ["llm.visionModel", "llm.textModel", "llm.lastTest"],
+  "llm-models": ["llm.visionModel", "llm.lastTest"],
 }
 
 const SOURCE_TEXT: Record<ChannelField["source"], string> = {

@@ -11,7 +11,12 @@ export const metadata: Metadata = {
   description: PAGE.description,
 }
 
-export default async function RecordsPage() {
+export default async function RecordsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ type?: string; q?: string }>
+} = {}) {
+  const { type, q } = (await searchParams) ?? {}
   const initial = await getLedgerInitial()
 
   return (
@@ -19,7 +24,12 @@ export default async function RecordsPage() {
       <h1 className="sr-only">{PAGE.title}</h1>
       <div className="flex w-full flex-1 flex-col items-start">
         {initial.summary.months.length ? (
-          <LedgerView initial={initial} />
+          <LedgerView
+            key={`${type ?? ""}|${q ?? ""}`}
+            initial={initial}
+            initialTab={type === "invoice" ? "invoice" : "contract"}
+            initialQuery={typeof q === "string" ? q : ""}
+          />
         ) : (
           <div className="text-muted-foreground flex min-h-64 w-full items-center justify-center text-sm">
             数据暂不可用（数据源连接失败）。

@@ -25,7 +25,12 @@ export const metadata: Metadata = {
 //
 // md 以上高度交给 shell（与 budgets 原页一致）：表格撑满剩余高度、行在内部
 // 滚动、列头与合计行常驻。md 以下整页滚动，同原 block。h1 只给屏幕阅读器。
-export default async function ReceivablesPage() {
+export default async function ReceivablesPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ q?: string }>
+} = {}) {
+  const { q } = (await searchParams) ?? {}
   const initialData = await getInventoryRows("raw", 1, 50).catch(
     () => undefined
   )
@@ -33,11 +38,13 @@ export default async function ReceivablesPage() {
     <div className="flex w-full flex-1 items-start justify-center md:min-h-120 md:basis-0">
       <h1 className="sr-only">{PAGE.title}</h1>
       <ProjectBudget
+        key={typeof q === "string" ? q : ""}
         title={PAGE.title}
         description="原材料现存数量、安全库存与采购缺口"
         inventory
         material
         initialData={initialData}
+        initialSearch={typeof q === "string" ? q : ""}
       />
     </div>
   )

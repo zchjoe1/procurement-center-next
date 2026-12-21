@@ -232,6 +232,20 @@ model User {
   @@map("users")
 }
 
+/// 忘记密码申请：登录页提交用户名生成一条待管理员处理的记录；
+/// 管理员在用户管理中重置该账号密码后自动销账（status=done）。
+model PasswordResetRequest {
+  id        Int    @id @default(autoincrement())
+  userId    Int    @map("user_id")
+  username  String
+  status    String @default("pending")
+  createdAt String @default("") @map("created_at")
+  handledAt String @default("") @map("handled_at")
+  handledBy String @default("") @map("handled_by")
+
+  @@map("password_reset_request")
+}
+
 /// 登录会话。迁移时不带老系统的 session，所有人重新登录。
 model Session {
   token     String   @id

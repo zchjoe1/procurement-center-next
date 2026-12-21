@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, hashPassword, tokenFromCookie } from "@/lib/auth"
 import { prisma } from "@/lib/db"
+import { markResetRequestsHandled } from "@/lib/password-reset"
 
 /**
  * 管理员用户变更（写操作，默认关）：
@@ -177,6 +178,11 @@ export async function PATCH(
       }
       return row
     })
+
+    if (resetsPassword) {
+      // 忘记密码申请在该账号密码重置后自动销账（失败不影响改密结果）。
+      await markResetRequestsHandled(id, actor.name || actor.username).catch(() => {})
+    }
 
     return NextResponse.json({ ok: true, user: updated })
   } catch (error) {
