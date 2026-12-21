@@ -1,48 +1,31 @@
-# 飞牛 NAS 部署：单容器（Next 全栈一体）。命令仍用 --env-file .env.deploy：
-#   docker compose --env-file .env.deploy pull && docker compose --env-file .env.deploy up -d
+# 飞牛部署：docker compose --env-file .env.deploy pull && docker compose --env-file .env.deploy up -d
 
 name: pcn-next
 
 services:
   web:
     image: zchjoe/pcn-web:${TAG:-latest}
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.web
     restart: unless-stopped
-    # ⛔ host 网络：容器与宿主共用回环才能用 127.0.0.1:18080（bridge 下 fetch 超时），
-    #    也因此不能用 ports 映射，直接监听宿主 PUBLISH_WEB_PORT（3000 被老系统占）。
     network_mode: host
-    # 可选写开关（ALLOW_USER/STANDARD/SUPPLIER_DOC/LEDGER_WRITES）和 DATA_HEALTH_SHADOW、
-    # BACKUP_KEEP_DAYS 都从 .env.deploy 带入；写开关 =1 才开，未设为关。
     env_file: .env.deploy
     environment:
       PORT: ${PUBLISH_WEB_PORT:-3012}
-      # ⛔ UTC 会让月末 16:00 后的数据落到下个月，必须显式给时区。
       TZ: Asia/Shanghai
-      # ⛔ 必须是绝对路径：镜像在 /app 运行，相对路径会读到不存在的库。
       DATABASE_URL: "file:/app/apps/web/data/app.db"
       NC_BRIDGE_URL: ${NC_BRIDGE_URL:-http://127.0.0.1:18080}
-      # ⚠️ 供应商编辑生产已开；未设置时默认 1，别漏掉导致打回 503。
-      ALLOW_SUPPLIER_WRITES: ${ALLOW_SUPPLIER_WRITES:-1}
     volumes:
-      # SQLite 库文件；不挂这里容器重建即丢数据。
       - ./data:/app/apps/web/data
-    # 探 /sign-in：不查库不查桥，只证明 Next 进程活着（基础镜像无 curl，用 node fetch）。
     healthcheck:
       test:
-        [
-          "CMD",
-          "node",
-          "-e",
-          "fetch('http://127.0.0.1:'+process.env.PORT+'/sign-in').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
-        ]
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:'+process.env.PORT+'/sign-in').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 40s
     logging:
-      # 不打上限，日志能把 NAS 磁盘吃满。
       driver: json-file
       options:
         max-size: "10m"
