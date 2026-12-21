@@ -106,12 +106,12 @@ const DAY = 24 * 60 * MINUTE
 
 const dayOf = (ms: number) => Math.floor(ms / DAY)
 
-/** "2m ago", "3h ago", "Yesterday", "1 week ago", against the demo clock. */
-export function timeOf(at: string) {
+/** "2m ago", "3h ago", "Yesterday", "1 week ago". 默认按 demo 时钟；真实通知传 nowMs。 */
+export function timeOf(at: string, nowMs: number = NOW_MS) {
   const ms = Date.parse(at)
-  const days = dayOf(NOW_MS) - dayOf(ms)
+  const days = dayOf(nowMs) - dayOf(ms)
   if (days === 0) {
-    const minutes = Math.max(1, Math.round((NOW_MS - ms) / MINUTE))
+    const minutes = Math.max(1, Math.round((nowMs - ms) / MINUTE))
     return minutes < 60 ? `${minutes}m ago` : `${Math.floor(minutes / 60)}h ago`
   }
   if (days === 1) return "Yesterday"
@@ -122,8 +122,8 @@ export function timeOf(at: string) {
 
 export type NotificationGroup = "Today" | "Yesterday" | "Earlier"
 
-export function groupOf(at: string): NotificationGroup {
-  const days = dayOf(NOW_MS) - dayOf(Date.parse(at))
+export function groupOf(at: string, nowMs: number = NOW_MS): NotificationGroup {
+  const days = dayOf(nowMs) - dayOf(Date.parse(at))
   return days === 0 ? "Today" : days === 1 ? "Yesterday" : "Earlier"
 }
 

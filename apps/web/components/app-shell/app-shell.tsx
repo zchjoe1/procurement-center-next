@@ -7,6 +7,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { useScrollRestore } from "@/hooks/use-scroll-restore"
 
 import { AppHeader } from "./app-header"
+import type { Notification } from "./notifications-data"
 import { AppSidebar } from "./app-sidebar"
 import type { ShellUser } from "./nav-user"
 import { SIDEBAR_LOOK } from "./sidebar-look"
@@ -25,6 +26,8 @@ export function AppShell({
   defaultOpen,
   role,
   user = null,
+  notifications,
+  notifNow,
   actions,
   children,
 }: {
@@ -34,6 +37,10 @@ export function AppShell({
   role?: string | null
   /** 当前登录账号（姓名/账号/角色），侧栏与手机导航显示真实登录者。 */
   user?: ShellUser | null
+  /** 顶栏铃铛的真实通知（服务端预取；未传时组件回退模板演示数据）。 */
+  notifications?: Notification[]
+  /** 通知相对时间的基准毫秒（服务端渲染与客户端首帧一致，避免 hydration 偏差）。 */
+  notifNow?: number
   /** The page's own header buttons, from the @actions parallel route. */
   actions?: ReactNode
   children: ReactNode
@@ -84,7 +91,13 @@ export function AppShell({
           ref={scrollerRef}
           className="flex flex-1 flex-col md:min-h-0 md:overflow-y-auto md:overflow-x-clip md:overscroll-x-none md:scroll-pt-16 md:scroll-pb-10 md:[scrollbar-gutter:stable]"
         >
-          <AppHeader actions={actions} role={role} user={user} />
+          <AppHeader
+            actions={actions}
+            role={role}
+            user={user}
+            notifications={notifications}
+            notifNow={notifNow}
+          />
           <div className="flex flex-1 flex-col p-4">{children}</div>
           {/* Hidden on a phone: iOS Safari's floating address bar sits over the
               very bottom edge and blurs whatever is under it, so the shade there

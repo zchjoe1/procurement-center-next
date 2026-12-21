@@ -62,6 +62,18 @@ const JOB_META: { name: string; label: string; description: string; defaultInter
     defaultIntervalMs: 30 * 60 * 1000,
   },
   {
+    name: "swr-keepalive",
+    label: "缓存预热",
+    description: "质量概览 / 采购分析 / 供应星图缓存预热（TTL 5 分钟，4 分钟一轮）。",
+    defaultIntervalMs: 4 * 60 * 1000,
+  },
+  {
+    name: "sessions-cleanup",
+    label: "过期会话清理",
+    description: "每日清理过期的登录会话（sessions）。",
+    defaultIntervalMs: 24 * 60 * 60 * 1000,
+  },
+  {
     name: "data-health",
     label: "数据健康巡检",
     description: "6 项断言：预警日环比 / 当日检测批次 / 隔离占比 / 主表行数 / 库大小。",

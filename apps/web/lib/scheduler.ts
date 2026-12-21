@@ -8,6 +8,7 @@ import { MARKET_TABLE_DDL, syncMarketJob } from "./market-sync"
 import { runDbBackup } from "./db-backup"
 import { runDataHealth } from "./data-health"
 import { runMailSync } from "./mail-service"
+import { warmDecisionCaches } from "./keepalive"
 import { INVENTORY_DAY_TABLE_DDL } from "./inventory-quote"
 import { invalidateQualitySnapshot } from "./quality-data"
 
@@ -559,6 +560,30 @@ export function startScheduler() {
       catchUp: false,
       shadow,
       run: runMailSync,
+    },
+    {
+      name: "sessions-cleanup",
+      // 老项目同款：每日清理过期登录会话（sessions.expires_at < now）。
+      intervalMs: envInt("SESSIONS_CLEANUP_INTERVAL_MS", 24 * 60 * 60 * 1000),
+      startupDelayMs: envInt("SCHEDULER_STARTUP_DELAY_MS", 90_000),
+      catchUp: process.env.SCHEDULER_CATCH_UP !== "0",
+      shadow,
+      run: async () => {
+        const result = await prisma.session.deleteMany({
+          where: { expiresAt: { lt: new Date() } },
+        })
+        return { ok: true, message: `清理过期会话 ${result.count} 条` }
+      },
+    },
+    {
+      name: "swr-keepalive",
+      // 老项目同款：质量概览/采购分析/供应星图缓存预热。新栈缓存 TTL 5 分钟，
+      // 取 4 分钟一轮让缓存常热；只读本地 SQLite，不打外部桥。
+      intervalMs: envInt("SWR_KEEPALIVE_INTERVAL_MS", 4 * 60 * 1000),
+      startupDelayMs: envInt("SWR_KEEPALIVE_STARTUP_DELAY_MS", 45_000),
+      catchUp: false,
+      shadow,
+      run: warmDecisionCaches,
     },
     {
       name: "data-health",

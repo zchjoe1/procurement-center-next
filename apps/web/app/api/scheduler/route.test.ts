@@ -41,6 +41,8 @@ const REGISTERED = [
   "db-backup",
   "mail-sync",
   "data-health",
+  "swr-keepalive",
+  "sessions-cleanup",
 ]
 
 describe("GET /api/scheduler", () => {

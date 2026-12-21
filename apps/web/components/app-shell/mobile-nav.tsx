@@ -14,6 +14,7 @@ import { SignOutDialog } from "@/features/auth/components/sign-out-dialog"
 import { isActiveHref, NAV_GROUPS } from "./data"
 import { displayUser, type ShellUser } from "./nav-user"
 import { NotificationsMenu } from "./notifications-menu"
+import type { Notification } from "./notifications-data"
 import { SearchMenu } from "./search-menu"
 
 const SPRING_PANEL = { type: "spring", stiffness: 420, damping: 40, mass: 0.5 } as const
@@ -29,9 +30,13 @@ function groupsFor(role?: string | null) {
 export function MobileNav({
   role = null,
   user = null,
+  notifications,
+  notifNow,
 }: {
   role?: string | null
   user?: ShellUser | null
+  notifications?: Notification[]
+  notifNow?: number
 }) {
   const pathname = usePathname()
   const reduce = useReducedMotion()
@@ -128,6 +133,8 @@ export function MobileNav({
           <SearchMenu variant="panel" onOpen={() => setOpen(false)} />
           <NotificationsMenu
             variant="panel"
+            notifications={notifications}
+            nowMs={notifNow}
             onNavigate={() => setOpen(false)}
           />
         </div>
