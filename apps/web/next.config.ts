@@ -61,6 +61,13 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
+      {
+        // SW 脚本必须每次回源校验更新（可缓存会导致新版本迟迟不接管）。
+        source: "/service-worker.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, max-age=0, must-revalidate" },
+        ],
+      },
     ]
   },
 }

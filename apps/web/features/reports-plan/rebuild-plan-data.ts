@@ -396,17 +396,9 @@ async function buildFreshPlanData(): Promise<RebuildPlanData> {
     }
   }
 
-  // 焊丝（3602）：反包材料无出库，按 2026 发票金额做类别汇总行
-  for (const code of codes2026.filter((c) => c.slice(0, 4) === "3602")) {
-    const nm = nameOf.get(code)!
-    let cents = 0
-    for (const r of invoiceRows) if (r.y === "2026" && r.mc === code) cents += Number(r.amt)
-    rows.push({
-      no: no++, category: "加工原材料", code, name: `${nm}（反包，按发票金额）`, spec: "", unit: "吨",
-      price: 0, need: 0, reserve: 0, total: 0, stock: 0, qty: 0,
-      amount: r2(cents / 100), years: {}, source: "反包材料·按2026发票金额计入类别汇总，不列需求/采购明细",
-    })
-  }
+  // 焊丝（3602）：反包材料无出库、原按 2026 发票金额做类别汇总行。
+  // 2026-12-21 按老板要求删掉「焊丝T492T1-1C1A（反包）」这 3000 多万一行，
+  // 不再从 3602 发票生成任何反包汇总行（明细与分类合计同步不计）。
 
   // B 类：包装材料 / 其他 15 类，按 2026 发票实际金额
   const bTotalOf = (codes: Set<string>) => {

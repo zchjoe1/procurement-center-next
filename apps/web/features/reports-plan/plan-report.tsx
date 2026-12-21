@@ -206,9 +206,8 @@ export function PlanReport({
       }
     }
     const company = "四川大西洋焊接材料股份有限公司"
-    const note = plan.draft
-      ? "2027 年计划为自动生成草案，价格按 2026 年实际采购加权均价。"
-      : "价格：含税到厂（站），以现执行价结合市场预期为基础；月、季采购数量与金额按全年平均计，供参考。"
+    const today = new Date()
+    const exportDate = `${today.getFullYear()}.${today.getMonth() + 1}.${today.getDate()}.`
 
     // 明细按类别分组（先分组）：封面上的分类汇总要引用每个类别在明细表里的汇总行号。
     // 明细第 1–5 行是标题/单位/三行表头（与 2026 原表一致），数据从第 6 行开始，
@@ -232,134 +231,238 @@ export function PlanReport({
     }
     const totalRow = 12 + cats.length // 分类行 12..(12+n-1)，合计行紧随其后
 
-    // ── 计划封面：标题 / 资金 / 分类汇总 / 编制说明，合并单元格 + 表头样式 ──
-    // 封面的分类汇总与合计都是公式：分类行引用明细表对应汇总行的数量/金额，月平均、季平均
-    // 由数量/金额除以 12、4 得出，合计行 SUM 分类行，全年资金再引用合计行 —— 改明细，
-    // 封面跟着动（不再写死数）。
+    // ── 计划封面（对齐 2026 正式版）：14 列 A–N，按对合并；宋体 10、白底无填充、黑色细实线 ──
+    const CS_TITLE = 21 // 宋体 14 加粗 居中无框
+    const CS_SECTION = 18 // 宋体 10 加粗 左对齐无框
+    const CS_UNIT = 19 // 宋体 10 常规 居中无框
+    const CS_NOTE = 20 // 宋体 10 常规 左对齐无框
+    const CS_HEAD = 16 // 宋体 10 加粗 居中换行 黑框
+    const CS_TEXT = 14 // 宋体 10 常规 居中换行 黑框
+    const CS_NUM = 15 // 宋体 10 常规 居中 黑框 0_
+    const CS_BOLD_NUM = 17 // 宋体 10 加粗 居中 黑框 0_
+    const CS_SIGN = 22 // 宋体 10 加粗 居中无框
+
+    // 分类汇总引用明细汇总行，合计行 SUM 分类行；月均/季均 = 数量/金额 ÷ 12、4，改明细封面跟着动。
     const catCached = cats.map((c) => {
       const key = normalizeCategoryName(c.name)
       const qty = catQty.get(key) ?? ri(c.qty)
       const amount = catAmt.get(key) ?? ri(c.amount)
-      return { qty, amount, mQty: Math.round(qty / 12), mAmt: Math.round(amount / 12),
-        qQty: Math.round(qty / 4), qAmt: Math.round(amount / 4) }
+      return { qty, amount, mQty: qty / 12, mAmt: amount / 12, qQty: qty / 4, qAmt: amount / 4 }
     })
     const coverTotal = catCached.reduce(
-      (t, c) => ({ qty: t.qty + c.qty, amount: t.amount + c.amount,
-        mQty: t.mQty + c.mQty, mAmt: t.mAmt + c.mAmt,
-        qQty: t.qQty + c.qQty, qAmt: t.qAmt + c.qAmt }),
-      { qty: 0, amount: 0, mQty: 0, mAmt: 0, qQty: 0, qAmt: 0 }
+      (t, c) => ({ qty: t.qty + c.qty, amount: t.amount + c.amount }),
+      { qty: 0, amount: 0 }
     )
-    const coverRows: Sheet["rows"] = [
-      [`${company}${year}年物资供应（采购）计划`],
-      [`一、${year}年物资供应（采购）资金（元）：`, null, null, null, null, "单位：元"],
-      [],
-      ["全年", null, "月平均", null, null, "备注", null],
-      [{ f: `C${totalRow}`, v: coverTotal.amount }, null,
-        { f: `E${totalRow}`, v: coverTotal.mAmt }, null, null,
-        "明细详见：原辅材料需要平衡计划表", null],
-      [null, null, "现款（预付款）", null, "承兑汇票", null, null],
-      [null, null, plan.cash ?? "—", null, plan.acceptance ?? "—", null, null],
-      [`二、${year}年物资采购分类汇总：`, null, null, null, null, "单位：吨、元"],
-      [],
-      ["类别", "数量", "金额", "月平均", null, "季平均", null],
-      [null, null, null, "数量", "金额", "数量", "金额"],
-      ...cats.map((c, i) => {
-        const r = 12 + i
-        const sub = subRow.get(normalizeCategoryName(c.name))
-        const cached = catCached[i]
-        if (sub === undefined) {
-          return [c.name, cached.qty, cached.amount, cached.mQty, cached.mAmt, cached.qQty, cached.qAmt]
-        }
-        return [
-          c.name,
-          { f: `明细!K${sub}`, v: cached.qty },
-          { f: `明细!L${sub}`, v: cached.amount },
-          { f: `ROUND(B${r}/12,0)`, v: cached.mQty },
-          { f: `ROUND(C${r}/12,0)`, v: cached.mAmt },
-          { f: `ROUND(B${r}/4,0)`, v: cached.qQty },
-          { f: `ROUND(C${r}/4,0)`, v: cached.qAmt },
-        ]
-      }),
-      ["合计",
-        { f: `SUM(B12:B${totalRow - 1})`, v: coverTotal.qty },
-        { f: `SUM(C12:C${totalRow - 1})`, v: coverTotal.amount },
-        { f: `SUM(D12:D${totalRow - 1})`, v: coverTotal.mQty },
-        { f: `SUM(E12:E${totalRow - 1})`, v: coverTotal.mAmt },
-        { f: `SUM(F12:F${totalRow - 1})`, v: coverTotal.qQty },
-        { f: `SUM(G12:G${totalRow - 1})`, v: coverTotal.qAmt }],
-    ]
-    // 三、编制说明：按 2026 原表结构补齐；产品销售计划总量小表来自当前生效的 2027 销售计划
-    // （旧快照没有 salesPlanSummary 字段时回退内置默认 13 类，不写死当前上传值）。
+    const monthTotal = coverTotal.amount / 12
+    const acceptance = monthTotal * 0.6
+    const cash = monthTotal - acceptance
+
+    const coverRows: Sheet["rows"] = []
+    const coverStyles: (number | null | undefined)[][] = []
+    const coverHeights: (number | undefined)[] = []
+    const coverMerges: string[] = []
+    const ROW_H = 23.25 // 31px，与正式版正文行高一致
+    const pushCover = (
+      row: Sheet["rows"][number],
+      styles: (number | null | undefined)[],
+      opts: { height?: number; merge?: string[] } = {}
+    ) => {
+      coverRows.push(row)
+      coverStyles.push(styles)
+      coverHeights.push(opts.height ?? ROW_H)
+      if (opts.merge) coverMerges.push(...opts.merge)
+    }
+    const PAIRS = ["A:B", "C:D", "E:F", "G:H", "I:J", "K:L", "M:N"]
+    const spanPairs = (rowNo: number) =>
+      PAIRS.map((pair) => {
+        const [a, b] = pair.split(":")
+        return `${a}${rowNo}:${b}${rowNo}`
+      })
+
+    // 第 1 行：标题
+    pushCover([`${company}${year}年物资供应（采购）计划`], [CS_TITLE], { height: 30, merge: ["A1:N1"] })
+    // 第 2–7 行：一、采购资金（全年 / 月平均 / 备注，承兑 = 月平均×0.6，现款 = 月平均 − 承兑）
+    pushCover([`一、${year}年物资供应（采购）资金（元）：`], [CS_SECTION], { merge: ["A2:N2"] })
+    pushCover([null, null, null, null, null, null, null, null, null, null, null, null, "单位：元"], Array(14).fill(CS_UNIT), { merge: ["M3:N3"] })
+    pushCover(["全年", null, null, null, null, "月平均", null, null, null, null, "备注", null, null, null], Array(14).fill(CS_HEAD), {
+      merge: ["A4:E4", "F4:J4", "K4:N4"],
+    })
+    // 第 5 行（A5:E7 竖跨 3 行）：全年金额 = 合计行金额；F5:J5 月平均 = A5/12；K5:N5 备注
+    pushCover([
+      { f: `E${totalRow}`, v: coverTotal.amount },
+      null, null, null, null,
+      { f: "A5/12", v: monthTotal },
+      null, null, null, null,
+      "明细详见：原辅材料需要平衡计划表",
+      null, null, null,
+    ], [CS_NUM, null, null, null, null, CS_NUM, null, null, null, null, CS_TEXT], {
+      merge: ["A5:E7", "F5:J5", "K5:N5"],
+    })
+    pushCover([null, null, null, null, null, "现款（预付款）", null, "承兑汇票", null, null, null, null, null, null], [null, null, null, null, null, CS_HEAD, null, CS_HEAD], {
+      merge: ["F6:G6", "H6:J6", "K6:N6"],
+    })
+    pushCover([null, null, null, null, null, { f: "F5-H7", v: cash }, null, { f: "F5*0.6", v: acceptance }], [null, null, null, null, null, CS_NUM, null, CS_NUM], {
+      merge: ["F7:G7", "H7:J7", "K7:N7"],
+    })
+    // 第 8–24 行：二、物资采购分类汇总
+    pushCover([`二、${year}年物资采购分类汇总：`], [CS_SECTION], { merge: ["A8:N8"] })
+    pushCover([null, null, null, null, null, null, null, null, null, null, null, null, "单位：吨、元"], Array(14).fill(CS_UNIT), { merge: ["M9:N9"] })
+    pushCover(["类别", null, "数量", null, "金额", null, "月平均", null, null, null, "季平均", null, null, null], Array(14).fill(CS_HEAD), {
+      merge: ["A10:B11", "C10:D11", "E10:F11", "G10:J10", "K10:N10"],
+    })
+    pushCover([null, null, null, null, null, null, "数量", null, "金额", null, "数量", null, "金额"], Array(14).fill(CS_HEAD), {
+      merge: ["G11:H11", "I11:J11", "K11:L11", "M11:N11"],
+    })
+    cats.forEach((c, i) => {
+      const r = 12 + i
+      const sub = subRow.get(normalizeCategoryName(c.name))
+      const cc = catCached[i]
+      const qtyCell = (v: number) => (sub === undefined ? v : { f: `明细!K${sub}`, v })
+      const amtCell = (v: number) => (sub === undefined ? v : { f: `明细!L${sub}`, v })
+      pushCover([
+        c.name,
+        null,
+        qtyCell(cc.qty),
+        null,
+        amtCell(cc.amount),
+        null,
+        { f: `SUM(C${r}/12)`, v: cc.mQty },
+        null,
+        { f: `SUM(E${r}/12)`, v: cc.mAmt },
+        null,
+        { f: `SUM(C${r}/4)`, v: cc.qQty },
+        null,
+        { f: `SUM(E${r}/4)`, v: cc.qAmt },
+      ], [CS_TEXT, null, CS_NUM, null, CS_NUM, null, CS_NUM, null, CS_NUM, null, CS_NUM, null, CS_NUM], {
+        merge: spanPairs(r),
+      })
+    })
+    pushCover([
+      "合计",
+      null,
+      { f: `SUM(C12:C${totalRow - 1})`, v: coverTotal.qty },
+      null,
+      { f: `SUM(E12:E${totalRow - 1})`, v: coverTotal.amount },
+      null,
+      { f: `SUM(G12:G${totalRow - 1})`, v: coverTotal.qty / 12 },
+      null,
+      { f: `SUM(I12:I${totalRow - 1})`, v: coverTotal.amount / 12 },
+      null,
+      { f: `SUM(K12:K${totalRow - 1})`, v: coverTotal.qty / 4 },
+      null,
+      { f: `SUM(M12:M${totalRow - 1})`, v: coverTotal.amount / 4 },
+    ], [CS_HEAD, null, CS_BOLD_NUM, null, CS_BOLD_NUM, null, CS_BOLD_NUM, null, CS_BOLD_NUM, null, CS_BOLD_NUM, null, CS_BOLD_NUM], {
+      merge: spanPairs(totalRow),
+    })
+
+    // 三、编制说明：结构对齐正式版（1、销售计划总量小表 + 2–5 条说明 + 结尾段 + 落款），
+    // 文案不出现「自动生成 / 草案」等字眼。
+    const instructionTitleRow = coverRows.length + 1
+    pushCover(["三、编制说明"], [CS_SECTION], { merge: [`A${instructionTitleRow}:N${instructionTitleRow}`] })
+    const salesTitleRow = coverRows.length + 1
+    pushCover([`1、${year}年产品销售计划总量：`], [CS_NOTE], { merge: [`A${salesTitleRow}:N${salesTitleRow}`] })
     const salesSummary =
       rebuild?.salesPlanSummary ?? salesPlanCoverSummary(DEFAULT_SALES_PLAN_CATEGORIES)
     const fmtVolume = (n: number) =>
       Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })
-    const today = new Date()
-    const exportDate = `${today.getFullYear()}.${today.getMonth() + 1}.${today.getDate()}`
-    const instructionTitleRow = coverRows.length + 1
-    coverRows.push(["三、编制说明"])
-    const salesTitleRow = coverRows.length + 1
-    coverRows.push([`1、${year}年产品销售计划总量：`])
-    coverRows.push(["产品名称", "焊条", "焊丝", "焊带、焊剂", "有色", "合计", "备注"])
-    coverRows.push([
+    const salesHeadRow = coverRows.length + 1
+    pushCover(["产品名称", null, "焊条", null, "焊丝", null, "焊带、焊剂", null, "有色", null, "合计", null, "备注"], Array(14).fill(CS_HEAD), {
+      merge: spanPairs(salesHeadRow),
+    })
+    const salesValueRow = coverRows.length + 1
+    pushCover([
       "数量(吨)",
-      salesSummary.electrode,
-      salesSummary.wire,
-      `${fmtVolume(salesSummary.strip)}、${fmtVolume(salesSummary.flux)}`,
-      salesSummary.nonferrous,
-      salesSummary.total,
       null,
-    ])
+      salesSummary.electrode,
+      null,
+      salesSummary.wire,
+      null,
+      `${fmtVolume(salesSummary.strip)}、${fmtVolume(salesSummary.flux)}`,
+      null,
+      salesSummary.nonferrous,
+      null,
+      { f: `SUM(C${salesValueRow}:J${salesValueRow})`, v: salesSummary.total },
+      null,
+      null,
+    ], [CS_TEXT, null, CS_NUM, null, CS_NUM, null, CS_TEXT, null, CS_NUM, null, CS_NUM, null, CS_TEXT], {
+      merge: spanPairs(salesValueRow),
+    })
     const note2Row = coverRows.length + 1
-    coverRows.push([
-      "2、需要量：根据销售计划中各种焊条、焊丝品种、规格数量，按现行“配方”/单耗并结合 2024–2026 年出库结构核算。",
-    ])
+    pushCover(["2、需要量：根据销售计划中各种焊条、焊丝品种、规格数量，按现行“配方”结合实际消耗数量综合计算的。"], [CS_NOTE], {
+      merge: [`A${note2Row}:N${note2Row}`],
+    })
     const note3Row = coverRows.length + 1
-    coverRows.push(["3、价格：按 2026 年实际采购加权均价。"])
+    pushCover(["3、价格：含税到厂（站），以现执行价结合市场预期为基础，综合平衡而编制的。"], [CS_NOTE], {
+      merge: [`A${note3Row}:N${note3Row}`],
+    })
     const note4Row = coverRows.length + 1
-    coverRows.push([
-      "4、月、季采购数量、金额：按全年平均折算，供参考；实际采购根据生产、销售、市场情况，按“月采购计划”经审批后执行。",
-    ])
-    const draftNoteRow = coverRows.length + 1
-    coverRows.push([note])
-    coverRows.push([])
+    pushCover([`4、月、季采购数量、金额：按${year}年全年平均计，供参考。实际采购根据生产、销售、市场情况，按“月采购计划”经审批后执行。`], [CS_NOTE], {
+      merge: [`A${note4Row}:N${note4Row}`],
+    })
+    const note5Row = coverRows.length + 1
+    pushCover(["5、价格以历史实际采购加权均价为基础测算；实际采购以“月采购计划”审批结果为准。"], [CS_NOTE], {
+      merge: [`A${note5Row}:N${note5Row}`],
+    })
+    const closingRow = coverRows.length + 1
+    pushCover([`    ${year}年，本中心将在公司领导和各部门的支持和配合下，根据需求、市场情况、内控制度要求、领导指示等，积极开拓采购渠道，采用不同的采购方式，努力降低采购成本，完成当期采购任务，确保公司生产经营正常运行。`], [CS_SECTION], {
+      height: 58.5,
+      merge: [`A${closingRow}:N${closingRow}`],
+    })
+    pushCover([], [])
     const signatureRow = coverRows.length + 1
-    coverRows.push([null, null, null, null, "编制：物资采购中心", null, null])
+    pushCover([null, null, null, null, null, null, null, null, "编制：物资采购中心"], [null, null, null, null, null, null, null, null, CS_SIGN], {
+      merge: [`I${signatureRow}:N${signatureRow}`],
+    })
     const dateRow = coverRows.length + 1
-    coverRows.push([null, null, null, null, exportDate, null, null])
+    pushCover([null, null, null, null, null, null, null, null, exportDate], [null, null, null, null, null, null, null, null, CS_SIGN], {
+      merge: [`I${dateRow}:N${dateRow}`],
+    })
+    pushCover([], [])
+
+    // 合并区域内每格补齐左上角样式（Excel 原生文件即如此），避免合并区边框/对齐缺边。
+    const colIdx = (letters: string) =>
+      [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1
+    for (const range of coverMerges) {
+      const [from, to] = range.split(":")
+      const a = /^([A-Z]+)(\d+)$/.exec(from)
+      const b = /^([A-Z]+)(\d+)$/.exec(to)
+      if (!a || !b) continue
+      const c0 = colIdx(a[1])
+      const r0 = Number(a[2]) - 1
+      const c1 = colIdx(b[1])
+      const r1 = Number(b[2]) - 1
+      const base = coverStyles[r0]?.[c0]
+      if (base === null || base === undefined) continue
+      for (let r = r0; r <= r1; r++) {
+        if (!coverStyles[r]) coverStyles[r] = []
+        for (let c = c0; c <= c1; c++) {
+          if (coverStyles[r][c] === null || coverStyles[r][c] === undefined) {
+            coverStyles[r][c] = base
+          }
+        }
+      }
+    }
+
     const cover: Sheet = {
       name: "计划封面",
       freeze: 0,
-      widths: [22, 16, 22, 16, 18, 26, 18],
+      widths: [9, 13, 9, 9.5, 12.1, 12.1, 9, 9, 12.1, 12.1, 9, 9, 12.1, 12.1],
       rows: coverRows,
-      merges: [
-        "A1:G1", "A4:B4", "C4:E4", "F4:G4", "A5:B5", "C5:D5", "F5:G5",
-        "C6:D6", "E6:F6", "C7:D7", "E7:F7", "D10:E10", "F10:G10",
-        `A${instructionTitleRow}:G${instructionTitleRow}`,
-        `A${salesTitleRow}:G${salesTitleRow}`,
-        `A${note2Row}:G${note2Row}`,
-        `A${note3Row}:G${note3Row}`,
-        `A${note4Row}:G${note4Row}`,
-        `A${draftNoteRow}:G${draftNoteRow}`,
-        `E${signatureRow}:G${signatureRow}`,
-        `E${dateRow}:G${dateRow}`,
-      ],
-      cellStyles: [
-        [1], [2], [], [3], [4], [3], [4], [2], [], [3], [3],
-        ...cats.map(() => [5, 4, 4, 4, 4, 4, 4]),
-        [6, 7, 7, 7, 7, 7, 7],
-        [2],
-        [5],
-        [5, 5, 5, 5, 5, 5, 5],
-        [5, 13, 13, 5, 13, 13, 5],
-        [5],
-        [5],
-        [5],
-        [5],
-        [],
-        [9],
-        [9],
-      ],
+      rowHeights: coverHeights,
+      merges: coverMerges,
+      cellStyles: coverStyles,
+      pageSetup: {
+        paperSize: 9,
+        orientation: "landscape",
+        margins: {
+          left: 1.63888888888889,
+          right: 0.259027777777778,
+          top: 0.21875,
+          bottom: 0.338888888888889,
+          header: 0.138888888888889,
+          footer: 0.138888888888889,
+        },
+      },
     }
 
     // ── 明细：标题 / 单位 / 三行表头 / 类别汇总行 / 季度数量+金额交错（表头对齐 2026 原表） ──

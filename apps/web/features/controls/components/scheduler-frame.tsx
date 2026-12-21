@@ -26,7 +26,7 @@ import { SettingRow } from "@/components/ui/setting-row"
 import { Switch } from "@/components/ui/switch"
 
 /**
- * 后台调度板块（系统设置页）。五个定时任务的实时状态 + 页面可改的
+ * 后台调度板块（系统设置页）。各定时任务的实时状态 + 页面可改的
  * 间隔与启用开关；改动经 /api/scheduler 落 job_state，调度器下一轮起生效。
  * 视觉照 Signal settings 的 setting-row 卡片：左标签/说明，右控件贴右，
  * 手机纵向堆叠，不再用横向表格，避免窄屏列被裁。

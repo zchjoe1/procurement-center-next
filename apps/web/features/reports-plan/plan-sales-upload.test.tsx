@@ -49,7 +49,7 @@ const preview: SalesPlanPreview = {
     { key: "不锈钢丝", product: "不锈钢焊条 → 不锈钢丝", category: "不锈钢", volume: 5600, material: "不锈钢丝", consumption: 0.8, target: 4480 },
     { key: "碳钢钢带", product: "低合金钢药芯焊丝 → 碳钢钢带", category: "低合金钢药芯焊丝（本部产）", volume: 8990, material: "碳钢钢带", consumption: 0.8, target: 7192 },
     { key: "不锈钢钢带", product: "不锈钢药芯焊丝 → 不锈钢钢带", category: "不锈钢药芯焊丝", volume: 1289, material: "不锈钢钢带", consumption: 0.8, target: 1031.2 },
-    { key: "有色金属", product: "有色焊丝 → 有色金属", category: "有色焊丝", volume: 636, material: "有色金属", consumption: 0.8, target: 508.8 },
+    { key: "有色金属", product: "有色焊丝 → 有色金属", category: "有色焊丝", volume: 636, material: "有色金属", consumption: 0.36, target: 228.96 },
     { key: "焊带", product: "焊带 → 加工原材料（焊带）", category: "焊带", volume: 288, material: "焊带", consumption: 1, target: 288 },
   ],
   unmapped: [

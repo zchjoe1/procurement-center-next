@@ -359,8 +359,8 @@ describe("导出 xlsx", () => {
       const cover = readXlsxSheetRows(bytes, "计划封面")
       const coverTotalRow = cover.find((r) => r[0] === "合计")
       expect(coverTotalRow).toBeDefined()
-      expect(Number(coverTotalRow![1])).toBeCloseTo(Number(last[10]), 6)
-      expect(Number(coverTotalRow![2])).toBeCloseTo(Number(last[11]), 6)
+      expect(Number(coverTotalRow![2])).toBeCloseTo(Number(last[10]), 6)
+      expect(Number(coverTotalRow![4])).toBeCloseTo(Number(last[11]), 6)
       expect(xml).not.toMatch(/#REF!|#VALUE!|#DIV\/0!|#NAME\?|#N\/A/)
     } finally {
       URL.createObjectURL = origCreate
@@ -369,7 +369,7 @@ describe("导出 xlsx", () => {
     }
   })
 
-  it("封面编制说明按 2026 补齐：销售计划总量小表/说明 2–4/落款，不照搬 2026 第 5 条", async () => {
+  it("封面对齐 2026 正式版版式：14 列成对合并、宋体/黑框/白底/行高/打印设置、说明 2–5 与落款", async () => {
     const origCreate = URL.createObjectURL
     const origRevoke = URL.revokeObjectURL
     const origClick = HTMLAnchorElement.prototype.click
@@ -391,25 +391,44 @@ describe("导出 xlsx", () => {
       expect(cover.some((r) => r[0] === "1、2027年产品销售计划总量：")).toBe(true)
       const headerIdx = cover.findIndex((r) => r[0] === "产品名称")
       expect(headerIdx).toBeGreaterThan(-1)
-      expect(cover[headerIdx].slice(0, 7)).toEqual([
+      expect([0, 2, 4, 6, 8, 10, 12].map((i) => cover[headerIdx][i])).toEqual([
         "产品名称", "焊条", "焊丝", "焊带、焊剂", "有色", "合计", "备注",
       ])
       const values = cover[headerIdx + 1]
       expect(values[0]).toBe("数量(吨)")
-      expect(Number(values[1])).toBeCloseTo(86539.45, 2)
-      expect(Number(values[2])).toBeCloseTo(10279, 6)
-      expect(values[3]).toBe("288、4,500")
-      expect(Number(values[4])).toBeCloseTo(636, 6)
-      expect(Number(values[5])).toBeCloseTo(102242.45, 2)
+      expect(Number(values[2])).toBeCloseTo(86539.45, 2)
+      expect(Number(values[4])).toBeCloseTo(10279, 6)
+      expect(values[6]).toBe("288、4,500")
+      expect(Number(values[8])).toBeCloseTo(636, 6)
+      expect(Number(values[10])).toBeCloseTo(102242.45, 2)
 
       const flat = cover.map((r) => r.map((c) => (c == null ? "" : String(c))).join(" "))
-      expect(flat.some((t) => t.includes("2、需要量：") && t.includes("2024–2026 年出库结构核算"))).toBe(true)
-      expect(flat.some((t) => t.includes("3、价格：按 2026 年实际采购加权均价"))).toBe(true)
-      expect(flat.some((t) => t.includes("4、月、季采购数量、金额：按全年平均折算"))).toBe(true)
+      expect(flat.some((t) => t.includes("2、需要量：根据销售计划中各种焊条、焊丝品种、规格数量，按现行“配方”结合实际消耗数量综合计算的。"))).toBe(true)
+      expect(flat.some((t) => t.includes("3、价格：含税到厂（站），以现执行价结合市场预期为基础，综合平衡而编制的。"))).toBe(true)
+      expect(flat.some((t) => t.includes("4、月、季采购数量、金额：按2027年全年平均计"))).toBe(true)
+      expect(flat.some((t) => t.includes("5、"))).toBe(true)
       expect(flat.some((t) => t.includes("钢材价格回落"))).toBe(false)
-      const signIdx = cover.findIndex((r) => r[4] === "编制：物资采购中心")
+      expect(flat.some((t) => t.includes("自动生成") || t.includes("草案"))).toBe(false)
+      const signIdx = cover.findIndex((r) => r[8] === "编制：物资采购中心")
       expect(signIdx).toBeGreaterThan(-1)
-      expect(cover[signIdx + 1][4]).toMatch(/^\d{4}\.\d{1,2}\.\d{1,2}$/)
+      expect(cover[signIdx + 1][8]).toMatch(/^\d{4}\.\d{1,2}\.\d{1,2}\.$/)
+
+      // 版式：封面 14 列、宋体 10/14、无填充（样式 14–22 都走 fillId=0）、黑色细实线、行高、合并、打印设置
+      const xml = readXlsxSheetXml(bytes, "计划封面")
+      expect(xml).toContain('<row r="1" ht="30" customHeight="1">')
+      expect(xml).toContain('<row r="5" ht="23.25" customHeight="1">')
+      expect(xml).toContain('<mergeCell ref="A1:N1"/>')
+      expect(xml).toContain('<mergeCell ref="A5:E7"/>')
+      expect(xml).toContain('<mergeCell ref="A10:B11"/>')
+      expect(xml).toContain(`<mergeCell ref="I${signIdx + 1}:N${signIdx + 1}"/>`)
+      expect(xml).toContain('<pageSetup paperSize="9" orientation="landscape"/>')
+      expect(xml).toContain('s="14"')
+      const stylesXml = new TextDecoder().decode(bytes).match(/<styleSheet[\s\S]*?<\/styleSheet>/)?.[0] ?? ""
+      expect(stylesXml).toContain('<name val="宋体"/>')
+      expect(stylesXml).toMatch(/<fonts count="6">/)
+      const coverXfs = stylesXml.slice(stylesXml.indexOf("<cellXfs"))
+      expect(coverXfs).toMatch(/<xf numFmtId="0" fontId="3" fillId="0" borderId="2"/)
+      expect(coverXfs).toMatch(/<xf numFmtId="165" fontId="3" fillId="0" borderId="2"/)
     } finally {
       URL.createObjectURL = origCreate
       URL.revokeObjectURL = origRevoke
@@ -443,11 +462,11 @@ describe("导出 xlsx", () => {
       const cover = readXlsxSheetRows(bytes, "计划封面")
       const headerIdx = cover.findIndex((r) => r[0] === "产品名称")
       const values = cover[headerIdx + 1]
-      expect(Number(values[1])).toBeCloseTo(90012.5, 2)
-      expect(Number(values[2])).toBeCloseTo(10001, 6)
-      expect(values[3]).toBe("300、4,500")
-      expect(Number(values[4])).toBeCloseTo(700, 6)
-      expect(Number(values[5])).toBeCloseTo(105513.5, 2)
+      expect(Number(values[2])).toBeCloseTo(90012.5, 2)
+      expect(Number(values[4])).toBeCloseTo(10001, 6)
+      expect(values[6]).toBe("300、4,500")
+      expect(Number(values[8])).toBeCloseTo(700, 6)
+      expect(Number(values[10])).toBeCloseTo(105513.5, 2)
     } finally {
       URL.createObjectURL = origCreate
       URL.revokeObjectURL = origRevoke

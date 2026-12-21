@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import { Inter } from "next/font/google"
 import type { ToasterProps } from "sonner"
 
+import { PwaRegister } from "@/components/pwa-register"
 import { ThemeProvider } from "@/components/theme-provider"
 import { ZoomLock } from "@/components/zoom-lock"
 import { TopProgressBar } from "@/components/top-progress-bar"
@@ -36,6 +37,35 @@ const TOAST_OPTIONS = {
 export const metadata: Metadata = {
   title: { default: "采购中心", template: "%s · 采购中心" },
   description: "物资采购、库存、供应商与台账管理。",
+  applicationName: "采购中心",
+  manifest: "/manifest.webmanifest",
+  // 图标与 apple-touch-icon 统一用白底 PNG（与老项目一致：iOS 添加主屏预览用 PNG，
+  // 不走深色底 SVG）。深色模式单独给深藏蓝版。
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icon-180.png", sizes: "180x180", type: "image/png" },
+      {
+        url: "/icon-180-dark.png",
+        sizes: "180x180",
+        type: "image/png",
+        media: "(prefers-color-scheme: dark)",
+      },
+    ],
+  },
+  // iOS 全屏 standalone：默认状态栏（不透明，内容不被状态栏压住；新栈未做 safe-area 顶距）。
+  appleWebApp: {
+    capable: true,
+    title: "采购中心",
+    statusBarStyle: "default",
+  },
+  // Next 16 对 appleWebApp.capable 只输出标准 meta；iOS Safari 仍认 apple- 前缀，显式补上。
+  other: {
+    "apple-mobile-web-app-capable": "yes",
+  },
 }
 
 // 手机端固定视口、禁止缩放（与老项目一致）。iOS 会忽略 user-scalable=no，
@@ -46,6 +76,11 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
+  // 浏览器地址栏 / iOS 状态栏取色跟随主题底色（浅色白、深色近黑）。
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0D0F" },
+  ],
 }
 
 export default function RootLayout({
@@ -61,6 +96,7 @@ export default function RootLayout({
       <body>
         <ThemeProvider>
           <ZoomLock />
+          <PwaRegister />
           {/* The page-load bar, once, above everything the pages render. */}
           <TopProgressBar />
           {/* The sidebar's icon-rail tooltips need one provider above them. */}
