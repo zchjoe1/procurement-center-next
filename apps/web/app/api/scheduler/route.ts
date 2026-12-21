@@ -9,7 +9,7 @@ import { LIST_LIMITS } from "@/lib/query-limits"
 /**
  * 后台调度器设置（系统设置页「后台调度」板块）。
  *
- * GET：五个任务的静态信息 + job_state 实时状态 + 页面配置（interval_ms 覆盖
+ * GET：各定时任务的静态信息 + job_state 实时状态 + 页面配置（interval_ms 覆盖
  *      值与 enabled）。⛔ 仅管理员可看：调度间隔与失败原因属系统设置，不对普通用户开放。
  * PUT：改单个任务的间隔/启用；停用→启用时把任务重新排程。仅管理员。
  *
@@ -54,6 +54,12 @@ const JOB_META: { name: string; label: string; description: string; defaultInter
     label: "数据库备份",
     description: "每日一份 VACUUM INTO 一致快照，完整性校验，滚动保留 3 天。",
     defaultIntervalMs: 60 * 60 * 1000,
+  },
+  {
+    name: "mail-sync",
+    label: "邮箱凭证同步",
+    description: "只读 IMAP 拉取各用户绑定的发票邮箱，匹配台账发票；未绑定时空转。",
+    defaultIntervalMs: 30 * 60 * 1000,
   },
   {
     name: "data-health",
