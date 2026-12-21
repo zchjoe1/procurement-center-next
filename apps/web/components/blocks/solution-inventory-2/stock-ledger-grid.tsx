@@ -12,12 +12,13 @@ import { DataGridTable } from "@/components/reui/data-grid/data-grid-table"
 import {
   Frame,
   FrameFooter,
+  FrameHeader,
   FramePanel,
+  FrameTitle,
 } from "@/components/reui/frame"
 import {
   useTable,
   type PaginationState,
-  type RowSelectionState,
   type SortingState,
 } from "@tanstack/react-table"
 import { UploadIcon } from "lucide-react"
@@ -29,14 +30,15 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { Separator } from "@/components/ui/separator"
-import { Filters } from "@/components/reui/filters/filters"
 import {
-  createFilterQuery,
-  createFilterRule,
-  flattenFilterConditions,
-} from "@/components/reui/filters/filters-query"
-import type { FilterField, FilterQuery } from "@/components/reui/filters/filters-types"
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { IconPlaceholder } from "./icon-placeholder"
 
@@ -46,41 +48,41 @@ import {
   type LedgerRow,
 } from "./data"
 import { createLedgerColumns } from "./ledger-columns"
-import { LedgerSelectionBar } from "./ledger-selection-bar"
 import { StandardUploader, type StandardUploaderHandle } from "./standard-uploader"
 import { StockDetailSheet } from "./stock-detail-sheet"
 
 const ALL = "all"
 
-/** 清单 CSV：只导出当前筛选结果（或所选行），数据全部来自真标准行。 */
-function exportCsv(rows: LedgerRow[]) {
-  const cell = (value: string | number) => {
-    const text = String(value ?? "")
-    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
-  }
-  const header = ["材料名称", "标准编号", "分类", "类别", "登记牌号", "生效日期", "更新日期", "状态", "可比对"]
-  const body = rows.map((r) =>
-    [
-      r.name,
-      r.sku,
-      r.category,
-      r.subcategory,
-      r.grade,
-      r.effectiveDate,
-      r.updatedAt,
-      r.status === "active" ? "生效中" : "已废止",
-      r.hasChem ? "是" : "否",
-    ]
-      .map(cell)
-      .join(",")
+/** 直接下拉筛选（分类/类别/状态共用同一外观）。 */
+function FilterSelect({
+  value,
+  onChange,
+  options,
+  width,
+  label,
+}: {
+  value: string
+  onChange: (value: string) => void
+  options: { value: string; label: string }[]
+  width: string
+  label: string
+}) {
+  return (
+    <Select value={value} onValueChange={(next) => onChange(next ?? ALL)} items={options}>
+      <SelectTrigger className={width} aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   )
-  const csv = [header.join(","), ...body].join("\r\n")
-  const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }))
-  const a = document.createElement("a")
-  a.href = url
-  a.download = `标准清单-${new Date().toISOString().slice(0, 10)}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
 }
 
 export function StockLedgerGrid({
@@ -98,7 +100,6 @@ export function StockLedgerGrid({
   const [subcategoryFilter, setSubcategoryFilter] = useState(ALL)
   const [statusFilter, setStatusFilter] = useState(ALL)
   const [sorting, setSorting] = useState<SortingState>([])
-  const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 8,
@@ -131,77 +132,22 @@ export function StockLedgerGrid({
     data: filtered,
     columns,
     getRowId: (row) => row.id,
-    state: { sorting, pagination, rowSelection },
-    enableRowSelection: true,
+    state: { sorting, pagination },
     onSortingChange: setSorting,
     onPaginationChange: setPagination,
-    onRowSelectionChange: setRowSelection,
   })
 
-  const selectedRows = table
-    .getSelectedRowModel()
-    .rows.map((row) => row.original)
-  const selectedCount = selectedRows.length
+  const hasActiveFilters =
+    search.trim().length > 0 ||
+    categoryFilter !== ALL ||
+    subcategoryFilter !== ALL ||
+    statusFilter !== ALL
 
-  const handleClearSelection = useCallback(() => {
-    setRowSelection({})
-  }, [])
-
-  const handleExportSelected = useCallback(() => {
-    if (selectedCount === 0) return
-    exportCsv(selectedRows)
-  }, [selectedRows, selectedCount])
-
-  const filterFields = useMemo<FilterField[]>(
-    () => [
-      {
-        id: "category",
-        label: "分类",
-        type: "select",
-        options: model.categoryOptions.filter((option) => option.value !== ALL),
-      },
-      {
-        id: "subcategory",
-        label: "类别",
-        type: "select",
-        options: model.subcategoryOptions.filter((option) => option.value !== ALL),
-      },
-      {
-        id: "status",
-        label: "状态",
-        type: "select",
-        options: model.statusOptions.filter((option) => option.value !== ALL),
-      },
-    ],
-    [model.categoryOptions, model.subcategoryOptions, model.statusOptions]
-  )
-
-  const filterQuery = useMemo<FilterQuery>(
-    () =>
-      createFilterQuery([
-        ...(categoryFilter !== ALL
-          ? [createFilterRule({ id: "category", path: ["category"], operator: "is", value: categoryFilter })]
-          : []),
-        ...(subcategoryFilter !== ALL
-          ? [createFilterRule({ id: "subcategory", path: ["subcategory"], operator: "is", value: subcategoryFilter })]
-          : []),
-        ...(statusFilter !== ALL
-          ? [createFilterRule({ id: "status", path: ["status"], operator: "is", value: statusFilter })]
-          : []),
-      ]),
-    [categoryFilter, subcategoryFilter, statusFilter]
-  )
-
-  const handleFilterChange = useCallback((next: FilterQuery) => {
-    const conditions = flattenFilterConditions(next)
-    const pick = (field: string) => {
-      const value = conditions.find((condition) => condition.field === field)?.values[0]
-      return typeof value === "string" && value ? value : ALL
-    }
-    setCategoryFilter(pick("category"))
-    setSubcategoryFilter(pick("subcategory"))
-    setStatusFilter(pick("status"))
-    if (conditions.length === 0) setSearch("")
+  const handleClearFilters = useCallback(() => {
+    setSearch("")
+    setCategoryFilter(ALL)
+    setSubcategoryFilter(ALL)
+    setStatusFilter(ALL)
   }, [])
 
   return (
@@ -213,7 +159,13 @@ export function StockLedgerGrid({
         tableLayout={{ headerSticky: false, dense: false }}
         onRowClick={(row) => router.push(`/ledger/standards/${row.id}`)}
       >
-        <Frame dense className="w-full">
+        <Frame className="w-full" dense spacing="sm">
+          <FrameHeader>
+            <div className="flex min-w-0 flex-col gap-px">
+              <FrameTitle>标准清单</FrameTitle>
+            </div>
+          </FrameHeader>
+
           <FramePanel className="p-0 shadow-none!">
             {/* Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-(--frame-panel-header-px) py-(--frame-panel-header-py)">
@@ -256,22 +208,41 @@ export function StockLedgerGrid({
                   ) : null}
                 </InputGroup>
 
-                <Filters
-                  fields={filterFields}
-                  query={filterQuery}
-                  onQueryChange={handleFilterChange}
-                  variant="basic"
-                  size="sm"
-                  showClear
-                  labels={{
-                    addFilter: "添加筛选",
-                    clearAll: "清除",
-                    builderEmpty: "还没有筛选条件",
-                    builderEmptyHint: "按分类、类别或状态缩小范围",
-                    showRecords: "按以下条件筛选",
-                  }}
-                  operatorLabels={{ is: "等于", is_not: "不等于" }}
+                <FilterSelect
+                  value={categoryFilter}
+                  onChange={setCategoryFilter}
+                  options={model.categoryOptions}
+                  width="w-[140px]"
+                  label="按分类筛选"
                 />
+
+                <FilterSelect
+                  value={subcategoryFilter}
+                  onChange={setSubcategoryFilter}
+                  options={model.subcategoryOptions}
+                  width="w-[140px]"
+                  label="按类别筛选"
+                />
+
+                <FilterSelect
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  options={model.statusOptions}
+                  width="w-[130px]"
+                  label="按状态筛选"
+                />
+
+                {hasActiveFilters ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground"
+                    onClick={handleClearFilters}
+                  >
+                    清空筛选
+                  </Button>
+                ) : null}
               </div>
 
               {/* 老项目右上角那个按钮的位置：右侧留空给上传入口（权限后续由上层分配）。 */}
@@ -284,17 +255,6 @@ export function StockLedgerGrid({
             </div>
 
             <Separator />
-
-            {selectedCount > 0 ? (
-              <>
-                <LedgerSelectionBar
-                  selectedCount={selectedCount}
-                  onExport={handleExportSelected}
-                  onClear={handleClearSelection}
-                />
-                <Separator />
-              </>
-            ) : null}
 
             <DataGridScrollArea>
               <DataGridTable />

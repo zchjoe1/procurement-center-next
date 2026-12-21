@@ -97,6 +97,40 @@ describe("proxy role gate", () => {
     expect(res.headers.get("x-middleware-request-x-pcn-role")).toBeNull()
   })
 
+  it("透传已验会话的姓名/账号（中文按 URI 编码），并剥掉客户端伪造的同名头", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({
+          ok: true,
+          role: "admin",
+          name: "曾超",
+          username: "zchjoe",
+        }),
+      }))
+    )
+    const req = new NextRequest(
+      new URL("/ledger/standards", "http://localhost:3000"),
+      {
+        headers: {
+          cookie: "pcn_identity_header_test=1",
+          "x-pcn-user-name": encodeURIComponent("管理员"),
+          "x-pcn-user-username": "admin",
+        },
+      }
+    )
+    const res = await proxy(req)
+    expect(res.headers.get("x-middleware-request-x-pcn-user-name")).toBe(
+      encodeURIComponent("曾超")
+    )
+    expect(res.headers.get("x-middleware-request-x-pcn-user-username")).toBe(
+      "zchjoe"
+    )
+    const override = res.headers.get("x-middleware-override-headers") ?? ""
+    expect(override).toContain("x-pcn-user-name")
+    expect(override).toContain("x-pcn-user-username")
+  })
+
   it("同一会话 cookie 的校验结果短缓存，第二次不再打 /api/auth/me", async () => {
     const calls = vi.fn(async () => ({ json: async () => ({ ok: true, role: "admin" }) }))
     vi.stubGlobal("fetch", calls)

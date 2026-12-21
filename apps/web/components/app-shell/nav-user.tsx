@@ -57,11 +57,35 @@ import { SignOutDialog } from "@/features/auth/components/sign-out-dialog"
 // 采购中心不展示模板账号照片，侧栏统一用姓名缩写，避免把演示头像带进业务页。
 
 /** 采购中心只改侧栏可见账号，不动模板共享的 USER 数据（其它页面仍按原契约取数）。 */
-export const DISPLAY_USER = {
-  name: "管理员",
-  subtitle: "采购中心管理员",
-  initials: "GL",
-} as const
+export type ShellUser = {
+  name?: string | null
+  username?: string | null
+  role?: string | null
+}
+
+/** 姓名缩写：多段取各段首字母；纯 ASCII 取前两位；中文姓名取首字（不引拼音库）。 */
+export function initialsOf(name: string): string {
+  const trimmed = name.trim()
+  if (!trimmed) return "账"
+  const parts = trimmed.split(/\s+/).filter(Boolean)
+  if (parts.length > 1) {
+    return parts
+      .slice(0, 2)
+      .map((part) => Array.from(part)[0] ?? "")
+      .join("")
+      .toUpperCase()
+  }
+  if (/^[\x21-\x7e]+$/.test(trimmed)) return trimmed.slice(0, 2).toUpperCase()
+  return Array.from(trimmed)[0] ?? "账"
+}
+
+/** 侧栏/手机导航的账号展示：真实姓名（缺省退回登录账号）＋角色副标题。 */
+export function displayUser(user?: ShellUser | null) {
+  const name = (user?.name || user?.username || "").trim() || "账户"
+  const subtitle =
+    user?.role === "admin" ? "采购中心管理员" : "采购中心用户"
+  return { name, subtitle, initials: initialsOf(name) }
+}
 
 const ACCOUNT_MENU_GROUPS: { label: string; tabs: ProfileDialogTab[] }[] = [
   { label: "账户", tabs: ["profile", "preferences"] },
@@ -78,15 +102,16 @@ function tabsOf(values: ProfileDialogTab[]) {
   return PROFILE_DIALOG_TABS.filter((tab) => values.includes(tab.value))
 }
 
-function UserMenuHeader() {
+function UserMenuHeader({ user }: { user?: ShellUser | null }) {
+  const view = displayUser(user)
   return (
     <DropdownMenuLabel className="flex items-center gap-2.5 py-2">
       <Avatar className="size-8">
-        <AvatarFallback>{DISPLAY_USER.initials}</AvatarFallback>
+        <AvatarFallback>{view.initials}</AvatarFallback>
       </Avatar>
       <div className="flex min-w-0 flex-col">
         <span className="text-sm font-semibold text-foreground">
-          {DISPLAY_USER.name}
+          {view.name}
         </span>
         <span className="truncate text-xs font-normal text-muted-foreground">
           {ACCOUNT_SUMMARY.workspace}
@@ -97,10 +122,12 @@ function UserMenuHeader() {
 }
 
 function UserMenuContent({
+  user,
   onOpenSettings,
   onOpenChangePassword,
   onSignOut,
 }: {
+  user?: ShellUser | null
   onOpenSettings: (tab: ProfileDialogTab) => void
   onOpenChangePassword: () => void
   onSignOut: () => void
@@ -116,7 +143,7 @@ function UserMenuContent({
       data-account-menu=""
     >
       <DropdownMenuGroup>
-        <UserMenuHeader />
+        <UserMenuHeader user={user} />
       </DropdownMenuGroup>
       {ACCOUNT_MENU_GROUPS.map((group) => (
         <Fragment key={group.label}>
@@ -167,11 +194,12 @@ function UserMenuContent({
   )
 }
 
-export function NavUser() {
+export function NavUser({ user = null }: { user?: ShellUser | null }) {
   const [signOutOpen, setSignOutOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsTab, setSettingsTab] = useState<ProfileDialogTab>("profile")
+  const view = displayUser(user)
 
   const openSettings = (tab: ProfileDialogTab) => {
     setSettingsTab(tab)
@@ -188,15 +216,15 @@ export function NavUser() {
           >
             <Avatar className="size-7 transition-[margin] duration-300 ease-in-out in-data-[state=collapsed]:mx-0.5!">
               <AvatarFallback className="text-xs">
-                {DISPLAY_USER.initials}
+                {view.initials}
               </AvatarFallback>
             </Avatar>
             <div className="grid min-w-0 flex-1 text-left leading-tight">
               <span className="truncate text-sm font-semibold">
-                {DISPLAY_USER.name}
+                {view.name}
               </span>
               <span className="truncate text-xs text-muted-foreground">
-                {DISPLAY_USER.subtitle}
+                {view.subtitle}
               </span>
             </div>
             <ChevronsUpDownIcon
@@ -206,6 +234,7 @@ export function NavUser() {
           </DropdownMenuTrigger>
 
           <UserMenuContent
+            user={user}
             onOpenSettings={openSettings}
             onOpenChangePassword={() => setPasswordOpen(true)}
             onSignOut={() => setSignOutOpen(true)}

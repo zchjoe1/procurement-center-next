@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { SignOutDialog } from "@/features/auth/components/sign-out-dialog"
 
 import { isActiveHref, NAV_GROUPS } from "./data"
-import { DISPLAY_USER } from "./nav-user"
+import { displayUser, type ShellUser } from "./nav-user"
 import { NotificationsMenu } from "./notifications-menu"
 import { SearchMenu } from "./search-menu"
 
@@ -26,7 +26,13 @@ function groupsFor(role?: string | null) {
   })).filter((group) => group.items.length > 0)
 }
 
-export function MobileNav({ role = null }: { role?: string | null }) {
+export function MobileNav({
+  role = null,
+  user = null,
+}: {
+  role?: string | null
+  user?: ShellUser | null
+}) {
   const pathname = usePathname()
   const reduce = useReducedMotion()
   const [open, setOpen] = useState(false)
@@ -34,6 +40,7 @@ export function MobileNav({ role = null }: { role?: string | null }) {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const groups = groupsFor(role)
+  const view = displayUser(user)
 
   useEffect(() => {
     if (!open) return
@@ -169,11 +176,11 @@ export function MobileNav({ role = null }: { role?: string | null }) {
           <div className="flex min-w-0 items-center gap-2.5">
             <Avatar className="size-8">
               <AvatarFallback className="text-xs">
-                {DISPLAY_USER.initials}
+                {view.initials}
               </AvatarFallback>
             </Avatar>
             <span className="truncate text-sm font-semibold text-foreground">
-              {DISPLAY_USER.name}
+              {view.name}
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-2">

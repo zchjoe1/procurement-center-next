@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 
-import { SESSION_ROLE_HEADER } from "@/lib/session-header"
+import {
+  SESSION_NAME_HEADER,
+  SESSION_ROLE_HEADER,
+  SESSION_USERNAME_HEADER,
+  SESSION_HEADERS,
+} from "@/lib/session-header"
 
 /**
  * 登录守卫（Next 16 的 proxy，即旧 middleware）。
@@ -30,17 +35,29 @@ const STATIC_ASSET_RE =
  */
 const SESSION_CACHE_TTL_MS = 15_000
 const SESSION_CACHE_MAX = 500
-type SessionCacheEntry = { role?: string; expiresAt: number }
+type SessionProfile = {
+  role?: string | null
+  name?: string
+  username?: string
+}
+type SessionCacheEntry = SessionProfile & { expiresAt: number }
 const sessionCache = new Map<string, SessionCacheEntry>()
 
 /**
- * 放行并把（已验过的）角色写进下游请求头。
- * ⛔ 先删掉客户端自带的同名头，防伪造管理员角色骗过导航过滤。
+ * 放行并把（已验过的）角色与账号显示信息写进下游请求头。
+ * ⛔ 先删掉客户端自带的同名头，防伪造管理员角色/用户名骗过导航过滤与侧栏显示。
+ * 姓名/账号可能含中文：HTTP 头只能放 ASCII，按 encodeURIComponent 编码。
  */
-function passThrough(request: NextRequest, role?: string | null) {
+function passThrough(request: NextRequest, profile?: SessionProfile) {
   const headers = new Headers(request.headers)
-  headers.delete(SESSION_ROLE_HEADER)
-  if (role) headers.set(SESSION_ROLE_HEADER, role)
+  for (const name of SESSION_HEADERS) headers.delete(name)
+  if (profile?.role) headers.set(SESSION_ROLE_HEADER, profile.role)
+  if (profile?.name) {
+    headers.set(SESSION_NAME_HEADER, encodeURIComponent(profile.name))
+  }
+  if (profile?.username) {
+    headers.set(SESSION_USERNAME_HEADER, encodeURIComponent(profile.username))
+  }
   return NextResponse.next({ request: { headers } })
 }
 
@@ -64,19 +81,31 @@ export async function proxy(request: NextRequest) {
     const cookie = request.headers.get("cookie") ?? ""
     const now = Date.now()
     const cached = cookie ? sessionCache.get(cookie) : undefined
-    let payload: { ok?: boolean; role?: string }
+    let payload: {
+      ok?: boolean
+      role?: string | null
+      name?: string
+      username?: string
+    }
     if (cached && cached.expiresAt > now) {
-      payload = { ok: true, role: cached.role }
+      payload = {
+        ok: true,
+        role: cached.role,
+        name: cached.name,
+        username: cached.username,
+      }
     } else {
       const me = await fetch(new URL("/api/auth/me", request.url), {
         headers: { cookie },
         cache: "no-store",
       })
-      payload = (await me.json()) as { ok?: boolean; role?: string }
+      payload = (await me.json()) as typeof payload
       if (payload.ok && cookie) {
         if (sessionCache.size >= SESSION_CACHE_MAX) sessionCache.clear()
         sessionCache.set(cookie, {
           role: payload.role,
+          name: payload.name,
+          username: payload.username,
           expiresAt: now + SESSION_CACHE_TTL_MS,
         })
       }
@@ -94,7 +123,11 @@ export async function proxy(request: NextRequest) {
         home.searchParams.set("denied", "admin")
         return NextResponse.redirect(home)
       }
-      return passThrough(request, payload.role ?? null)
+      return passThrough(request, {
+        role: payload.role,
+        name: payload.name,
+        username: payload.username,
+      })
     }
   } catch {
     // 校验失败按未登录处理。

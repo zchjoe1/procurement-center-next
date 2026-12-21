@@ -1,9 +1,6 @@
 import type { Metadata } from "next"
-import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeftIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
 import { StandardDetailView } from "@/features/standards-detail/standard-detail"
 import { getStandardDetail } from "@/lib/standards-data"
 
@@ -34,23 +31,7 @@ export default async function StandardDetailPage({ params }: PageProps) {
 
   return (
     <div className="flex w-full flex-1 flex-col items-start gap-3">
-      <BackLink />
       <StandardDetailView detail={detail} />
     </div>
-  )
-}
-
-function BackLink() {
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="-ml-2 text-muted-foreground"
-      nativeButton={false}
-      render={<Link href="/ledger/standards" />}
-    >
-      <ArrowLeftIcon aria-hidden="true" />
-      返回标准知识库
-    </Button>
   )
 }

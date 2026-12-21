@@ -113,7 +113,11 @@ const materialName = text(form, "material_name")
   const subcategory =
     values.subcategory || matchSubcategory(materialName, inventoryRows)
 
+  // 上传时间：standard_doc 记完整 ISO；标准记录 updated_at 与老数据同口径只写日期 YYYY-MM-DD（按北京时间取日）。
   const now = new Date().toISOString()
+  const nowDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai",
+  }).format(new Date())
   const force = /^(1|true|yes)$/i.test(text(form, "force"))
   const forceReplace = Number(text(form, "force_replace")) || 0
 
@@ -199,7 +203,7 @@ const materialName = text(form, "material_name")
     patch.materialName = materialName
     patch.category = category
     patch.subcategory = subcategory
-    patch.updatedAt = now
+    patch.updatedAt = nowDate
     if (docId !== null) patch.docId = docId
     await prisma.materialStandard.update({
       where: { id: duplicate.id },
@@ -227,7 +231,7 @@ const materialName = text(form, "material_name")
       }
       await prisma.materialStandard.update({
         where: { id: old.id },
-        data: { status: "superseded", updatedAt: now },
+        data: { status: "superseded", updatedAt: nowDate },
       })
     }
   }
@@ -257,7 +261,7 @@ const materialName = text(form, "material_name")
       const existingMark = `【补充来源：${standardNo || "补充件"}`
       const remark = sameMaterial.remark.includes(existingMark)
         ? sameMaterial.remark
-        : [sameMaterial.remark, `【补充来源：${standardNo || "补充件"}｜${now.slice(0, 10)}】`]
+        : [sameMaterial.remark, `【补充来源：${standardNo || "补充件"}｜${nowDate}】`]
             .filter(Boolean)
             .join("\n")
       await prisma.materialStandard.update({
@@ -268,7 +272,7 @@ const materialName = text(form, "material_name")
           remark,
           applicableScope: values.applicable_scope || sameMaterial.applicableScope,
           docId: sameMaterial.docId ?? docId,
-          updatedAt: now,
+          updatedAt: nowDate,
         },
       })
       return reply({ ok: true, id: sameMaterial.id, merged: true })
@@ -287,7 +291,7 @@ const materialName = text(form, "material_name")
       status: "active",
       replaces: values.replaces,
       effectiveDate: values.effective_date,
-      updatedAt: now,
+      updatedAt: nowDate,
       applicableScope: values.applicable_scope,
       remark: values.remark,
       mechanical: values.mechanical,

@@ -56,7 +56,7 @@ export const metadata: Metadata = {
       },
     ],
   },
-  // iOS 全屏 standalone：默认状态栏（不透明，内容不被状态栏压住；新栈未做 safe-area 顶距）。
+  // iOS 全屏 standalone：状态栏不透明；内容顶部安全区由 app-header / 侧栏用 env(safe-area-inset-top) 让开。
   appleWebApp: {
     capable: true,
     title: "采购中心",

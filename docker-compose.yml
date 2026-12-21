@@ -5,6 +5,7 @@ name: pcn-next
 services:
   web:
     image: zchjoe/pcn-web:${TAG:-latest}
+    container_name: pcn-next
     restart: unless-stopped
     network_mode: host
     env_file: .env.deploy

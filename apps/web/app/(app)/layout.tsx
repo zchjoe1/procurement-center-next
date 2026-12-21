@@ -5,8 +5,8 @@ import {
   isSidebarOpen,
   SIDEBAR_STATE_COOKIE,
 } from "@/components/app-shell/sidebar-state"
-import { SESSION_ROLE_HEADER } from "@/lib/session-header"
-import { getSessionRole, SESSION_COOKIE } from "@/lib/auth"
+import { readSessionProfile } from "@/lib/session-header"
+import { getSessionUser, SESSION_COOKIE } from "@/lib/auth"
 
 // The shell mounts once, here, so the sidebar and its collapsed state survive
 // navigation between Margin's pages. Every route in this group renders in its
@@ -27,15 +27,37 @@ export default async function AppLayout({
   const defaultOpen = isSidebarOpen(
     cookieStore.get(SIDEBAR_STATE_COOKIE)?.value
   )
-  // 导航按角色过滤：proxy 已在本请求验过会话并把角色放进内部请求头，
-  // 这里直接读，不再查第二次库；无头时（如未走 proxy 的调用）才回退查会话。
+  // 导航按角色过滤、侧栏显示真实登录者：proxy 已在本请求验过会话并把角色与
+  // 姓名/账号放进内部请求头，这里直接读，不再查第二次库；无头时（如未走 proxy
+  // 的调用）才回退查会话。
   const requestHeaders = await headers()
-  const role =
-    requestHeaders.get(SESSION_ROLE_HEADER) ||
-    (await getSessionRole(cookieStore.get(SESSION_COOKIE)?.value))
+  const fromProxy = readSessionProfile((name) => requestHeaders.get(name))
+  let sessionUser: { name: string; username: string; role: string } | null = null
+  if (fromProxy.role || fromProxy.name || fromProxy.username) {
+    sessionUser = {
+      name: fromProxy.name,
+      username: fromProxy.username,
+      role: fromProxy.role ?? "",
+    }
+  } else {
+    const fallback = await getSessionUser(cookieStore.get(SESSION_COOKIE)?.value)
+    if (fallback) {
+      sessionUser = {
+        name: fallback.name,
+        username: fallback.username,
+        role: fallback.role,
+      }
+    }
+  }
+  const role = sessionUser?.role || null
 
   return (
-    <AppShell defaultOpen={defaultOpen} role={role} actions={actions}>
+    <AppShell
+      defaultOpen={defaultOpen}
+      role={role}
+      user={sessionUser}
+      actions={actions}
+    >
       {children}
     </AppShell>
   )

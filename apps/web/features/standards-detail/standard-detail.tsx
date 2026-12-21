@@ -1,6 +1,8 @@
 "use client"
 
+import Link from "next/link"
 import {
+  ArrowLeftIcon,
   BookOpenIcon,
   CircleCheckIcon,
   CircleDotIcon,
@@ -15,6 +17,7 @@ import {
 import { Stats } from "@/components/blocks/stats-12/stats"
 import { type CardData } from "@/components/blocks/stats-12/data"
 import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Empty,
   EmptyDescription,
@@ -31,7 +34,11 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-import { type SpecTable, type StandardDetail } from "./data"
+import {
+  parseOtherIndicators,
+  type SpecTable,
+  type StandardDetail,
+} from "./data"
 import { PreviewCard } from "./preview-card"
 import { StandardWriteActions } from "./standard-write-actions"
 
@@ -41,6 +48,9 @@ import { StandardWriteActions } from "./standard-write-actions"
  */
 
 /** comparison-1 的分组表格语言：sticky 首列 + 横向可滚，指标按列、牌号按行。用 ui/table 基础件。 */
+const SPEC_COL_MIN_PX = 108
+const SPEC_GRADE_COL_PX = 160
+
 function SpecMatrix({ table }: { table: SpecTable }) {
   if (table.columns.length === 0) {
     return (
@@ -55,54 +65,74 @@ function SpecMatrix({ table }: { table: SpecTable }) {
       </Empty>
     )
   }
+  // 单牌号标准（grade 全空）不占牌号列，否则 9 列成分被压进剩余宽度互相挤压；
+  // 列多时按「每列最小宽 + sticky 牌号列」撑开，外层横向滚动（同 comparison-1 原版）。
+  const hasGrade = table.rows.some((row) => row.grade.trim() !== "")
+  const minWidth =
+    (hasGrade ? SPEC_GRADE_COL_PX : 0) + table.columns.length * SPEC_COL_MIN_PX
   return (
-    <Table className="min-w-[36rem] table-fixed border-t border-border text-sm">
-      <colgroup>
-        <col className="w-40" />
-        {table.columns.map((column) => (
-          <col key={column} />
-        ))}
-      </colgroup>
-      <TableHeader>
-        <TableRow className="border-border hover:bg-transparent">
-          <TableHead
-            scope="col"
-            className="sticky left-0 z-20 h-auto bg-muted px-4 py-2 text-left font-medium after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-border after:content-['']"
-          >
-            牌号
-          </TableHead>
+    <div className="w-full overflow-x-auto">
+      <Table
+        className="table-fixed border-t border-border text-sm"
+        style={{ minWidth }}
+      >
+        <colgroup>
+          {hasGrade ? <col className="w-40" /> : null}
           {table.columns.map((column) => (
-            <TableHead
-              key={column}
-              scope="col"
-              className="h-auto border-l border-border px-4 py-2 text-right font-medium"
-            >
-              {column}
-            </TableHead>
+            <col key={column} />
           ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {table.rows.map((row, index) => (
-          <TableRow key={`${row.grade}-${index}`} className="border-border">
-            <TableHead
-              scope="row"
-              className="sticky left-0 z-20 h-auto bg-background px-4 py-2 text-left font-medium after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-border after:content-['']"
-            >
-              {row.grade || "—"}
-            </TableHead>
-            {row.values.map((value, valueIndex) => (
-              <TableCell
-                key={valueIndex}
-                className="border-l border-border px-4 py-2 text-right tabular-nums"
+        </colgroup>
+        <TableHeader>
+          <TableRow className="border-border hover:bg-transparent">
+            {hasGrade ? (
+              <TableHead
+                scope="col"
+                className="sticky left-0 z-20 h-auto bg-muted px-4 py-2 text-left font-medium after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-border after:content-['']"
               >
-                {value || "—"}
-              </TableCell>
+                牌号
+              </TableHead>
+            ) : null}
+            {table.columns.map((column, columnIndex) => (
+              <TableHead
+                key={column}
+                scope="col"
+                className={
+                  "h-auto border-l border-border px-4 py-2 text-right font-medium whitespace-nowrap" +
+                  (!hasGrade && columnIndex === 0 ? " border-l-0" : "")
+                }
+              >
+                {column}
+              </TableHead>
             ))}
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {table.rows.map((row, index) => (
+            <TableRow key={`${row.grade}-${index}`} className="border-border">
+              {hasGrade ? (
+                <TableHead
+                  scope="row"
+                  className="sticky left-0 z-20 h-auto bg-background px-4 py-2 text-left font-medium after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-border after:content-['']"
+                >
+                  {row.grade || "—"}
+                </TableHead>
+              ) : null}
+              {row.values.map((value, valueIndex) => (
+                <TableCell
+                  key={valueIndex}
+                  className={
+                    "border-l border-border px-4 py-2 text-right whitespace-nowrap tabular-nums" +
+                    (!hasGrade && valueIndex === 0 ? " border-l-0" : "")
+                  }
+                >
+                  {value || "—"}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   )
 }
 
@@ -155,11 +185,24 @@ export function StandardDetailView({ detail }: { detail: StandardDetail }) {
     },
   ]
 
+  const otherItems = parseOtherIndicators(detail.otherIndicators)
+  const otherIndicatorsValue = otherItems ? (
+    <span className="flex flex-col gap-1">
+      {otherItems.map((item, index) => (
+        <span key={`${item.name}-${index}`}>
+          {item.name}：{item.cond}
+        </span>
+      ))}
+    </span>
+  ) : (
+    detail.otherIndicators || "无此项要求"
+  )
+
   const extraRows: InfoRowItem[] = [
     { label: "机械性能", value: detail.mechanical || "无此项要求" },
     { label: "公差", value: detail.tolerance || "无此项要求" },
     { label: "尺寸", value: detail.dimension || "无此项要求" },
-    { label: "其他指标", value: detail.otherIndicators || "无此项要求" },
+    { label: "其他指标", value: otherIndicatorsValue },
   ]
 
   const isActive = detail.status === "active"
@@ -237,7 +280,20 @@ export function StandardDetailView({ detail }: { detail: StandardDetail }) {
 
   return (
     <div className="@container flex w-full flex-col gap-4 px-1 py-2">
-      <StandardWriteActions detail={detail} />
+      {/* 右上角操作区（同老项目详情页头部：返回在左、编辑/删除在右） */}
+      <div className="flex w-full items-center justify-end gap-2 px-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground"
+          nativeButton={false}
+          render={<Link href="/ledger/standards" />}
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+          返回标准知识库
+        </Button>
+        <StandardWriteActions detail={detail} />
+      </div>
       <Stats cards={cards} />
 
       <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-3">

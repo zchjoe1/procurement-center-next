@@ -74,10 +74,18 @@ export async function GET(
   const search = new URL(request.url).searchParams
 
   try {
+    // 台账按工号分权：所有人都须绑定 NC 工号；未绑 ⇒ 空集 + needBind（管理员不例外）。
+    const user = await currentUser(request)
+    if (!user) return jsonFail("未登录", 401)
+    const person = String(user.ncPerson || "").trim()
+    const needBind = !person
+
     // ---- 附件文件本体（预览 / 下载）----
     if (path[0] === "attachments" && path[1] === "file") {
+      if (needBind) return jsonFail("尚未绑定 NC 工号", 403)
       const id = Number(search.get("id") || 0)
-      const file = await resolveLedgerAttachment(id)
+      // 附件归属校验在 resolve 里按单据与工号同口径判定，非本人经手返 null。
+      const file = await resolveLedgerAttachment(id, person)
       if (!file) return jsonFail("附件不存在", 404)
       if (!file.exists) {
         return jsonFail("原件文件不在本机数据卷（迁移时未拷贝历史附件），可重新上传", 404)
@@ -97,31 +105,40 @@ export async function GET(
       case "summary": {
         // 注意：month 为空串时按「全期间」算，与列表的搜索态口径一致
         const month = search.get("month") || undefined
-        return NextResponse.json(await ledgerSummary(month), { headers: NO_STORE })
+        const summary = await ledgerSummary(month, person)
+        return NextResponse.json(
+          { ...summary, needBind },
+          { headers: NO_STORE }
+        )
       }
-      case "contracts":
-        return NextResponse.json(await ledgerContracts(pickQuery(search)), {
-          headers: NO_STORE,
-        })
-      case "invoices":
-        return NextResponse.json(await ledgerInvoices(pickQuery(search)), {
-          headers: NO_STORE,
-        })
+      case "contracts": {
+        const list = await ledgerContracts(pickQuery(search), person)
+        return NextResponse.json({ ...list, needBind }, { headers: NO_STORE })
+      }
+      case "invoices": {
+        const list = await ledgerInvoices(pickQuery(search), person)
+        return NextResponse.json({ ...list, needBind }, { headers: NO_STORE })
+      }
       case "attachments": {
         const kind = normAttachKind(search.get("kind"))
         const billcode = (search.get("billcode") || "").trim()
         if (!billcode) return jsonFail("缺少单据号", 400)
-        const order = await findOrderForAttach(kind, billcode)
+        if (needBind) {
+          return jsonOk({ kind, billcode, rows: [], needBind: true })
+        }
+        const order = await findOrderForAttach(kind, billcode, person)
         if (!order) return jsonFail("找不到这条单据", 404)
         return jsonOk({
           kind,
           billcode,
+          needBind: false,
           rows: await listLedgerAttachments(kind, billcode),
         })
       }
       case "export": {
+        if (needBind) return jsonFail("尚未绑定 NC 工号，无法导出台账", 403)
         const kind: ExportKind = search.get("kind") === "invoice" ? "invoice" : "contract"
-        const csv = await exportLedgerCsv(kind, pickQuery(search))
+        const csv = await exportLedgerCsv(kind, pickQuery(search), person)
         const ymd = localYmd()
         const en = (kind === "invoice" ? "invoices_" : "contracts_") + ymd + ".csv"
         const cn = (kind === "invoice" ? "发票台账_" : "合同台账_") + ymd + ".csv"
@@ -154,6 +171,7 @@ export async function POST(
   try {
     const user = await currentUser(request)
     if (!user) return jsonFail("未登录", 401)
+    const person = String(user.ncPerson || "").trim()
 
     // ---- 手动触发台账同步（登录即可，老系统同口径）----
     if (path[0] === "sync") {
@@ -169,12 +187,15 @@ export async function POST(
       if (!ledgerWritesEnabled()) {
         return jsonFail("台账写操作尚未开启（需设置 ALLOW_LEDGER_WRITES=1）", 503)
       }
+      // 未绑工号看不到台账，自然也不应能传/删附件。
+      if (!person) return jsonFail("尚未绑定 NC 工号", 403)
 
       if (path[1] === "remove") {
         const body = (await request.json().catch(() => ({}))) as { id?: number | string }
         const result = await removeLedgerAttachment(Number(body.id), {
           userId: user.id,
           isAdmin: user.role === "admin",
+          person,
         })
         if (!result.ok) {
           return jsonFail(result.message || "删除失败", result.forbidden ? 403 : 404)
@@ -209,13 +230,14 @@ export async function POST(
       if (file.size <= 0) return jsonFail("文件为空", 400)
       if (file.size > 30 * 1024 * 1024) return jsonFail("单个文件不能超过 30MB", 413)
 
-      const order = await findOrderForAttach(kind, billcode)
+      const order = await findOrderForAttach(kind, billcode, person)
       if (!order) return jsonFail("找不到这条单据", 404)
 
       const buf = Buffer.from(await file.arrayBuffer())
       const result = await saveLedgerAttachment({
         kind,
         billcode,
+        person,
         filename: file.name || "原件",
         buf,
         contentType: file.type,

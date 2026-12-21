@@ -61,6 +61,37 @@ export type ListQuery = {
   dir?: string
 }
 
+/**
+ * 台账按工号分权（老栈 2026-10-13 口径，2026-12-21 恢复到新栈）：
+ *  - 所有人都必须绑定 NC 工号（users.nc_person）才能读台账，管理员不例外；
+ *  - 只看见自己经手的：合同按制单人（maker_code/name/pk），发票按业务员（biz_code/name/pk）。
+ * ⛔ person 为空串时不能直接拼等值条件：会匹配到经办人字段为空的行（发票 72 条 biz_code 空）
+ *    变相看到别人的单据 —— 调用方必须先拦 needBind，这里再兜底返回空集。
+ */
+function cleanPerson(person: string): string {
+  return String(person ?? "").trim()
+}
+
+function contractPersonWhere(person: string): Prisma.LedgerContractWhereInput {
+  return {
+    OR: [
+      { makerCode: person },
+      { makerName: person },
+      { makerPk: person },
+    ],
+  }
+}
+
+function invoicePersonWhere(person: string): Prisma.LedgerInvoiceWhereInput {
+  return {
+    OR: [
+      { bizCode: person },
+      { bizName: person },
+      { bizPk: person },
+    ],
+  }
+}
+
 /** 库里真实存在的会计期间（升序）—— 前端默认停在最后一个。 */
 export async function ledgerMonths(): Promise<string[]> {
   // 合同与发票的期间并集：两边都有 2015-09 起的数据，但某月可能只在一本账里出现。
@@ -80,7 +111,9 @@ export async function ledgerMonths(): Promise<string[]> {
  * ⛔ 这个口径永远是全期间，不随 `month` 变 —— 图表是「看走势」的，
  *    跟着选中月缩成一个月就变成一根柱子，没有意义。
  */
-export async function ledgerMonthly() {
+export async function ledgerMonthly(person: string) {
+  const p = cleanPerson(person)
+  if (!p) return []
   const rows = await prisma.$queryRawUnsafe<
     {
       month: string
@@ -97,13 +130,25 @@ export async function ledgerMonthly() {
             SUM(i_amt) AS i_amt
        FROM (
               SELECT month, COUNT(*) AS c_n, SUM(amount_cents) AS c_amt, 0 AS i_n, 0 AS i_amt
-                FROM ledger_contract WHERE month <> '' GROUP BY month
+                FROM ledger_contract
+               WHERE month <> ''
+                 AND (maker_code = ? OR maker_name = ? OR maker_pk = ?)
+               GROUP BY month
               UNION ALL
               SELECT month, 0 AS c_n, 0 AS c_amt, COUNT(*) AS i_n, SUM(amount_cents) AS i_amt
-                FROM ledger_invoice WHERE month <> '' GROUP BY month
+                FROM ledger_invoice
+               WHERE month <> ''
+                 AND (biz_code = ? OR biz_name = ? OR biz_pk = ?)
+               GROUP BY month
              )
       GROUP BY month
-      ORDER BY month`
+      ORDER BY month`,
+    p,
+    p,
+    p,
+    p,
+    p,
+    p
   )
 
   return rows.map((row) => ({
@@ -121,17 +166,30 @@ export async function ledgerMonthly() {
  * ⛔ 只按**开票**排，不拿合同额算 —— 两个来源的供应商名不同源
  *    （发票 634 个名字 / 供应商档案 269 家，同名率有限），混排会误导。
  */
-export async function ledgerTopSuppliers(month?: string, limit = 6) {
+export async function ledgerTopSuppliers(
+  month: string | undefined,
+  person: string,
+  limit = 6
+) {
+  const p = cleanPerson(person)
+  if (!p) return []
+  const conds = ["(biz_code = ? OR biz_name = ? OR biz_pk = ?)"]
+  const args: (string | number)[] = [p, p, p]
+  if (month) {
+    conds.unshift("month = ?")
+    args.unshift(month)
+  }
+  args.push(limit)
   const rows = await prisma.$queryRawUnsafe<
     { name: string; cents: number | bigint; n: number | bigint }[]
   >(
     `SELECT supplier_name AS name, SUM(amount_cents) AS cents, COUNT(*) AS n
        FROM ledger_invoice
-      ${month ? "WHERE month = ?" : ""}
+      WHERE ${conds.join(" AND ")}
       GROUP BY supplier_name
       ORDER BY cents DESC
       LIMIT ?`,
-    ...(month ? [month, limit] : [limit])
+    ...args
   )
 
   return rows.map((row) => ({
@@ -147,29 +205,49 @@ export async function ledgerTopSuppliers(month?: string, limit = 6) {
  * ⛔ 必须与列表同口径：传了 month 就只统计该月，不传（搜索态）就是全期间。
  *    老版踩过「表上是 11 月、卡上算全年」的坑，这里是同一个约束。
  */
-export async function ledgerSummary(month?: string) {
-  const where = month ? { month } : {}
+export async function ledgerSummary(month: string | undefined, person: string) {
+  const p = cleanPerson(person)
+  if (!p) {
+    return {
+      scope: month || "",
+      months: await ledgerMonths(),
+      contracts: { n: 0, amountCents: 0 },
+      invoices: { n: 0, amountCents: 0 },
+      contractByStatus: [],
+      monthly: [],
+      topSuppliers: [],
+    }
+  }
+  const base = month ? { month } : {}
+  const contractWhere: Prisma.LedgerContractWhereInput = {
+    ...base,
+    AND: [contractPersonWhere(p)],
+  }
+  const invoiceWhere: Prisma.LedgerInvoiceWhereInput = {
+    ...base,
+    AND: [invoicePersonWhere(p)],
+  }
 
   const [contractAgg, invoiceAgg, byStatus, months, monthly, suppliers] =
     await Promise.all([
       prisma.ledgerContract.aggregate({
-        where,
+        where: contractWhere,
         _count: true,
         _sum: { amountCents: true },
       }),
       prisma.ledgerInvoice.aggregate({
-        where,
+        where: invoiceWhere,
         _count: true,
         _sum: { amountCents: true },
       }),
       prisma.ledgerContract.groupBy({
         by: ["statusCode"],
-        where,
+        where: contractWhere,
         _count: true,
       }),
       ledgerMonths(),
-      ledgerMonthly(),
-      ledgerTopSuppliers(month),
+      ledgerMonthly(p),
+      ledgerTopSuppliers(month, p),
     ])
 
   return {
@@ -197,9 +275,13 @@ export async function ledgerSummary(month?: string) {
   }
 }
 
-/** 合同台账列表。 */
-export async function ledgerContracts(query: ListQuery) {
+/** 合同台账列表（只列当前登录人工号经手的）。 */
+export async function ledgerContracts(query: ListQuery, person: string) {
   const { page, skip, take } = pageArgs(query)
+  const p = cleanPerson(person)
+  if (!p) {
+    return { rows: [], total: 0, page, pageSize: take, pages: 1 }
+  }
   const where: Prisma.LedgerContractWhereInput = {
     ...(query.month ? { month: String(query.month) } : {}),
     ...(query.status ? { statusCode: String(query.status) } : {}),
@@ -212,6 +294,7 @@ export async function ledgerContracts(query: ListQuery) {
           ],
         }
       : {}),
+    AND: [contractPersonWhere(p)],
   }
   const orderBy = orderByFor(
     query,
@@ -254,9 +337,13 @@ export async function ledgerContracts(query: ListQuery) {
   }
 }
 
-/** 发票台账列表。 */
-export async function ledgerInvoices(query: ListQuery) {
+/** 发票台账列表（只列当前登录人工号经手的）。 */
+export async function ledgerInvoices(query: ListQuery, person: string) {
   const { page, skip, take } = pageArgs(query)
+  const p = cleanPerson(person)
+  if (!p) {
+    return { rows: [], total: 0, page, pageSize: take, pages: 1 }
+  }
   const where: Prisma.LedgerInvoiceWhereInput = {
     ...(query.month ? { month: String(query.month) } : {}),
     ...(query.status ? { statusCode: String(query.status) } : {}),
@@ -268,6 +355,7 @@ export async function ledgerInvoices(query: ListQuery) {
           ],
         }
       : {}),
+    AND: [invoicePersonWhere(p)],
   }
   const orderBy = orderByFor(
     query,

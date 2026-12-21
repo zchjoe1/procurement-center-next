@@ -99,16 +99,30 @@ function extFromMime(contentType: string | undefined): string {
 
 type OrderInfo = { month: string; baseName: string }
 
-/** 查单据归属月份与自动命名基名；找不到返回 null（调用方返 404）。 */
+/**
+ * 查单据归属月份与自动命名基名；找不到或不是当前登录人工号经手的返回 null。
+ * ⛔ 口径与台账列表同一套（合同看制单人 maker_*、发票看业务员 biz_*）：
+ *    否则会出现「列表看不到这单、却凭单号就能上传/查看附件」的越权缺口。
+ *    person 为空（未绑工号）一律 null —— 不能放空串去匹配经办人字段为空的行。
+ */
 export async function findOrderForAttach(
   kind: LedgerAttachKind,
-  billcode: string
+  billcode: string,
+  person: string
 ): Promise<OrderInfo | null> {
   const code = String(billcode || "").trim()
-  if (!code) return null
+  const p = String(person || "").trim()
+  if (!code || !p) return null
   if (kind === "invoice") {
     const row = await prisma.ledgerInvoice.findFirst({
-      where: { billcode: code },
+      where: {
+        billcode: code,
+        OR: [
+          { bizCode: p },
+          { bizName: p },
+          { bizPk: p },
+        ],
+      },
       select: { supplierName: true, billdate: true, amountCents: true, month: true },
     })
     if (!row) return null
@@ -120,7 +134,14 @@ export async function findOrderForAttach(
     return { month: monthOfRow(row.month, row.billdate), baseName }
   }
   const row = await prisma.ledgerContract.findFirst({
-    where: { billcode: code },
+    where: {
+      billcode: code,
+      OR: [
+        { makerCode: p },
+        { makerName: p },
+        { makerPk: p },
+      ],
+    },
     select: { vendorName: true, name: true, makedate: true, month: true },
   })
   if (!row) return null
@@ -174,6 +195,8 @@ export async function listLedgerAttachments(
 export type SaveAttachmentInput = {
   kind: LedgerAttachKind
   billcode: string
+  /** 当前登录人的 NC 工号：只能给本人经手的单据归档。 */
+  person: string
   filename: string
   buf: Buffer
   contentType?: string
@@ -193,7 +216,9 @@ export async function saveLedgerAttachment(
 ): Promise<SaveAttachmentResult> {
   const kind = normAttachKind(input.kind)
   const billcode = String(input.billcode || "").trim()
+  const person = String(input.person || "").trim()
   if (!billcode) return { ok: false, message: "缺少单据号" }
+  if (!person) return { ok: false, message: "尚未绑定 NC 工号" }
   const buf = input.buf
   if (!buf || !buf.length) return { ok: false, message: "文件为空" }
   if (buf.length > LEDGER_ATTACH_MAX_BYTES) {
@@ -214,6 +239,9 @@ export async function saveLedgerAttachment(
   if (!sig.ok) return { ok: false, message: sig.message || "文件内容与扩展名不符" }
 
   const sha256 = createHash("sha256").update(buf).digest("hex")
+  // ⛔ 先校验单据是不是自己经手的，再做幂等去重：否则凭单号+文件内容即可探出别人的附件 id。
+  const order = await findOrderForAttach(kind, billcode, person)
+  if (!order) return { ok: false, message: "找不到这条单据" }
   const dup = await prisma.ledgerAttachment.findFirst({
     where: { kind, billcode, sha256 },
     select: { id: true },
@@ -222,8 +250,6 @@ export async function saveLedgerAttachment(
     return { ok: true, dup: true, id: dup.id, rel: "", month: "", message: "该文件已在归档中，无需重复上传" }
   }
 
-  const order = await findOrderForAttach(kind, billcode)
-  if (!order) return { ok: false, message: "找不到这条单据" }
   const month = order.month || "unknown"
 
   const subDir = path.join("ledger", KIND_DIR[kind], ...attachMonthSegs(month))
@@ -273,13 +299,26 @@ export async function saveLedgerAttachment(
   }
 }
 
-/** 删除附件（记录 + 文件）。普通用户只能删自己上传的，管理员可删任何来源。 */
+/** 删除附件（记录 + 文件）。普通用户只能删自己上传的，管理员可删任何来源；给了 person 还须单据属于该工号。 */
 export async function removeLedgerAttachment(
   id: number,
-  opts: { userId?: number | null; isAdmin?: boolean }
+  opts: { userId?: number | null; isAdmin?: boolean; person?: string }
 ): Promise<{ ok: boolean; id?: number; forbidden?: boolean; message?: string }> {
   const row = await prisma.ledgerAttachment.findUnique({ where: { id: Number(id) || 0 } })
   if (!row) return { ok: false, message: "附件不存在" }
+  if (opts.person !== undefined) {
+    const p = String(opts.person || "").trim()
+    const order =
+      p &&
+      (await findOrderForAttach(
+        normAttachKind(row.kind),
+        row.billcode,
+        p
+      ))
+    if (!order) {
+      return { ok: false, forbidden: true, message: "无权操作不是本人经手的单据附件" }
+    }
+  }
   if (!opts.isAdmin) {
     if (row.source !== "manual" || Number(row.uploaderId) !== Number(opts.userId || 0)) {
       return { ok: false, forbidden: true, message: "只能删除自己上传的附件" }
@@ -316,12 +355,24 @@ export type ResolvedAttachment = {
   exists: boolean
 }
 
-/** 按 id 找附件与磁盘路径；不存在返回 null。 */
+/**
+ * 按 id 找附件与磁盘路径；不存在或不属于该工号经手的单据返回 null。
+ * ⛔ 必须先过单据归属（与列表同一套 person 口径），未绑工号（空串）一律 null。
+ */
 export async function resolveLedgerAttachment(
-  id: number
+  id: number,
+  person: string
 ): Promise<ResolvedAttachment | null> {
+  const p = String(person || "").trim()
+  if (!p) return null
   const row = await prisma.ledgerAttachment.findUnique({ where: { id: Number(id) || 0 } })
   if (!row) return null
+  const order = await findOrderForAttach(
+    normAttachKind(row.kind),
+    row.billcode,
+    p
+  )
+  if (!order) return null
   let abs = ""
   try {
     abs = resolveRelPath(row.relPath)

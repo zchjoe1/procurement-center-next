@@ -83,21 +83,49 @@ export type LedgerPage<T> = {
  *    而卡片底下还写着那个月份。客户端不会自愈：ledger-view 的 firstRun
  *    会跳过首屏那次重新取数。
  */
-export async function getLedgerInitial() {
-  const overview = await ledgerSummary()
+export async function getLedgerInitial(ncPerson: string) {
+  const person = String(ncPerson || "").trim()
+  // 未绑 NC 工号 ⇒ 不给任何数据，页面显示绑定引导（管理员不例外）。
+  if (!person) {
+    return {
+      needBind: true as const,
+      summary: {
+        scope: "",
+        months: [],
+        contracts: { n: 0, amountCents: 0 },
+        invoices: { n: 0, amountCents: 0 },
+        contractByStatus: [],
+        monthly: [],
+        topSuppliers: [],
+      } satisfies LedgerSummary,
+      month: "",
+      contracts: {
+        rows: [],
+        total: 0,
+        page: 1,
+        pageSize: 50,
+        pages: 1,
+      } as LedgerPage<ContractRow>,
+    }
+  }
+  const overview = await ledgerSummary(undefined, person)
   const months = overview.months
   const month = months.length ? months[months.length - 1] : ""
 
   const [summary, contracts] = await Promise.all([
-    month ? ledgerSummary(month) : Promise.resolve(overview),
-    ledgerContracts({
-      page: "1",
-      pageSize: "50",
-      ...(month ? { month } : {}),
-    }),
+    month ? ledgerSummary(month, person) : Promise.resolve(overview),
+    ledgerContracts(
+      {
+        page: "1",
+        pageSize: "50",
+        ...(month ? { month } : {}),
+      },
+      person
+    ),
   ])
 
   return {
+    needBind: false as const,
     summary: summary as LedgerSummary,
     month,
     contracts: contracts as LedgerPage<ContractRow>,

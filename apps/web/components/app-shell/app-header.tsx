@@ -29,6 +29,7 @@ import { cn } from "cn"
 import { BRAND, findNavEntry } from "./data"
 import { Logo } from "./logo"
 import { MobileNav } from "./mobile-nav"
+import type { ShellUser } from "./nav-user"
 import { NotificationsMenu } from "./notifications-menu"
 import { SearchMenu } from "./search-menu"
 
@@ -61,9 +62,11 @@ import { SearchMenu } from "./search-menu"
 export function AppHeader({
   actions,
   role = null,
+  user = null,
 }: {
   actions?: ReactNode
   role?: string | null
+  user?: ShellUser | null
 }) {
   const pathname = usePathname()
   const entry = findNavEntry(pathname)
@@ -78,7 +81,7 @@ export function AppHeader({
       <div className="sticky top-0 z-30 shrink-0">
         {/* iOS PWA 全屏 standalone（viewport-fit=cover）下内容会伸到状态栏下：
             header 自身吃掉 safe-area 顶部安全区，sticky 时也保持在状态栏下方。 */}
-        <header className="relative flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 bg-background/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-sm md:h-12 md:pt-0 md:border-b md:border-border/60">
+        <header className="relative flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 bg-background/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-sm md:h-[calc(3rem+env(safe-area-inset-top))] md:border-b md:border-border/60">
           <Link
             href="/"
             aria-label={BRAND.product}
@@ -162,7 +165,7 @@ export function AppHeader({
               <SearchMenu />
               <NotificationsMenu />
             </div>
-            <MobileNav role={role} />
+            <MobileNav role={role} user={user} />
             <span data-header-end hidden />
           </div>
         </header>
