@@ -111,7 +111,6 @@ const PERIOD_SLICES = [
  */
 export function toKpiPeriods(analysis: PurchaseAnalysis) {
   const metricsByPeriod: Record<string, InventoryMetric[]> = {}
-  const summariesByPeriod: Record<string, string> = {}
 
   for (const period of PERIOD_SLICES) {
     const rows = analysis.trend.slice(-period.months)
@@ -188,14 +187,11 @@ export function toKpiPeriods(analysis: PurchaseAnalysis) {
       },
     ]
 
-    summariesByPeriod[period.value] =
-      `${analysis.year} 年最近 ${period.months} 个月 · 采购额 ${total.toLocaleString("zh-CN")} 万 · 明细 ${rowCount.toLocaleString("zh-CN")} 条`
   }
 
   return {
     periods: PERIOD_SLICES.map(({ value, label }) => ({ value, label })),
     metricsByPeriod,
-    summariesByPeriod,
   }
 }
 

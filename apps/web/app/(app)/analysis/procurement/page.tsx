@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 
 import { getNavItem } from "@/components/app-shell/data"
-import { Chart as Chart1 } from "@/components/blocks/chart-1/components/chart"
+import { Chart as Chart15 } from "@/components/blocks/chart-15/components/chart"
 import { Chart as Chart27 } from "@/components/blocks/chart-27/components/chart"
 import { Chart as Chart6 } from "@/components/blocks/chart-6/components/chart"
 import { TreasuryGridView as DataGrid2 } from "@/components/blocks/data-grid-expansion-2/components/data-grid-view"
@@ -78,9 +78,8 @@ export default async function PnlPage({
 
   return (
     <div className="flex w-full flex-1 flex-col items-start gap-4">
-      <Chart1
+      <Chart15
         {...toKpiPeriods(data)}
-        title="采购概览"
         footerExtra={<YearFilter years={data.years} year={data.year} />}
       />
 

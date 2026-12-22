@@ -1,12 +1,8 @@
-import type { ReactNode } from "react"
 import { Building2, Layers, ShieldCheck, TriangleAlert } from "lucide-react"
 
-import { Frame, FramePanel } from "@/components/reui/frame"
-import { IconTile } from "@/components/reui/icon-tile"
 import { Progress } from "@/components/ui/progress"
-import { cn } from "cn"
 
-import { KPI_TONE } from "./supplier-kpi-tone"
+import { KpiCard } from "./kpi-card"
 import type { SupplierCoverage, SupplierStats } from "@/lib/supplier-data"
 
 /**
@@ -23,56 +19,6 @@ const GRADE_META = [
   { grade: "B级" as const, short: "B", color: "var(--category-b)" },
   { grade: "C级" as const, short: "C", color: "var(--category-c)" },
 ]
-
-function Footnote({ children }: { children: ReactNode }) {
-  return (
-    <div className="mt-auto flex min-w-0 flex-col gap-2 text-xs leading-5 text-foreground/70 tabular-nums">
-      {children}
-    </div>
-  )
-}
-
-function KpiCard({
-  label,
-  icon,
-  tone,
-  value,
-  children,
-}: {
-  label: string
-  icon: ReactNode
-  tone: keyof typeof KPI_TONE
-  value: ReactNode
-  children: ReactNode
-}) {
-  const style = KPI_TONE[tone]
-  return (
-    <Frame dense>
-      <FramePanel
-        className={cn(
-          "flex h-full min-h-23 flex-col gap-2.5 px-4 py-3.5",
-          style.panel
-        )}
-      >
-        <span className="flex items-center gap-2 text-xs text-foreground/70">
-          <IconTile variant="soft" size="xs" className={style.tile}>
-            {icon}
-          </IconTile>
-          {label}
-        </span>
-        <span
-          className={cn(
-            "text-[21px] leading-none font-semibold tracking-tight tabular-nums @2xl:text-2xl",
-            style.ink
-          )}
-        >
-          {value}
-        </span>
-        <Footnote>{children}</Footnote>
-      </FramePanel>
-    </Frame>
-  )
-}
 
 function Unit() {
   return <span className="ml-0.5 align-baseline text-sm font-medium">家</span>

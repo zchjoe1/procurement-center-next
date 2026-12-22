@@ -58,12 +58,12 @@ export function ReportsTabsInline() {
 
   return (
     <Tabs value={active}>
-      <TabsList className="h-8 w-fit max-w-full justify-start p-[3px]">
+      <TabsList variant="line" className="h-8 w-fit max-w-full justify-start gap-4 p-0">
         {TABS.map((tab) => (
           <TabsTrigger
             key={tab.value}
             value={tab.value}
-            className="px-2.5 text-sm"
+            className="px-0 text-sm after:bottom-0"
             onClick={() => router.push(tab.href)}
           >
             {tab.label}

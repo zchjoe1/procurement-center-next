@@ -116,19 +116,19 @@ function MetricCell({
   index: number
   isLast: boolean
 }) {
-  // 手机窄屏 2×2（原单列四张竖排）：分隔线/内边距都改按两列走；
-  // 竖线在 1/3 列左、第 2 列（lg 起才出现）在 lg；横线在第 2、3 格上方、lg 起取消。
+  // 手机窄屏顶部横滑一排（沿首页 KPI 条惯例）：每格固定宽度、保留完整文字；
+  // sm–lg 为 2×2（第 3 格换新行、不画左竖线），lg 起恢复 4 列等宽。
   const leadingDividerVisibility =
-    index === 0 ? null : index === 2 ? "hidden lg:block" : "block"
+    index === 0 ? null : index === 2 ? "block sm:hidden lg:block" : "block"
   const leadingInset =
-    index === 0 ? "ps-1.5" : index === 2 ? "ps-1.5 lg:ps-5" : "ps-2 sm:ps-5"
+    index === 0 ? "ps-1.5" : index === 2 ? "ps-2 sm:ps-1.5 lg:ps-5" : "ps-2 sm:ps-5"
 
   return (
     <div
       className={cn(
-        "border-border/70 flex h-full min-h-0 w-full min-w-0 py-4 lg:py-0",
+        "border-border/70 flex min-h-0 w-[150px] shrink-0 self-stretch py-4 sm:w-full sm:min-w-0 lg:py-0",
         isLast ? "pr-2" : "pe-2 sm:pe-5",
-        index >= 2 && "border-t lg:border-t-0"
+        index >= 2 && "border-t-0 sm:border-t lg:border-t-0"
       )}
     >
       {leadingDividerVisibility && (
@@ -250,8 +250,8 @@ export function Chart({
           </div>
 
 
-          {/* Stats */}
-          <div className="grid grid-cols-2 items-stretch sm:grid-cols-2 lg:grid-cols-4">
+          {/* Stats：手机端顶部横滑一排，sm 起 2×2，lg 起 4 列 */}
+          <div className="no-scrollbar flex items-stretch overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4">
             {metrics.map((metric, index) => (
               <MetricCell
                 key={metric.id}
