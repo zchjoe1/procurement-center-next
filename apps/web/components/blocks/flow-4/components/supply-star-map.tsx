@@ -11,6 +11,7 @@ import {
   Panel,
   ReactFlowProvider,
   useEdgesState,
+  useNodesInitialized,
   useNodesState,
   useReactFlow,
   type EdgeTypes,
@@ -141,6 +142,10 @@ function SupplyStarMapInner({ data }: { data: StarMapData }) {
   const prevPeriodRef = useRef<Period>(period)
   const prevDataRef = useRef(data)
   const initializedRef = useRef(false)
+  // 首屏 fitView 必须在节点测出尺寸后再跑一次：早于测量的那次会静默失败，
+  // 手机上表现为只看到 1 个节点、其余 11 个在视口外（390/744 都复现）。
+  const initialFitPendingRef = useRef(false)
+  const nodesInitialized = useNodesInitialized()
   const fitRequestRef = useRef(false)
   const fitTimerRef = useRef<number | null>(null)
 
@@ -181,6 +186,7 @@ function SupplyStarMapInner({ data }: { data: StarMapData }) {
 
     if (initial) {
       reason = "initial"
+      initialFitPendingRef.current = true
     } else if (collapseAllRequested) {
       reason = "collapse-all"
     } else if (periodChanged || dataChanged) {
@@ -210,6 +216,14 @@ function SupplyStarMapInner({ data }: { data: StarMapData }) {
     }, 260)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, period, expanded, setNodes, setEdges, fitView])
+
+  // 节点挂载并测出尺寸后的首屏兜底：上一处的定时 fit 可能早于 React Flow
+  // 的测量而失效；这里仅在首次就绪时补一次，展开/切换周期不再重置视口。
+  useEffect(() => {
+    if (!nodesInitialized || !initialFitPendingRef.current) return
+    initialFitPendingRef.current = false
+    void fitView({ ...FIT_VIEW_OPTIONS, duration: 0 })
+  }, [nodesInitialized, fitView])
 
   const toggle = useCallback(
     (id: string) => setExpanded((current) => toggleExpanded(current, id)),

@@ -1486,7 +1486,12 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
           </div>
         </FrameHeader>
         <FramePanel className="p-0">
-          <Table>
+          {/* 手机端行最小宽度由内容撑开（7 列约 657px），外层 Table 容器才能
+              真正横向滚动；只写 w-full 会把 thead 裁在 panel 里且 scrollLeft 无效。 */}
+          <p className="text-muted-foreground px-4 pt-2 text-xs sm:hidden">
+            左右滑动查看全部列
+          </p>
+          <Table className="min-w-[640px]">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="pl-4">材料</TableHead>

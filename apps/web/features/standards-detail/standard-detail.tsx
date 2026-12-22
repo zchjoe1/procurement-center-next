@@ -71,11 +71,15 @@ function SpecMatrix({ table }: { table: SpecTable }) {
   const minWidth =
     (hasGrade ? SPEC_GRADE_COL_PX : 0) + table.columns.length * SPEC_COL_MIN_PX
   return (
-    <div className="w-full overflow-x-auto">
-      <Table
-        className="table-fixed border-t border-border text-sm"
-        style={{ minWidth }}
-      >
+    <div className="w-full">
+      <p className="text-muted-foreground px-4 pt-2 text-xs sm:hidden">
+        左右滑动查看全部列
+      </p>
+      <div className="w-full overflow-x-auto">
+        <Table
+          className="table-fixed border-t border-border text-sm"
+          style={{ minWidth }}
+        >
         <colgroup>
           {hasGrade ? <col className="w-40" /> : null}
           {table.columns.map((column) => (
@@ -131,7 +135,8 @@ function SpecMatrix({ table }: { table: SpecTable }) {
             </TableRow>
           ))}
         </TableBody>
-      </Table>
+        </Table>
+      </div>
     </div>
   )
 }
