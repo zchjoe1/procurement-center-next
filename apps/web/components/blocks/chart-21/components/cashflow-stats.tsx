@@ -15,12 +15,12 @@ import {
 import type { Range } from "./data"
 import { CAP_BOX, CAP_TRUNCATE, TrendBadge } from "./value-faces"
 
-// Hairlines: stacked on a phone, closing cash over the other three from @xl,
-// one row from @4xl. Static literals so Tailwind sees every edge.
+// Hairlines: 2×2 on a phone（2026-12-22 手机适配）, closing cash over the other
+// three from @xl, one row from @4xl. Static literals so Tailwind sees every edge.
 const EDGES = [
-  "border-b @xl:col-span-3 @3xl:col-span-1 @3xl:border-e @3xl:border-b-0",
+  "border-b border-e @xl:border-e-0 @xl:col-span-3 @3xl:col-span-1 @3xl:border-e @3xl:border-b-0",
   "border-b @xl:border-e @xl:border-b-0",
-  "border-b @xl:border-e @xl:border-b-0",
+  "border-e",
   "",
 ]
 
@@ -49,11 +49,16 @@ function Stat({
       <span className="text-muted-foreground flex h-5 items-center text-sm">
         <span className={CAP_BOX}>{label}</span>
       </span>
-      <span className={cn("flex items-center gap-2.5", focal ? "h-8" : "h-7")}>
+      <span
+        className={cn(
+          "flex flex-wrap items-center gap-x-2.5 gap-y-0.5",
+          focal ? "min-h-8" : "min-h-7"
+        )}
+      >
         <span
           className={cn(
-            "font-semibold tracking-tight tabular-nums",
-            focal ? "text-3xl" : "text-xl",
+            "font-semibold tracking-tight whitespace-nowrap tabular-nums",
+            focal ? "text-2xl @xl:text-3xl" : "text-xl",
             CAP_BOX
           )}
         >
@@ -61,8 +66,8 @@ function Stat({
         </span>
         {badge}
       </span>
-      <span className="text-muted-foreground flex h-4 min-w-0 items-center text-xs tabular-nums">
-        <span className={CAP_TRUNCATE}>{meta}</span>
+      <span className="text-muted-foreground flex min-h-4 min-w-0 items-start text-xs leading-snug tabular-nums">
+        <span className="min-w-0 break-words">{meta}</span>
       </span>
     </div>
   )
@@ -76,7 +81,7 @@ export function StatStrip({
   range: Range
 }) {
   return (
-    <div className="grid @xl:grid-cols-3 @3xl:grid-cols-4 @4xl:grid-cols-[minmax(0,1.35fr)_repeat(3,minmax(0,1fr))]">
+    <div className="grid grid-cols-2 @xl:grid-cols-3 @3xl:grid-cols-4 @4xl:grid-cols-[minmax(0,1.35fr)_repeat(3,minmax(0,1fr))]">
       <Stat
         focal
         edge={EDGES[0]}

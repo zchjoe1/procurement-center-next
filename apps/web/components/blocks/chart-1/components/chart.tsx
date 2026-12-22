@@ -116,28 +116,25 @@ function MetricCell({
   index: number
   isLast: boolean
 }) {
+  // 手机窄屏 2×2（原单列四张竖排）：分隔线/内边距都改按两列走；
+  // 竖线在 1/3 列左、第 2 列（lg 起才出现）在 lg；横线在第 2、3 格上方、lg 起取消。
   const leadingDividerVisibility =
-    index === 0 ? null : index === 2 ? "lg:block" : "sm:block"
-  // The leading inset exists only to clear the vertical divider, and that
-  // divider is hidden until its own breakpoint. Gating the inset on the same
-  // breakpoint keeps every stacked cell flush with the header on mobile
-  // instead of indenting cells 1-3 past a divider that is not rendered.
+    index === 0 ? null : index === 2 ? "hidden lg:block" : "block"
   const leadingInset =
-    index === 0 ? "ps-1.5" : index === 2 ? "ps-1.5 lg:ps-5" : "ps-1.5 sm:ps-5"
+    index === 0 ? "ps-1.5" : index === 2 ? "ps-1.5 lg:ps-5" : "ps-2 sm:ps-5"
 
   return (
     <div
       className={cn(
         "border-border/70 flex h-full min-h-0 w-full min-w-0 py-4 lg:py-0",
         isLast ? "pr-2" : "pe-2 sm:pe-5",
-        index > 0 && "border-t sm:border-t-0",
-        index >= 2 && "sm:border-t lg:border-t-0"
+        index >= 2 && "border-t lg:border-t-0"
       )}
     >
       {leadingDividerVisibility && (
         <div
           className={cn(
-            "bg-border/70 mb-2 hidden h-18 w-px shrink-0 self-center",
+            "bg-border/70 mb-2 h-18 w-px shrink-0 self-center",
             leadingDividerVisibility
           )}
           aria-hidden
@@ -152,20 +149,21 @@ function MetricCell({
         </div>
 
         <div className="flex min-h-0 items-stretch gap-0">
-          <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 pr-5">
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 pr-1 sm:pr-5">
             <span className="text-xl font-semibold">{metric.value}</span>
-            <div className="flex min-w-0 items-center gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
               {metric.delta ? (
                 <Badge variant={toneBadgeVariant[metric.tone]} size="sm">
                   {metric.delta}
                 </Badge>
               ) : null}
-              <span className="text-muted-foreground truncate text-xs">
+              <span className="text-muted-foreground min-w-0 text-xs leading-snug break-words">
                 {metric.summary}
               </span>
             </div>
           </div>
-          <div className="flex shrink-0 items-end justify-center pt-2">
+          {/* 手机 2×2 每格约 169px：小走势图隐藏，把宽度让给文字；sm 起（≥640）恢复。 */}
+          <div className="hidden shrink-0 items-end justify-center pt-2 sm:flex">
             <MiniTrendChart metric={metric} />
           </div>
         </div>
@@ -253,7 +251,7 @@ export function Chart({
 
 
           {/* Stats */}
-          <div className="grid items-stretch sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 items-stretch sm:grid-cols-2 lg:grid-cols-4">
             {metrics.map((metric, index) => (
               <MetricCell
                 key={metric.id}

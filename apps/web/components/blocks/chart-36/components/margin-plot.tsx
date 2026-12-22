@@ -97,6 +97,22 @@ const AXIS_WIDTH = 52
 /** Air right of the plot, so the last column's band never meets the edge. */
 const PLOT_RIGHT = 4
 const MARGIN = { top: 16, right: PLOT_RIGHT, bottom: 0, left: 0 }
+
+type LabelBox = { x1: number; x2: number; y1: number; y2: number }
+
+/**
+ * 12px（text-xs tabular-nums）标签矩形粗估：CJK 12px、ASCII 7px，textAnchor=end → 右缘即 x。
+ * 宁大勿小，用于目标线标签与最新值标签的避让判断。
+ */
+function labelBox(x: number, y: number, text: string): LabelBox {
+  let width = 0
+  for (const ch of text) width += /[\u2E80-\u9FFF]/.test(ch) ? 12 : 7
+  return { x1: x - width, x2: x, y1: y - 11, y2: y + 3 }
+}
+
+function boxesOverlap(a: LabelBox, b: LabelBox) {
+  return a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1
+}
 /** The pointer crossfade; arrow keys snap, since a held key outruns it. */
 const HOVER_FADE =
   "transition-opacity duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-has-[:focus-visible]/c36:transition-none"
@@ -582,6 +598,50 @@ function MarginLane() {
     last?.status === "open" && scope.live && scope.settled && !scope.frozen
   const targetY = scale.yOf(TARGET_MARGIN)
   const right = plot.x + plot.width
+  const targetText = `目标 ${formatPercent(TARGET_MARGIN)}`
+  const latestText = last ? formatPercent(last.margin) : ""
+  // 标签避让（2026-12-22）：目标线标签默认在虚线右端下方，最新值在末点左上方（上方放不下转下方）。
+  // 末点贴近目标线时两段文字会在右侧叠印（390 实测重叠 34×11px）：撞了才挪——
+  // ① 最新值翻到另一侧；② 目标标签改到虚线上方；③ 最新值向左让开。不撞时坐标与原来完全一致。
+  let targetLabelDy = 14
+  let latestLabelX = -9
+  let latestLabelY = lastPoint ? (lastPoint.y - 22 >= 0 ? -9 : 18) : -9
+  if (last && lastPoint) {
+    const latestBox = (dx: number, dy: number) =>
+      labelBox(lastPoint.x + dx, lastPoint.y + dy, latestText)
+    const targetBox = (dy: number) => labelBox(right, targetY + dy, targetText)
+    if (
+      boxesOverlap(
+        latestBox(latestLabelX, latestLabelY),
+        targetBox(targetLabelDy)
+      )
+    ) {
+      const altY = latestLabelY < 0 ? 18 : -9
+      const altFits = altY > 0 || lastPoint.y - 22 >= 0
+      if (
+        altFits &&
+        !boxesOverlap(
+          latestBox(latestLabelX, altY),
+          targetBox(targetLabelDy)
+        )
+      ) {
+        latestLabelY = altY
+      } else if (
+        !boxesOverlap(
+          latestBox(latestLabelX, latestLabelY),
+          targetBox(-6)
+        )
+      ) {
+        targetLabelDy = -6
+      } else {
+        const box = latestBox(latestLabelX, latestLabelY)
+        latestLabelX -= Math.max(
+          0,
+          box.x2 - targetBox(targetLabelDy).x1 + 4
+        )
+      }
+    }
+  }
   // Each point pops as the eased stroke reaches it; the live one waits.
   const left = points[0].x
   const width = Math.max(points[points.length - 1].x - left, 1)
@@ -631,7 +691,7 @@ function MarginLane() {
         />
         <text
           x={right}
-          y={targetY + 14}
+          y={targetY + targetLabelDy}
           textAnchor="end"
           stroke="var(--card)"
           strokeWidth={3}
@@ -639,7 +699,7 @@ function MarginLane() {
           paintOrder="stroke"
           className="fill-muted-foreground text-xs tabular-nums"
         >
-          {`目标 ${formatPercent(TARGET_MARGIN)}`}
+          {targetText}
         </text>
       </g>
       {/* One stroke, solid then dashed, swept left to right by a clip. */}
@@ -708,9 +768,10 @@ function MarginLane() {
             ) : null}
             {/* The latest actual names the line; it drops below the dot
                 when the lane's top leaves no room above. */}
+            {/* 坐标相对 translate(lastPoint.x, lastPoint.y)：y 只放偏移量，别再加 lastPoint.y。 */}
             <text
-              x={-9}
-              y={lastPoint.y - 22 >= 0 ? -9 : 18}
+              x={latestLabelX}
+              y={latestLabelY}
               textAnchor="end"
               stroke="var(--card)"
               strokeWidth={3}
@@ -718,7 +779,7 @@ function MarginLane() {
               paintOrder="stroke"
               className="fill-foreground text-xs font-medium tabular-nums"
             >
-              {formatPercent(last.margin)}
+              {latestText}
             </text>
           </g>
         </g>

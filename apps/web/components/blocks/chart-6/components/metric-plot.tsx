@@ -8,10 +8,12 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react"
@@ -51,6 +53,7 @@ import {
   formatDay,
   formatLongDay,
   formatValue,
+  thinTicks,
   type ValueUnit,
 } from "./format"
 import { TREND_ICONS } from "./icons"
@@ -183,6 +186,18 @@ export function MetricPlot({
   const id = useId().replace(/[^a-zA-Z0-9]/g, "")
   const still = useStillSeries()
   const plotRef = useRef<HTMLDivElement>(null)
+  // 月度真数据的 X 轴需要按实际绘图宽度抽稀（手机窄屏 12 个月标签会叠字）。
+  const [plotWidth, setPlotWidth] = useState(0)
+  useEffect(() => {
+    const el = plotRef.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? 0
+      setPlotWidth((current) => (Math.abs(current - width) > 1 ? width : current))
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   const average = averageOf(rows)
   const scope = useMemo(
     () => ({
@@ -219,7 +234,12 @@ export function MetricPlot({
       ),
     [rows]
   )
-  const xTicks = useMemo(() => dayTicks(rows, Boolean(xFormat)), [rows, xFormat])
+  const xTicks = useMemo(() => {
+    const base = dayTicks(rows, Boolean(xFormat))
+    if (!xFormat || plotWidth <= 0) return base
+    // 扣掉 Y 轴占位（约 56px）后按月标签最小间距抽稀；宽度够时原样全显。
+    return thinTicks(base, Math.max(0, plotWidth - 56))
+  }, [rows, xFormat, plotWidth])
   // New axis figures fade in while the series glide; the grid joins them
   // only when its lines move.
   const shownTicks = useRef({ y: ticks.join(), x: xTicks.join() })

@@ -11,7 +11,8 @@ import { type CardData } from "./data"
 export function Stats({ cards }: { cards: CardData[] }) {
   return (
     <div className="@container w-full grow">
-      <div className="mx-auto grid grow grid-cols-1 gap-5 @2xl:grid-cols-2 @3xl:grid-cols-4">
+      {/* 手机窄屏 2×2（原单列四张竖排）；@2xl 起仍两列、@3xl 四列，桌面不变。 */}
+      <div className="mx-auto grid grow grid-cols-2 gap-3 @2xl:gap-5 @2xl:grid-cols-2 @3xl:grid-cols-4">
         {cards.map((card, i) => (
           <Frame key={i}>
             <FramePanel className="flex flex-col items-start gap-6">

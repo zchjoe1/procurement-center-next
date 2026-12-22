@@ -55,11 +55,27 @@ export function formatHeadline(metric: MetricKey, value: number, unit: ValueUnit
   return formatValue(metric, value, unit)
 }
 
-/** 纵轴刻度："120"、"$4万"、"1.3万"、"150"。 */
+/** 纵轴刻度："120"、"$4万"、"1.3万"、"1.2亿"、"150"。万元口径上万再进一位，避免「1.3万万」。 */
 export function formatAxis(metric: MetricKey, value: number, unit: ValueUnit = "$") {
-  if (metric === "revenue")
-    return unit === "万元" ? `${COMPACT.format(value)}万` : `$${COMPACT.format(value)}`
+  if (metric === "revenue") {
+    if (unit === "万元") {
+      if (value >= 10000) return `${COMPACT.format(value / 10000)}亿`
+      return `${COMPACT.format(value)}万`
+    }
+    return `$${COMPACT.format(value)}`
+  }
   return COMPACT.format(value)
+}
+
+/**
+ * 月度 X 轴刻度抽稀：每格至少 minGap，放不下就从最新一月往前等间隔取（保留最新一月）。
+ * 例：12 个月在 ~290px 绘图区里相邻标签只差 22px 会叠字 → 取 2/4/6/8/10/12 月。
+ */
+export function thinTicks(ticks: number[], width: number, minGap = 30) {
+  if (ticks.length <= 1 || width <= 0) return ticks
+  const step = Math.ceil(((ticks.length - 1) * minGap) / width)
+  if (step <= 1) return ticks
+  return ticks.filter((_, index) => (ticks.length - 1 - index) % step === 0)
 }
 
 /** "+24.9%"、"-10.4%" */
