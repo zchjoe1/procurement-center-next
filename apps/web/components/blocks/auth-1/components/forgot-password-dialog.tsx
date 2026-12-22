@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react"
 
 import { CircleCheckIcon } from "lucide-react"
 
+import { useMounted } from "@/hooks/use-mounted"
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -33,6 +34,8 @@ export function ForgotPasswordDialog({
   const [error, setError] = useState("")
   const [message, setMessage] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  // 水合前按钮禁用 + method="post" 兜底，避免原生 GET 把输入拼进 URL。
+  const mounted = useMounted()
 
   const reset = () => {
     setUsername("")
@@ -95,7 +98,7 @@ export function ForgotPasswordDialog({
             <AlertDescription>{message}</AlertDescription>
           </Alert>
         ) : (
-          <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+          <form className="flex flex-col gap-4" method="post" onSubmit={onSubmit} noValidate>
             <Field className="gap-1.5" data-invalid={error || undefined}>
               <FieldLabel htmlFor="forgot-username" className="leading-none">
                 用户名
@@ -130,7 +133,7 @@ export function ForgotPasswordDialog({
               >
                 取消
               </Button>
-              <Button type="submit" disabled={submitting}>
+              <Button type="submit" disabled={submitting || !mounted}>
                 {submitting ? "提交中…" : "提交申请"}
               </Button>
             </DialogFooter>

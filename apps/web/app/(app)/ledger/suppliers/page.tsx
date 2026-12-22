@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { cookies } from "next/headers"
+import { Suspense } from "react"
 
 import { getNavItem } from "@/components/app-shell/data"
 import { SupplierCoveragePanel } from "@/features/suppliers/supplier-coverage"
@@ -10,6 +11,8 @@ import { SupplierAuditLog } from "@/features/transactions/components/supplier-au
 import { getSupplierCoverage, getSupplierInitial } from "@/lib/supplier-data"
 import { SESSION_COOKIE, getSessionUser } from "@/lib/auth"
 import { slimSupplierEvents, suppliersToEvents } from "@/lib/supplier-events"
+
+import { SuppliersSkeleton } from "../../_skeletons"
 
 const PAGE = getNavItem("/ledger/suppliers")
 
@@ -25,12 +28,15 @@ export const metadata: Metadata = {
  *
  * 顶部是四张 KPI 卡（2026-12-07 用户拍板的版式，替代原「供应商构成」卡）：
  * 总数 / 已分级 / 资质覆盖 / 资料待完善，数字全部直读库。
+ *
+ * 骨架放在页面内的 Suspense：段级 loading.tsx 会让子路由（考察报告详情）
+ * 变成流式响应，notFound() 只能回 200（响应头已先发出）。
  */
-export default async function SuppliersPage({
+async function SuppliersContent({
   searchParams,
 }: {
   searchParams?: Promise<{ q?: string }>
-} = {}) {
+}) {
   const { q } = (await searchParams) ?? {}
   const [initial, coverage, cookieStore] = await Promise.all([
     getSupplierInitial(),
@@ -44,29 +50,41 @@ export default async function SuppliersPage({
   const events = slimSupplierEvents(suppliersToEvents(initial.rows))
 
   return (
+    <div className="flex flex-col gap-3">
+      <SupplierKpiCards stats={initial.stats} coverage={coverage} />
+      <SupplierAuditLog
+        key={typeof q === "string" ? q : ""}
+        events={events}
+        canEditSupplier={canEditSupplier}
+        initialSearch={typeof q === "string" ? q : ""}
+        summaryStrip={
+          <SupplierHealthStrip data={coverage} stats={initial.stats}>
+            <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-5">
+              <div className="min-w-0 @4xl:col-span-3">
+                <SupplierCoveragePanel data={coverage} />
+              </div>
+              <div className="min-w-0 @4xl:col-span-2">
+                <SupplierGapsPanel data={coverage} />
+              </div>
+            </div>
+          </SupplierHealthStrip>
+        }
+      />
+    </div>
+  )
+}
+
+export default function SuppliersPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ q?: string }>
+} = {}) {
+  return (
     <>
       <h1 className="sr-only">{PAGE.title}</h1>
-      <div className="flex flex-col gap-3">
-        <SupplierKpiCards stats={initial.stats} coverage={coverage} />
-        <SupplierAuditLog
-          key={typeof q === "string" ? q : ""}
-          events={events}
-          canEditSupplier={canEditSupplier}
-          initialSearch={typeof q === "string" ? q : ""}
-          summaryStrip={
-            <SupplierHealthStrip data={coverage} stats={initial.stats}>
-              <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-5">
-                <div className="min-w-0 @4xl:col-span-3">
-                  <SupplierCoveragePanel data={coverage} />
-                </div>
-                <div className="min-w-0 @4xl:col-span-2">
-                  <SupplierGapsPanel data={coverage} />
-                </div>
-              </div>
-            </SupplierHealthStrip>
-          }
-        />
-      </div>
+      <Suspense fallback={<SuppliersSkeleton />}>
+        <SuppliersContent searchParams={searchParams} />
+      </Suspense>
     </>
   )
 }

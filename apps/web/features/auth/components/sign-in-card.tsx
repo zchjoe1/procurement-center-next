@@ -36,6 +36,7 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 
+import { useMounted } from "@/hooks/use-mounted"
 import { HOME_PATH } from "../lib/auth-service"
 import { AUTH19_PROVIDERS } from "./data"
 
@@ -59,6 +60,8 @@ export function SignInCard() {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  // 水合前按钮禁用 + method="post" 兜底：原生 GET 会把密码拼进 URL。
+  const mounted = useMounted()
   // React Hook Form with the schema's resolver, shadcn's form pattern: it
   // validates on submit and then on every change, and moves focus to the
   // field it refuses.
@@ -132,6 +135,7 @@ export function SignInCard() {
 
         <form
           id="auth-19-form"
+          method="post"
           noValidate
           className="flex flex-col gap-5"
           onSubmit={submit}
@@ -243,7 +247,7 @@ export function SignInCard() {
             type="submit"
             size="default"
             className="w-full"
-            disabled={pending}
+            disabled={pending || !mounted}
           >
             {pending ? "登录中" : "登录"}
             {pending ? (

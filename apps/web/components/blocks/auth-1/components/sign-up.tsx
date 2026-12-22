@@ -3,6 +3,7 @@
 import { useState, type ComponentProps } from "react"
 import Link from "next/link"
 
+import { useMounted } from "@/hooks/use-mounted"
 import { Logo } from "@/components/app-shell/logo"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -28,6 +29,8 @@ export function SignUp() {
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  // 水合前按钮禁用 + method="post" 兜底：原生 GET 会把密码拼进 URL。
+  const mounted = useMounted()
 
   async function handleSubmit(event: FormSubmitEvent) {
     event.preventDefault()
@@ -113,7 +116,7 @@ export function SignUp() {
                 </Button>
               </div>
             ) : (
-              <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+              <form className="flex flex-col gap-4" method="post" onSubmit={handleSubmit}>
                 <FieldGroup className="gap-3.5">
                   <Field className="gap-2">
                     <FieldLabel htmlFor="sign-up-username">用户名</FieldLabel>
@@ -189,7 +192,7 @@ export function SignUp() {
                   </p>
                 ) : null}
 
-                <Button type="submit" className="w-full" disabled={submitting}>
+                <Button type="submit" className="w-full" disabled={submitting || !mounted}>
                   {submitting ? "提交中…" : "提交注册申请"}
                 </Button>
               </form>

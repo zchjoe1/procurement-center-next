@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/input-group"
 import { EyeIcon, EyeOffIcon } from "lucide-react"
 
+import { useMounted } from "@/hooks/use-mounted"
 import { Logo } from "@/components/app-shell/logo"
 
 type FormSubmitHandler = NonNullable<ComponentProps<"form">["onSubmit"]>
@@ -32,6 +33,9 @@ export function LoginForm({
   submitting: boolean
   onForgotPassword?: () => void
 }) {
+  // 水合前原生提交会以 GET 把表单字段拼进 URL（密码会落进历史/日志），
+  // 所以按钮在水合前禁用，表单本身也用 method="post" 兜底。
+  const mounted = useMounted()
   return (
     <section
       data-auth-surface
@@ -51,7 +55,7 @@ export function LoginForm({
             </div>
           </div>
 
-          <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+          <form className="flex flex-col gap-4" method="post" onSubmit={onSubmit}>
             <FieldGroup className="gap-3.5">
               <Field className="gap-2">
                 <FieldLabel htmlFor="auth-1-identifier">
@@ -125,7 +129,7 @@ export function LoginForm({
               </p>
             ) : null}
 
-            <Button type="submit" className="w-full" disabled={submitting}>
+            <Button type="submit" className="w-full" disabled={submitting || !mounted}>
               {submitting ? "登录中…" : "登录"}
             </Button>
           </form>
