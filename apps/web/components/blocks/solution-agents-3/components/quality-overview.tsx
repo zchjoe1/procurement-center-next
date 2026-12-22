@@ -30,9 +30,9 @@ export function QualityOverview({ detail }: { detail: QualityDetail }) {
     total ? `${((pass / total) * 100).toFixed(1)}%` : "—"
 
   return (
-    <div className="no-scrollbar flex items-stretch gap-3 overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4">
+    <div className="no-scrollbar flex snap-x snap-mandatory scroll-smooth items-stretch gap-4 overflow-x-auto sm:grid sm:grid-cols-2 sm:snap-none lg:grid-cols-4 sm:overflow-visible">
       <KpiCard
-        className="w-[150px] shrink-0 sm:w-full"
+        className="w-72 shrink-0 snap-start sm:w-full"
         label="检测委托"
         icon={<FlaskConicalIcon />}
         tone="muted"
@@ -59,7 +59,7 @@ export function QualityOverview({ detail }: { detail: QualityDetail }) {
       </KpiCard>
 
       <KpiCard
-        className="w-[150px] shrink-0 sm:w-full"
+        className="w-72 shrink-0 snap-start sm:w-full"
         label="样品合格"
         icon={<ClipboardCheckIcon />}
         tone={pendingSamples > 0 || summary.failedSamples > 0 ? "warning" : "success"}
@@ -92,7 +92,7 @@ export function QualityOverview({ detail }: { detail: QualityDetail }) {
       </KpiCard>
 
       <KpiCard
-        className="w-[150px] shrink-0 sm:w-full"
+        className="w-72 shrink-0 snap-start sm:w-full"
         label="实测值达标"
         icon={<ListChecksIcon />}
         tone={hasMeasured && summary.failCells > 0 ? "warning" : "info"}
@@ -122,7 +122,7 @@ export function QualityOverview({ detail }: { detail: QualityDetail }) {
       </KpiCard>
 
       <KpiCard
-        className="w-[150px] shrink-0 sm:w-full"
+        className="w-72 shrink-0 snap-start sm:w-full"
         label="超标"
         icon={<TriangleAlertIcon />}
         tone={summary.failCells > 0 ? "destructive" : "warning"}

@@ -85,7 +85,7 @@ function CheckRow({ check }: { check: QualityCheck }) {
 function SampleCards({ samples }: { samples: SampleGroup[] }) {
   return (
     <div className="flex flex-col gap-2 md:hidden">
-      {samples.map((sample) => {
+      {samples.map((sample, index) => {
         const measured = sample.checks.filter(
           (check) => check.value !== ""
         ).length
@@ -99,7 +99,7 @@ function SampleCards({ samples }: { samples: SampleGroup[] }) {
         return (
           <Collapsible
             key={sample.id}
-            defaultOpen={sample.status === "failed"}
+            defaultOpen={index === 0}
             className="group/collapsible"
           >
             <CollapsibleTrigger
@@ -125,9 +125,11 @@ function SampleCards({ samples }: { samples: SampleGroup[] }) {
               ) : null}
             </CollapsibleTrigger>
             <CollapsibleContent>
-              <div className="space-y-2.5 px-3 pt-1 pb-3">
+              <div className="border-t border-border divide-y divide-border px-3 pt-1 pb-2">
                 {sample.checks.map((check) => (
-                  <CheckRow key={check.id} check={check} />
+                  <div key={check.id} className="py-2">
+                    <CheckRow check={check} />
+                  </div>
                 ))}
               </div>
             </CollapsibleContent>
@@ -334,7 +336,7 @@ export function QualityMatrix({ detail }: { detail: QualityDetail }) {
                   width: "auto",
                   headerBorder: true,
                   rowBorder: true,
-                  cellBorder: false,
+                  cellBorder: true,
                   headerSticky: true,
                   headerBackground: false,
                   columnsResizable: false,
