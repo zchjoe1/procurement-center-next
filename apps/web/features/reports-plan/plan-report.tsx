@@ -11,7 +11,6 @@
 "use no memo"
 
 import { useMemo, useState } from "react"
-import { Badge } from "@/components/reui/badge"
 import { Spinner } from "@/components/ui/spinner"
 import {
   Frame,
@@ -40,7 +39,7 @@ import {
 import { TreasuryGridView as DataGrid2 } from "@/components/blocks/data-grid-expansion-2/components/data-grid-view"
 import { SUMMARY_KEY, type IFinanceLine } from "@/components/blocks/data-grid-expansion-2/components/data"
 import { Chart as Chart27 } from "@/components/blocks/chart-27/components/chart"
-import { Chart as KpiChart } from "@/components/blocks/chart-1/components/chart"
+import { Chart as KpiChart } from "@/components/blocks/chart-15/components/chart"
 import type { InventoryMetric } from "@/components/blocks/chart-1/components/data"
 
 import {
@@ -92,18 +91,35 @@ export function PlanReport({
   const metricItems = useMemo<InventoryMetric[]>(() => {
     if (!plan || !kpi) return []
     const payment = paymentSplitOf(plan, kpi)
+    // 季度计划量/金额取明细表 q1~q4 真值（源表口径，均摊年度也照实画）。
+    const rows = plan.details
+    const qAmount = [
+      rows.reduce((s, r) => s + r.q1Amount, 0) / 1e8,
+      rows.reduce((s, r) => s + r.q2Amount, 0) / 1e8,
+      rows.reduce((s, r) => s + r.q3Amount, 0) / 1e8,
+      rows.reduce((s, r) => s + r.q4Amount, 0) / 1e8,
+    ]
+    const qQty = [
+      rows.reduce((s, r) => s + r.q1, 0),
+      rows.reduce((s, r) => s + r.q2, 0),
+      rows.reduce((s, r) => s + r.q3, 0),
+      rows.reduce((s, r) => s + r.q4, 0),
+    ]
+    const share = (payment.cashShare ?? 40) / 100
+    const spark = (values: number[]) =>
+      values.map((value, i) => ({ marker: `Q${i + 1}`, value }))
     return [
       {
-        id: "amount", label: "计划金额", unit: "", value: `${yi(plan.total)} 亿元`,
+        id: "amount", label: "计划金额", unit: " 亿元", value: `${yi(plan.total)} 亿元`,
         delta: "", tone: "neutral", summary: "",
         icon: <CircleDollarSign className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />,
-        chartData: [],
+        chartData: spark(qAmount),
       },
       {
-        id: "qty", label: "计划数量", unit: "", value: `${num(kpi.qty, 0)} 吨`,
+        id: "qty", label: "计划数量", unit: " 吨", value: `${num(kpi.qty, 0)} 吨`,
         delta: "", tone: "neutral", summary: "采购量 = 需求 + 储备 − 库存",
         icon: <Layers3 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />,
-        chartData: [],
+        chartData: spark(qQty),
       },
       {
         id: "rate", label: "完成率", unit: "", value: kpi.pct === null ? "—" : `${kpi.pct.toFixed(1)}%`,
@@ -112,14 +128,15 @@ export function PlanReport({
         chartData: [],
       },
       {
-        id: "payment", label: "现款 / 承兑", unit: "",
+        id: "payment", label: "现款 / 承兑", unit: " 亿元",
         value: `${yi(payment.cash)}/${yi(payment.acceptance)}亿`,
         delta: "", tone: "neutral",
         summary: payment.derived
           ? `按封面口径：承兑60%(${num(payment.acceptance / 1e4, 0)}万)，现款40%(${num(payment.cash / 1e4, 0)}万)`
           : `现款占比 ${payment.cashShare?.toFixed(1) ?? "—"}%`,
         icon: <Scale className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />,
-        chartData: [],
+        // 季度现款按同一封面口径从真实季度金额推导，与卡面数值同源。
+        chartData: spark(qAmount.map((v) => v * share)),
       },
     ]
   }, [plan, kpi])
@@ -627,19 +644,12 @@ export function PlanReport({
         </Frame>
       ) : (
         <>
-          {/* 1. 年度计划概览：采购分析同款 chart-1 点阵底纹四卡 */}
+          {/* 1. 年度计划概览：ReUI chart-15 四卡（季度趋势取明细 q1~q4 真值） */}
           <KpiChart
             periods={[{ value: String(year), label: `${year} 年` }]}
             selectedPeriod={String(year)}
             metricsByPeriod={{ [year]: metricItems }}
-            summariesByPeriod={{ [year]: `${year} ${plan.draft ? "草案" : "正式版"}` }}
-            title="年度计划概览"
             showPeriodTabs={false}
-            headerExtra={
-              <Badge variant={plan.draft ? "warning-light" : "success-light"} size="sm">
-                {plan.draft ? "草案" : "正式版"}
-              </Badge>
-            }
             footerExtra={
               <div className="flex flex-wrap items-center gap-2">
               <Select
@@ -650,7 +660,10 @@ export function PlanReport({
                   if (PLAN_YEARS.includes(next as (typeof PLAN_YEARS)[number])) setYear(next)
                 }}
               >
-                <SelectTrigger aria-label="计划年度" className="h-7 min-w-20 text-xs tabular-nums">
+                <SelectTrigger
+                  aria-label="计划年度"
+                  className="h-8 min-w-0 border-0 bg-transparent px-1 text-xs tabular-nums shadow-none dark:bg-transparent dark:hover:bg-transparent sm:h-7 sm:min-w-20 sm:border sm:px-3 sm:dark:bg-input/30 sm:dark:hover:bg-input/50"
+                >
                   <span>{year} 年</span>
                 </SelectTrigger>
                 <SelectContent align="start" alignItemWithTrigger={false}>
@@ -667,7 +680,10 @@ export function PlanReport({
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="ghost"
+                    aria-label="上传销售计划"
+                    title="上传销售计划"
+                    className="h-8 w-8 justify-center px-0 sm:w-auto sm:justify-start sm:border sm:border-input sm:px-3"
                     disabled={!plan || salesBusy}
                     onClick={() => setSalesDialogOpen(true)}
                   >
@@ -676,12 +692,23 @@ export function PlanReport({
                     ) : (
                       <UploadIcon aria-hidden="true" />
                     )}
-                    {salesBusy ? "处理中…" : "上传销售计划"}
+                    <span className="hidden sm:inline">
+                      {salesBusy ? "处理中…" : "上传销售计划"}
+                    </span>
                   </Button>
                 ) : null}
-                <Button type="button" size="sm" variant="outline" disabled={!plan} onClick={exportXlsx}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-label="导出 Excel"
+                  title="导出 Excel"
+                  className="h-8 w-8 justify-center px-0 sm:border sm:border-input sm:px-3 sm:justify-start"
+                  disabled={!plan}
+                  onClick={exportXlsx}
+                >
                   <DownloadIcon aria-hidden="true" />
-                  导出 Excel
+                  <span className="hidden sm:inline">导出 Excel</span>
                 </Button>
               </div>
             }

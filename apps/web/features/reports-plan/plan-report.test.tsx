@@ -206,7 +206,9 @@ describe("PlanReport 页面", () => {
       expect(screen.getAllByText(head).length).toBeGreaterThan(0)
     }
     expect(screen.getByText(/采购品类计划明细/)).toBeInTheDocument()
-    expect(screen.getAllByText("草案").length).toBeGreaterThan(0)
+    // 四卡去外壳后不再显示「年度计划概览 / 草案」冗余标题与徽章
+    expect(screen.queryByText("年度计划概览")).not.toBeInTheDocument()
+    expect(screen.queryByText("草案")).not.toBeInTheDocument()
     expect(screen.getAllByText(/\d+\.\d+ 亿元/).length).toBeGreaterThan(0)
     expect(screen.getByRole("combobox", { name: "计划年度" })).toBeInTheDocument()
   })

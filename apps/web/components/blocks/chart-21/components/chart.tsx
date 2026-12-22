@@ -17,6 +17,8 @@ import {
 import { toast } from "sonner"
 
 import { ChartStyle } from "@/components/ui/chart"
+import { ArrowUpRight, Gauge, TrendingUp, TriangleAlert } from "lucide-react"
+import { KpiCard } from "@/features/suppliers/kpi-card"
 
 import type { QualityPayload } from "@/lib/quality-contract"
 
@@ -27,6 +29,8 @@ import {
   breakdownOf,
   bridgeFrom,
   bridgeOf,
+  formatBatches,
+  formatRate,
   periodsFrom,
   periodsOf,
   rangeOf,
@@ -40,7 +44,7 @@ import {
   windowCaptionFrom,
 } from "./cashflow"
 import { CashflowPlot } from "./cashflow-plot"
-import { Breakdown, StatStrip } from "./cashflow-stats"
+import { Breakdown } from "./cashflow-stats"
 import { CashflowToolbar, type CashflowActions } from "./cashflow-toolbar"
 import {
   chartConfig,
@@ -226,7 +230,44 @@ export function Chart({ data }: { data?: QualityPayload } = {}) {
       </FrameHeader>
 
       <FramePanel className="p-0">
-        <StatStrip stats={stats} range={range} />
+        <div className="no-scrollbar flex items-stretch gap-3 overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4">
+          <KpiCard
+            className="w-[150px] shrink-0 sm:w-full"
+            label={`${range.label}合格率`}
+            icon={<TrendingUp />}
+            tone="success"
+            value={formatRate(stats.closing)}
+          >
+            <span>基准 {formatRate(stats.opening)} · {stats.openedOn}</span>
+          </KpiCard>
+          <KpiCard
+            className="w-[150px] shrink-0 sm:w-full"
+            label="批次净变化"
+            icon={<ArrowUpRight />}
+            tone="info"
+            value={formatBatches(stats.net)}
+          >
+            <span>{formatBatches(stats.priorNet)} {range.prior}</span>
+          </KpiCard>
+          <KpiCard
+            className="w-[150px] shrink-0 sm:w-full"
+            label="月均不合格"
+            icon={<TriangleAlert />}
+            tone="warning"
+            value={formatBatches(stats.burn)}
+          >
+            <span>{stats.coverage.toFixed(0)}% 的月份达标</span>
+          </KpiCard>
+          <KpiCard
+            className="w-[150px] shrink-0 sm:w-full"
+            label="最低点"
+            icon={<Gauge />}
+            tone="destructive"
+            value={formatRate(stats.low.balance)}
+          >
+            <span>{stats.low.when}</span>
+          </KpiCard>
+        </div>
       </FramePanel>
 
       <FramePanel>
