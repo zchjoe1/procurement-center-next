@@ -31,6 +31,7 @@ import { Logo } from "./logo"
 import { MobileNav } from "./mobile-nav"
 import type { ShellUser } from "./nav-user"
 import { NotificationsMenu } from "./notifications-menu"
+import type { Notification } from "./notifications-data"
 import { SearchMenu } from "./search-menu"
 
 // App Shell 17's canvas header with the chat controls taken out: the section
@@ -63,10 +64,16 @@ export function AppHeader({
   actions,
   role = null,
   user = null,
+  notifications,
+  notifNow,
 }: {
   actions?: ReactNode
   role?: string | null
   user?: ShellUser | null
+  /** 顶栏铃铛的真实通知（服务端预取）。 */
+  notifications?: Notification[]
+  /** 通知相对时间基准毫秒。 */
+  notifNow?: number
 }) {
   const pathname = usePathname()
   const entry = findNavEntry(pathname)
@@ -163,9 +170,17 @@ export function AppHeader({
             {/* 手机端这两个入口已移进导航面板顶部（mobile-nav.tsx），这里只留桌面端。 */}
             <div className="flex items-center gap-2 text-muted-foreground max-md:hidden [&_button_svg]:text-muted-foreground [&_button:active_svg]:text-foreground! [&_button:hover>span>svg]:text-foreground! [&_button:hover>svg]:text-foreground! [&_button[aria-expanded=true]_svg]:text-foreground! [&_button[data-popup-open]_svg]:text-foreground!">
               <SearchMenu />
-              <NotificationsMenu />
+              <NotificationsMenu
+                notifications={notifications}
+                nowMs={notifNow}
+              />
             </div>
-            <MobileNav role={role} user={user} />
+            <MobileNav
+              role={role}
+              user={user}
+              notifications={notifications}
+              notifNow={notifNow}
+            />
             <span data-header-end hidden />
           </div>
         </header>

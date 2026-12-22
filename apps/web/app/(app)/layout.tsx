@@ -7,6 +7,8 @@ import {
 } from "@/components/app-shell/sidebar-state"
 import { readSessionProfile } from "@/lib/session-header"
 import { getSessionUser, SESSION_COOKIE } from "@/lib/auth"
+import { getNotificationsForUser } from "@/lib/notifications"
+import type { Notification } from "@/components/app-shell/notifications-data"
 
 // The shell mounts once, here, so the sidebar and its collapsed state survive
 // navigation between Margin's pages. Every route in this group renders in its
@@ -51,11 +53,24 @@ export default async function AppLayout({
   }
   const role = sessionUser?.role || null
 
+  // 顶栏铃铛的真实通知（调度异常/资质到期/未绑工号）：服务端取一次，避免首屏后再闪出角标。
+  let notifications: Notification[] = []
+  try {
+    if (sessionUser?.username) {
+      notifications = await getNotificationsForUser(sessionUser.username)
+    }
+  } catch {
+    notifications = []
+  }
+  const notifNow = Date.now()
+
   return (
     <AppShell
       defaultOpen={defaultOpen}
       role={role}
       user={sessionUser}
+      notifications={notifications}
+      notifNow={notifNow}
       actions={actions}
     >
       {children}

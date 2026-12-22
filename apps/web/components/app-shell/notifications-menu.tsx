@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import {
   MessageSquareIcon,
@@ -63,6 +63,7 @@ import {
 import {
   groupOf,
   NOTIFICATIONS,
+  NOW,
   timeOf,
   type Notification,
   type NotificationAction,
@@ -220,13 +221,25 @@ type FeedActions = {
   download: (notification: Notification) => void
 }
 
-const initialFeed = (): Feed =>
+const initialFeed = (items: Notification[]): Feed =>
   Object.fromEntries(
-    NOTIFICATIONS.map((notification) => [
+    items.map((notification) => [
       notification.id,
       { unread: Boolean(notification.unread), outcome: null },
     ])
   )
+
+/** 把已读/恢复未读写回服务端（静默失败，不打断交互）。 */
+function persistRead(ids: string[], unread = false) {
+  if (ids.length === 0) return
+  void fetch("/api/notifications/read", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids, unread }),
+  }).catch(() => {})
+}
+
+const FALLBACK_STATE: ItemState = { unread: false, outcome: null }
 
 const TOAST_SUCCESS_ICON = (
   <CircleCheckIcon className="size-4 text-success" aria-hidden="true" />
@@ -279,10 +292,12 @@ function NotificationItem({
   notification,
   state,
   feed,
+  nowMs,
 }: {
   notification: Notification
   state: ItemState
   feed: FeedActions
+  nowMs: number
 }) {
   const {
     type,
@@ -444,7 +459,9 @@ function NotificationItem({
         )}
 
         <div className="flex items-center gap-2 pt-0.5">
-          <p className="text-xs text-muted-foreground">{timeOf(at)}</p>
+          <p className="text-xs text-muted-foreground">
+            {timeOf(at, nowMs)}
+          </p>
           {meta && (
             <MetaBadge
               label={meta.label}
@@ -487,17 +504,20 @@ function NotificationList({
   items,
   feedState,
   feed,
+  nowMs,
 }: {
   items: Notification[]
   feedState: Feed
   feed: FeedActions
+  nowMs: number
 }) {
   return items.map((notification, index) => (
     <div key={notification.id}>
       <NotificationItem
         notification={notification}
-        state={feedState[notification.id]}
+        state={feedState[notification.id] ?? FALLBACK_STATE}
         feed={feed}
+        nowMs={nowMs}
       />
       {index < items.length - 1 && <Separator className="opacity-60" />}
     </div>
@@ -554,12 +574,16 @@ function FeedHeader({
 }
 
 function NotificationsPanel({
+  items,
+  nowMs,
   feedState,
   feed,
   unreadCount,
   onMarkAllRead,
   onViewAll,
 }: {
+  items: Notification[]
+  nowMs: number
   feedState: Feed
   feed: FeedActions
   unreadCount: number
@@ -581,9 +605,10 @@ function NotificationsPanel({
             more past them (scroll-area-fade-y in globals.css). */}
         <ScrollArea className="scroll-area-fade-y max-h-[320px] grow">
           <NotificationList
-            items={NOTIFICATIONS}
+            items={items}
             feedState={feedState}
             feed={feed}
+            nowMs={nowMs}
           />
         </ScrollArea>
       </div>
@@ -617,6 +642,8 @@ type SheetTab = "all" | "unread"
 function AllNotificationsSheet({
   open,
   onOpenChange,
+  items,
+  nowMs,
   feedState,
   feed,
   unreadCount,
@@ -624,14 +651,17 @@ function AllNotificationsSheet({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  items: Notification[]
+  nowMs: number
   feedState: Feed
   feed: FeedActions
   unreadCount: number
   onMarkAllRead: () => void
 }) {
   const [tab, setTab] = useState<SheetTab>("all")
-  const shown = NOTIFICATIONS.filter(
-    (notification) => tab === "all" || feedState[notification.id].unread
+  const shown = items.filter(
+    (notification) =>
+      tab === "all" || Boolean(feedState[notification.id]?.unread)
   )
 
   return (
@@ -708,10 +738,10 @@ function AllNotificationsSheet({
             </div>
           ) : (
             GROUPS.map((group) => {
-              const items = shown.filter(
-                (notification) => groupOf(notification.at) === group
+              const groupItems = shown.filter(
+                (notification) => groupOf(notification.at, nowMs) === group
               )
-              if (items.length === 0) return null
+              if (groupItems.length === 0) return null
               return (
                 <section
                   key={group}
@@ -723,9 +753,10 @@ function AllNotificationsSheet({
                   </h3>
                   <div className="px-2 pb-2">
                     <NotificationList
-                      items={items}
+                      items={groupItems}
                       feedState={feedState}
                       feed={feed}
+                      nowMs={nowMs}
                     />
                   </div>
                 </section>
@@ -752,16 +783,38 @@ function saveFile(name: string, body: string, type: string) {
 export function NotificationsMenu({
   variant = "icon",
   onNavigate,
+  notifications = NOTIFICATIONS,
+  nowMs = Date.parse(NOW),
 }: {
   /** icon：顶栏图标按钮；panel：手机导航面板顶部的 44×44 铃铛 + 未读数字角标。 */
   variant?: "icon" | "panel"
   /** 从通知里跳转页面时的回调（手机端用来顺带收起导航面板）。 */
   onNavigate?: () => void
+  /** 真实通知列表（服务端预取）；未传回退模板演示数据。 */
+  notifications?: Notification[]
+  /** 通知相对时间基准毫秒；未传用 demo 时钟。 */
+  nowMs?: number
 } = {}) {
   const router = useRouter()
-  const [feedState, setFeedState] = useState<Feed>(initialFeed)
+  const items = notifications
+  const [feedState, setFeedState] = useState<Feed>(() => initialFeed(items))
   const [open, setOpen] = useState(false)
   const [allOpen, setAllOpen] = useState(false)
+
+  // 服务端再次下发通知（切页/刷新）时并入新条目，保留已有的已读/处理状态。
+  useEffect(() => {
+    setFeedState((current) => {
+      const next: Feed = {}
+      for (const notification of items) {
+        next[notification.id] = current[notification.id] ?? {
+          unread: Boolean(notification.unread),
+          outcome: null,
+        }
+      }
+      return next
+    })
+  }, [items])
+
   const unreadCount = Object.values(feedState).filter(
     (state) => state.unread
   ).length
@@ -775,6 +828,7 @@ export function NotificationsMenu({
   const feed: FeedActions = {
     follow: (notification) => {
       patch(notification.id, { unread: false })
+      persistRead([notification.id])
       if (!notification.href) return
       setOpen(false)
       setAllOpen(false)
@@ -823,6 +877,9 @@ export function NotificationsMenu({
     const prior = feedState
     const count = unreadCount
     if (count === 0) return
+    const unreadIds = Object.entries(prior)
+      .filter(([, state]) => state.unread)
+      .map(([id]) => id)
     setFeedState((current) =>
       Object.fromEntries(
         Object.entries(current).map(([id, state]) => [
@@ -831,11 +888,18 @@ export function NotificationsMenu({
         ])
       )
     )
+    persistRead(unreadIds)
     toast.success("All caught up", {
       description: `${count === 1 ? "1 notification" : `${count} notifications`} marked as read`,
       icon: TOAST_SUCCESS_ICON,
       duration: UNDO_MS,
-      action: { label: "Undo", onClick: () => setFeedState(prior) },
+      action: {
+        label: "Undo",
+        onClick: () => {
+          setFeedState(prior)
+          persistRead(unreadIds, true)
+        },
+      },
     })
   }
 
@@ -888,6 +952,8 @@ export function NotificationsMenu({
           className="w-80 gap-0 !bg-background p-0"
         >
           <NotificationsPanel
+            items={items}
+            nowMs={nowMs}
             feedState={feedState}
             feed={feed}
             unreadCount={unreadCount}
@@ -903,6 +969,8 @@ export function NotificationsMenu({
       <AllNotificationsSheet
         open={allOpen}
         onOpenChange={setAllOpen}
+        items={items}
+        nowMs={nowMs}
         feedState={feedState}
         feed={feed}
         unreadCount={unreadCount}

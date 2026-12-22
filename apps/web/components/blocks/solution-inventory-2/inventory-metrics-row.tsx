@@ -85,7 +85,7 @@ function InventoryMetricTile({ metric }: { metric: InventoryMetricCard }) {
             <div className="text-foreground text-2xl leading-none font-semibold tracking-tight tabular-nums">
               {metric.value}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <Badge variant={metric.deltaVariant} radius="full">
                 {metric.delta}
               </Badge>
@@ -115,7 +115,7 @@ export function InventoryMetricsRow({
   return (
     <section
       aria-label={ariaLabel}
-      className="grid grid-cols-1 gap-4 @lg:grid-cols-2 @3xl:grid-cols-4"
+      className="grid grid-cols-2 gap-3 @lg:gap-4 @lg:grid-cols-2 @3xl:grid-cols-4"
     >
       {metrics.map((metric) => (
         <InventoryMetricTile key={metric.id} metric={metric} />
