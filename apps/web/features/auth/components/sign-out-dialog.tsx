@@ -53,14 +53,14 @@ export function SignOutDialog({
           <AlertDialogMedia className="border-2 border-background shadow-[0_1px_3px_0_rgba(0,0,0,0.14)] dark:border [&_svg]:text-accent-foreground">
             <LogOutIcon aria-hidden="true" />
           </AlertDialogMedia>
-          <AlertDialogTitle>Sign out?</AlertDialogTitle>
+          <AlertDialogTitle>确认退出登录？</AlertDialogTitle>
           <AlertDialogDescription>
-            You will need to sign in again to reach your workspaces.
+            退出后需要重新登录才能访问工作台。
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel size="default" disabled={pending}>
-            Cancel
+            取消
           </AlertDialogCancel>
           <AlertDialogAction
             size="default"
@@ -68,7 +68,7 @@ export function SignOutDialog({
             onClick={() => void confirm()}
           >
             {pending ? <Spinner data-icon="inline-start" /> : null}
-            Sign out
+            退出登录
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

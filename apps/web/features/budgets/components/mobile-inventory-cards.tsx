@@ -88,7 +88,12 @@ export function MobileInventoryCards({
         return (
           <Card key={item.id} size="sm" className="w-full">
             <CardHeader>
-              <CardTitle className="min-w-0 truncate">{item.name}</CardTitle>
+              <CardTitle
+                className="min-w-0 line-clamp-2 whitespace-normal sm:truncate"
+                title={item.name}
+              >
+                {item.name}
+              </CardTitle>
               <CardDescription className="truncate">
                 {item.category} · {item.code} · {item.spec}
               </CardDescription>

@@ -142,6 +142,10 @@ describe("价格趋势视图", () => {
     expect(screen.getAllByText("综合价格指数").length).toBeGreaterThan(0)
     expect(screen.getByText("品类价格指数")).toBeInTheDocument()
     expect(screen.getByText("重点材料盯盘")).toBeInTheDocument()
+    // 手机端 7 列撑开后外层容器才能横滑；只 w-full 会把右 4 列裁掉。
+    const watchTable = screen.getByText("最新价 元/吨").closest("table")
+    expect(watchTable?.className).toContain("min-w-[640px]")
+    expect(screen.getByText("左右滑动查看全部列")).toBeInTheDocument()
     // 盯盘表两行都在；没有「下钻中」这类常驻选中态
     expect(screen.getByText("盘条H08A")).toBeInTheDocument()
     expect(screen.getByText("金属铬")).toBeInTheDocument()

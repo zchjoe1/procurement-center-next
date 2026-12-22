@@ -256,6 +256,9 @@ export function StockLedgerGrid({
 
             <Separator />
 
+            <p className="text-muted-foreground px-(--frame-panel-header-px) pt-2 text-xs sm:hidden">
+              左右滑动查看全部列
+            </p>
             <DataGridScrollArea>
               <DataGridTable />
             </DataGridScrollArea>
