@@ -13,7 +13,7 @@ import { QualityMatrix } from "./quality-matrix"
 import { QualityOverview } from "./quality-overview"
 
 // 一块委托的检测全貌，区块与老版采购中心的单批详情页对齐，并补上结论层：
-// 顶部四格概览（ReUI stats-12 骨架，与标准明细统一）→ 左栏「批次信息 / 检测明细（样品 × 检测项
+// 顶部四格概览（KpiCard 语义色卡，与标准明细统一）→ 左栏「批次信息 / 检测明细（样品 × 检测项
 // 矩阵）」→ 右栏「超标清单 / 同物料近期批次 / 检测信息 / 参照标准」。
 // 外框沿用 ReUI solution-agents-3（单条记录详情页）的页头 + 两栏骨架。
 
