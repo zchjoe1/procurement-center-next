@@ -61,6 +61,7 @@ function SpecGrid({ table }: { table: SpecTable }) {
       ? [
           {
             id: "grade",
+            enableSorting: false,
             accessorFn: (row) => row.grade,
             header: ({ column }) => (
               <DataGridColumnHeader title="牌号" column={column} />
@@ -83,6 +84,7 @@ function SpecGrid({ table }: { table: SpecTable }) {
     const specColumns: ColumnDef<DataGridFeatures, SpecGridRow>[] =
       valueColumns.map((column) => ({
         id: column.id,
+        enableSorting: false,
         accessorFn: (row) => row.values[column.index] ?? "",
         header: ({ column: gridColumn }) => (
           <DataGridColumnHeader

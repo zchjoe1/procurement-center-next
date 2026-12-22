@@ -58,6 +58,7 @@ export function InfoGrid({ rows }: { rows: InfoRowItem[] }) {
     () => [
       {
         id: "label",
+        enableSorting: false,
         accessorFn: (row) => row.label,
         header: ({ column }) => (
           <DataGridColumnHeader title="字段" column={column} />
@@ -73,6 +74,7 @@ export function InfoGrid({ rows }: { rows: InfoRowItem[] }) {
       },
       {
         id: "value",
+        enableSorting: false,
         accessorFn: (row) => infoValueText(row.value),
         header: ({ column }) => (
           <DataGridColumnHeader title="内容" column={column} />

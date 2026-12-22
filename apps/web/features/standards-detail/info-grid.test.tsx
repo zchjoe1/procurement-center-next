@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react"
+import { act, render, screen, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import type { InfoRowItem } from "@/components/blocks/form-6/components/verification-section"
@@ -34,8 +34,15 @@ describe("InfoGrid ReUI Data Grid", () => {
     ]
     const { container } = await renderInfo(rows)
 
-    expect(screen.getByRole("button", { name: "字段" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "内容" })).toBeInTheDocument()
+    const head = container.querySelector("thead") as HTMLElement
+    expect(within(head).getByText("字段")).toBeInTheDocument()
+    expect(within(head).getByText("内容")).toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "字段" })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "内容" })
+    ).not.toBeInTheDocument()
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument()
     expect(container.querySelector('input[type="checkbox"]')).toBeNull()
     expect(
@@ -64,7 +71,7 @@ describe("InfoGrid ReUI Data Grid", () => {
     ).toBeInTheDocument()
   })
 
-  it("字段与内容两列都可排序，切换后恢复且不改原始行", async () => {
+  it("字段与内容表头不显示排序按钮，行顺序保持原数据", async () => {
     const rows: InfoRowItem[] = [
       { label: "乙项", value: "2" },
       { label: "甲项", value: "10" },
@@ -77,21 +84,16 @@ describe("InfoGrid ReUI Data Grid", () => {
         (row.querySelector("td")?.textContent || "").trim()
       )
 
-    fireEvent.click(screen.getByRole("button", { name: "字段" }))
-    expect(labels()[0]).not.toBe("乙项")
-    const sortedByLabel = labels()
-    fireEvent.click(screen.getByRole("button", { name: "字段" }))
-    const reverseByLabel = labels()
-    expect(reverseByLabel).not.toEqual(sortedByLabel)
-    fireEvent.click(screen.getByRole("button", { name: "字段" }))
+    expect(
+      screen.queryByRole("button", { name: "字段" })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "内容" })
+    ).not.toBeInTheDocument()
     expect(labels()).toEqual(["乙项", "甲项", "丙项"])
-
-    fireEvent.click(screen.getByRole("button", { name: "内容" }))
-    expect(labels()).not.toEqual(["乙项", "甲项", "丙项"])
     expect(JSON.stringify(rows.map((row) => [row.label, row.value]))).toBe(
       snapshot
     )
-    expect(labels()).toHaveLength(3)
   })
 
   it("无行时显示空提示而不是分页", async () => {
