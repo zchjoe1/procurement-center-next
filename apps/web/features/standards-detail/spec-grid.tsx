@@ -130,7 +130,8 @@ function SpecGrid({ table }: { table: SpecTable }) {
           width: "fixed",
           headerBorder: true,
           rowBorder: true,
-          cellBorder: false,
+          // Keep the original spec-matrix column separators (single lines).
+          cellBorder: true,
           headerSticky: false,
           headerBackground: false,
           columnsResizable: false,
