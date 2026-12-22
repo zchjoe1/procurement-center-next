@@ -23,7 +23,7 @@ async function openSignOut() {
   )
   await user.click(screen.getByRole("button", { name: "Open user menu" }))
   await user.click(await screen.findByRole("menuitem", { name: /退出登录/ }))
-  await screen.findByRole("alertdialog", { name: "Sign out?" })
+  await screen.findByRole("alertdialog", { name: "确认退出登录？" })
   return user
 }
 
@@ -38,7 +38,7 @@ describe("Sign Out in the account menu", () => {
 
     expect(
       screen.getByText(
-        "You will need to sign in again to reach your workspaces."
+        "退出后需要重新登录才能访问工作台。"
       )
     ).toBeInTheDocument()
     expect(signOut).not.toHaveBeenCalled()
@@ -69,14 +69,14 @@ describe("Sign Out in the account menu", () => {
     await openSignOut()
 
     // `size="default"` is the button's h-7, 28px in Mira.
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass("h-7")
-    expect(screen.getByRole("button", { name: "Sign out" })).toHaveClass("h-7")
+    expect(screen.getByRole("button", { name: "取消" })).toHaveClass("h-7")
+    expect(screen.getByRole("button", { name: "退出登录" })).toHaveClass("h-7")
   })
 
   it("stays signed in on Cancel", async () => {
     const user = await openSignOut()
 
-    await user.click(screen.getByRole("button", { name: "Cancel" }))
+    await user.click(screen.getByRole("button", { name: "取消" }))
 
     await waitFor(() =>
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
@@ -88,7 +88,7 @@ describe("Sign Out in the account menu", () => {
   it("signs out and leaves for the sign-in page", async () => {
     const user = await openSignOut()
 
-    await user.click(screen.getByRole("button", { name: "Sign out" }))
+    await user.click(screen.getByRole("button", { name: "退出登录" }))
 
     await waitFor(() => expect(leaveForSignIn).toHaveBeenCalledOnce())
     expect(signOut).toHaveBeenCalledOnce()

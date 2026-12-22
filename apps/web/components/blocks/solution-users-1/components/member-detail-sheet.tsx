@@ -116,7 +116,9 @@ export function MemberDetailSheet({
 
                 <div className="flex flex-col gap-0 border-t pt-1">
                   <DetailRow label="登录账号">
-                    <span className="truncate">{member.username}</span>
+                    <span className="truncate" title={member.username}>
+                      {member.username}
+                    </span>
                   </DetailRow>
                   <DetailRow label="NC工号">
                     <span className="truncate font-mono text-xs">

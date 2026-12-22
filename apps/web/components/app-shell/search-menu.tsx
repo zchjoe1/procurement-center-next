@@ -170,7 +170,7 @@ export function SearchMenu({
         title="全局搜索"
         description="搜索全站内容。"
         className="max-w-md sm:max-w-md"
-        showCloseButton={false}
+        showCloseButton
       >
         <Command shouldFilter={false}>
           <CommandInput

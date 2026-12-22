@@ -117,7 +117,9 @@ const MemberCell = memo(function MemberCell({
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0">
-        <div className="text-foreground line-clamp-1 font-medium">{o.name}</div>
+        <div className="text-foreground line-clamp-1 font-medium" title={o.name}>
+          {o.name}
+        </div>
         <div
           className="text-muted-foreground line-clamp-1 text-xs"
           title={o.email || o.username}

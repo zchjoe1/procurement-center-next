@@ -132,12 +132,12 @@ export function MobileNav({
               : { duration: 0.12, ease: [0.4, 0, 1, 1] },
           },
         }}
-        className="absolute inset-x-3 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] origin-top overflow-y-auto rounded-[16px] border border-border bg-background p-2 md:hidden"
+        className="absolute inset-x-3 top-full z-50 mt-2 flex max-h-[calc(100dvh-5rem)] origin-top flex-col overflow-hidden rounded-[16px] border border-border bg-background p-2 md:hidden"
       >
         {/* 手机端搜索/消息入口：从顶栏移进面板顶部一行（2026-12-18 老板定点单）。
             搜索整行触发现有 ⌘K 搜索面板并收起导航；铃铛 44×44 带未读数字，
             打开现有通知弹层（popover 在 body 上，上面的 pointerdown 判定已放行）。 */}
-        <div className="mb-3 flex items-center gap-2 border-b border-border px-1 pb-3">
+        <div className="mb-3 flex shrink-0 items-center gap-2 border-b border-border px-1 pb-3">
           <SearchMenu variant="panel" onOpen={() => setOpen(false)} />
           <NotificationsMenu
             variant="panel"
@@ -146,7 +146,8 @@ export function MobileNav({
             onNavigate={() => setOpen(false)}
           />
         </div>
-        <div className="grid gap-3">
+        {/* 390×667 小屏：只有列表区滚动，底部账号/退出常驻，不再被切半。 */}
+        <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto">
           {groups.map((group) => {
             const headingId = `mobile-nav-${group.label}`
             return (
@@ -187,7 +188,7 @@ export function MobileNav({
             )
           })}
         </div>
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border px-3 pt-3 pb-1">
+        <div className="mt-3 flex shrink-0 items-center justify-between gap-2 border-t border-border px-3 pt-3 pb-1">
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
