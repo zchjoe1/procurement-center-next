@@ -63,7 +63,10 @@ function TrendTile({
   const color = TILE_COLORS[index % TILE_COLORS.length]
 
   return (
-    <Frame variant="ghost" className="w-[240px] shrink-0 self-stretch sm:w-full">
+    <Frame
+      variant="ghost"
+      className="w-72 shrink-0 snap-start self-stretch sm:w-full"
+    >
       <FramePanel className="flex h-full flex-col gap-3">
         {/* Header：官方 chart-15 的彩色图标 + 标题 */}
         <div className="flex items-center gap-2">
@@ -236,7 +239,7 @@ export function Chart({
       </div>
 
       {/* 四卡直接平铺：手机横滑一排，sm 起 2×2，lg 起 4 列 */}
-      <div className="no-scrollbar flex items-stretch gap-2 overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4">
+      <div className="no-scrollbar flex snap-x snap-mandatory scroll-smooth items-stretch gap-4 overflow-x-auto sm:grid sm:grid-cols-2 sm:snap-none lg:grid-cols-4 sm:overflow-visible">
         {metrics.map((metric, index) => (
           <TrendTile
             key={metric.id}

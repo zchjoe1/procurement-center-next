@@ -37,28 +37,30 @@ export function QualityHeader({ detail }: { detail: QualityDetail }) {
   }
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      {/* 身份（委托号/判定/物料）已并进概览第一格；这里只留真操作，不重复展示。 */}
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        nativeButton={false}
-        render={<Link href="/analysis/quality" />}
-      >
-        <ArrowLeftIcon aria-hidden="true" />
-        返回质量分析
-      </Button>
-
+    // 与标准详情头部一致：操作整体右对齐，返回放右上角；
+    // 手机端把「重新读取」收进更多菜单，避免右上角挤三个按钮。
+    <header className="flex flex-wrap items-center justify-end gap-3">
       <div className="flex shrink-0 items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          nativeButton={false}
+          render={<Link href="/analysis/quality" />}
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+          返回质量分析
+        </Button>
+
         <Button
           type="button"
           variant="outline"
           size="sm"
+          className="hidden md:inline-flex"
           onClick={() => router.refresh()}
         >
           <RefreshCwIcon className="size-4" aria-hidden="true" />
-          <span className="hidden md:block">重新读取</span>
+          重新读取
         </Button>
 
         <DropdownMenu>
@@ -77,6 +79,13 @@ export function QualityHeader({ detail }: { detail: QualityDetail }) {
 
           <DropdownMenuContent align="end" sideOffset={8} className="w-48">
             <DropdownMenuGroup>
+              <DropdownMenuItem
+                className="md:hidden"
+                onClick={() => router.refresh()}
+              >
+                <RefreshCwIcon className="opacity-60" aria-hidden="true" />
+                重新读取
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={handleCopyEntrust}>
                 <CopyIcon className="opacity-60" aria-hidden="true" />
                 复制委托编号

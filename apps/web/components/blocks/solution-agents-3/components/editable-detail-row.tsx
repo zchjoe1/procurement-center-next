@@ -99,7 +99,7 @@ export function EditableDetailRow({
   return (
     <Field
       className={cn(
-        "group/row grid gap-x-2 gap-y-1 px-4 py-1.5 sm:grid-cols-[minmax(7.75rem,0.5fr)_minmax(0,1.5fr)] sm:gap-4",
+        "group/row grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-x-2 px-4 py-1.5 sm:grid-cols-[minmax(7.75rem,0.5fr)_minmax(0,1.5fr)] sm:gap-4",
         align === "start" ? "sm:items-start" : "sm:items-center"
       )}
     >
@@ -114,12 +114,12 @@ export function EditableDetailRow({
       </FieldTitle>
 
       {renderEdit ? (
-        <div
-          className={cn(
-            "relative col-start-1 row-start-2 min-h-8 min-w-0 sm:col-start-2 sm:row-start-1",
-            align === "start" ? "items-start" : "items-center"
-          )}
-        >
+          <div
+            className={cn(
+              "relative col-start-2 row-start-1 min-h-7 min-w-0",
+              align === "start" ? "items-start" : "items-center"
+            )}
+          >
           <button
             type="button"
             disabled={!editable || controlsDisabled || editing}
@@ -215,7 +215,7 @@ export function EditableDetailRow({
           </div>
         </div>
       ) : (
-        <div className="col-start-1 row-start-2 flex min-h-8 min-w-0 items-center px-2.5 sm:col-start-2 sm:row-start-1">
+        <div className="col-start-2 row-start-1 flex min-h-7 min-w-0 items-center">
           {display}
         </div>
       )}

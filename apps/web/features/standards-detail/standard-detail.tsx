@@ -59,9 +59,9 @@ export function StandardDetailView({ detail }: { detail: StandardDetail }) {
         </Button>
         <StandardWriteActions detail={detail} />
       </div>
-      <div className="no-scrollbar flex items-stretch gap-3 overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4">
+      <div className="no-scrollbar flex snap-x snap-mandatory scroll-smooth items-stretch gap-4 overflow-x-auto sm:grid sm:grid-cols-2 sm:snap-none lg:grid-cols-4 sm:overflow-visible">
         <KpiCard
-          className="w-[150px] shrink-0 sm:w-full"
+          className="w-72 shrink-0 snap-start sm:w-full"
           label="材料名称"
           icon={<BookOpenIcon />}
           tone="muted"
@@ -70,7 +70,7 @@ export function StandardDetailView({ detail }: { detail: StandardDetail }) {
           <span>标准号：{detail.standardNo || "未登记"}</span>
         </KpiCard>
         <KpiCard
-          className="w-[150px] shrink-0 sm:w-full"
+          className="w-72 shrink-0 snap-start sm:w-full"
           label="标准状态"
           icon={isActive ? <CircleCheckIcon /> : <CircleDotIcon />}
           tone={isActive ? "success" : "warning"}
@@ -79,7 +79,7 @@ export function StandardDetailView({ detail }: { detail: StandardDetail }) {
           <span>适用范围：{detail.scope || "未登记"}</span>
         </KpiCard>
         <KpiCard
-          className="w-[150px] shrink-0 sm:w-full"
+          className="w-72 shrink-0 snap-start sm:w-full"
           label="版本关系"
           icon={detail.replaces ? <CircleDotIcon /> : <CircleCheckIcon />}
           tone={detail.replaces ? "warning" : "info"}
@@ -88,7 +88,7 @@ export function StandardDetailView({ detail }: { detail: StandardDetail }) {
           <span>{detail.replaces || "无替代关系"}</span>
         </KpiCard>
         <KpiCard
-          className="w-[150px] shrink-0 sm:w-full"
+          className="w-72 shrink-0 snap-start sm:w-full"
           label="牌号 / 成分项"
           icon={<LayersIcon />}
           tone="info"

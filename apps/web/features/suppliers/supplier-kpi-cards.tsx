@@ -39,8 +39,9 @@ export function SupplierKpiCards({
 
   return (
     <div className="@container w-full">
-      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+      <div className="no-scrollbar flex snap-x snap-mandatory scroll-smooth items-stretch gap-4 overflow-x-auto @2xl:grid @2xl:grid-cols-4 @2xl:snap-none @2xl:overflow-visible">
         <KpiCard
+          className="w-72 shrink-0 snap-start @2xl:w-full"
           label="供应商总数"
           icon={<Building2 />}
           tone="muted"
@@ -52,6 +53,7 @@ export function SupplierKpiCards({
         </KpiCard>
 
         <KpiCard
+          className="w-72 shrink-0 snap-start @2xl:w-full"
           label="已分级"
           icon={<Layers />}
           tone="info"
@@ -77,6 +79,7 @@ export function SupplierKpiCards({
         </KpiCard>
 
         <KpiCard
+          className="w-72 shrink-0 snap-start @2xl:w-full"
           label="资质覆盖"
           icon={<ShieldCheck />}
           tone="success"
@@ -99,6 +102,7 @@ export function SupplierKpiCards({
         </KpiCard>
 
         <KpiCard
+          className="w-72 shrink-0 snap-start @2xl:w-full"
           label="资料待完善"
           icon={<TriangleAlert />}
           tone="warning"

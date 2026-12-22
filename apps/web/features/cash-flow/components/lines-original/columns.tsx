@@ -101,11 +101,11 @@ export function createTreasuryColumns({
         },
         // 六列总宽压到 656px，1024 窄屏也不用左右拖。产地/规格实测最长才
         // 10 字符，不该按 216/160 白占；宽屏余量仍由物料列 autoSize 吸收。
-        size: index === 0 ? 160 : index === 1 ? 88 : index === 2 ? 72 : index === 3 ? 128 : 88,
+        size: index === 0 ? 160 : index === 1 ? 130 : index === 2 ? 100 : index === 3 ? 128 : 88,
         enableSorting: false,
         meta: {
           // 容器多出的宽度交给物料名称列（内容最长，不锈钢丝全称要靠它铺开），
-          // 委托编号固定、产地/日期/状态保持定宽。
+          // 委托编号/产地/规格/检验日期/状态保持定宽。
           autoSize: index === 0,
           headerClassName: cn(
             "text-left!",
@@ -133,13 +133,13 @@ export function createTreasuryColumns({
       ),
       enableSorting: false,
       enableHiding: false,
-      // 委托编号 120：8 位编号（A63299N1）仍放得下；六列总宽 632px，
-      // 六列总宽 656px，让 1024 窄屏一屏看完，宽屏余量全给物料列 autoSize。
-      size: 120,
-      minSize: 120,
+      // 委托编号 240：真实编号最长 16 字符（262071（CHE507）N1），
+      // 含左内边距留足余量；宽屏余量给物料列 autoSize，末列贴齐右缘、不留空白。
+      size: 240,
+      minSize: 240,
       meta: {
-        // 不挂 autoSize：那一列会把容器多出的宽度全部吃进自己（1280→231、
-        // 1600→551、1920→871），委托编号只有 6-8 个字符，必须固定 88。
+        // 不挂 autoSize：宽屏余量由物料名称列吸收（且已封顶 400px），
+        // 委托编号列保持定宽，避免被拉长或挤窄。
         // The first column starts on the frame header's inset, as the P&L's
         // does, so Line Item and the chevrons sit under the title.
         headerClassName: "ps-(--frame-panel-header-px)",

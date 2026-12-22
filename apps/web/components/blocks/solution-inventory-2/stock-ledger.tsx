@@ -28,12 +28,12 @@ export function StockLedger({
       <div className="flex flex-col gap-4">
         <section
           aria-label="标准库概览"
-          className="no-scrollbar flex items-stretch gap-3 overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4"
+          className="no-scrollbar flex snap-x snap-mandatory scroll-smooth items-stretch gap-4 overflow-x-auto sm:grid sm:grid-cols-2 sm:snap-none lg:grid-cols-4 sm:overflow-visible"
         >
           {model.metrics.map((m, i) => (
             <KpiCard
               key={m.id}
-              className="w-[150px] shrink-0 sm:w-full"
+              className="w-72 shrink-0 snap-start sm:w-full"
               label={m.title}
               icon={
                 [

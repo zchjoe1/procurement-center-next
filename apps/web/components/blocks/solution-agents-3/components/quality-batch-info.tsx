@@ -113,7 +113,7 @@ export function QualityBatchInfo({ detail }: { detail: QualityDetail }) {
               width: "auto",
               headerBorder: true,
               rowBorder: true,
-              cellBorder: false,
+              cellBorder: true,
               headerSticky: false,
               headerBackground: false,
               columnsResizable: false,
