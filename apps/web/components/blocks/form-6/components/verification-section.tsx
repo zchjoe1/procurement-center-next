@@ -24,7 +24,13 @@ export type InfoRowItem = {
   valueHint?: string
 }
 
-function RowHint({ label, children }: { label: string; children: string }) {
+export function RowHint({
+  label,
+  children,
+}: {
+  label: string
+  children: string
+}) {
   return (
     <Tooltip>
       <TooltipTrigger
@@ -33,7 +39,7 @@ function RowHint({ label, children }: { label: string; children: string }) {
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="text-muted-foreground hover:text-foreground shrink-0"
+            className="shrink-0 text-muted-foreground hover:text-foreground"
             aria-label={label}
           />
         }
@@ -51,15 +57,18 @@ export function VerificationSection({
   title,
   description,
   action,
+  dense = false,
   children,
 }: {
   title: string
   description: string
   action: ReactNode
+  /** Flush panel inside the frame border (single outer border) for table blocks. */
+  dense?: boolean
   children: ReactNode
 }) {
   return (
-    <Frame stacked spacing="sm" className="w-full">
+    <Frame stacked spacing="sm" dense={dense} className="w-full">
       <FrameHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-col gap-0.5">
           <FrameTitle>{title}</FrameTitle>
@@ -94,7 +103,7 @@ export function PanelHeading({
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="text-sm font-medium">{title}</p>
           {description ? (
-            <p className="text-muted-foreground truncate text-sm">
+            <p className="truncate text-sm text-muted-foreground">
               {description}
             </p>
           ) : null}
@@ -117,13 +126,13 @@ export function InfoRows({ rows }: { rows: InfoRowItem[] }) {
       {rows.map((row, index) => (
         <div key={row.label}>
           <div className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(10rem,0.95fr)_minmax(0,1.35fr)] sm:gap-5">
-            <dt className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm">
+            <dt className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
               <span className="min-w-0 truncate">{row.label}</span>
               {row.labelHint ? (
                 <RowHint label={`${row.label} info`}>{row.labelHint}</RowHint>
               ) : null}
             </dt>
-            <dd className="text-foreground flex min-w-0 items-center gap-1.5 text-sm leading-6">
+            <dd className="flex min-w-0 items-center gap-1.5 text-sm leading-6 text-foreground">
               <span className="min-w-0">{row.value}</span>
               {row.valueHint ? (
                 <RowHint label={`${row.label} value info`}>

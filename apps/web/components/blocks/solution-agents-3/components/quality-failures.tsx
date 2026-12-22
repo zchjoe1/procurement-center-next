@@ -22,7 +22,7 @@ export function QualityFailures({ detail }: { detail: QualityDetail }) {
   const summary = summarizeMatrix(detail)
 
   return (
-    <Frame stacked spacing="sm" className="w-full">
+    <Frame stacked spacing="sm" dense className="w-full">
       <FrameHeader>
         <div className="flex min-w-0 flex-col gap-0.5">
           <FrameTitle>超标清单</FrameTitle>
@@ -38,7 +38,7 @@ export function QualityFailures({ detail }: { detail: QualityDetail }) {
         </div>
       </FrameHeader>
 
-      <FramePanel className="p-0">
+      <FramePanel className="p-0 shadow-none!">
         {summary.failures.length === 0 ? (
           <p className="px-3 py-6 text-center text-xs text-muted-foreground">
             {summary.measured === 0

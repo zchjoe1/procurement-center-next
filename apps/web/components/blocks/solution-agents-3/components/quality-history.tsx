@@ -29,7 +29,7 @@ export function QualityHistory({
   if (batches.length === 0) return null
 
   return (
-    <Frame stacked spacing="sm" className="w-full">
+    <Frame stacked spacing="sm" dense className="w-full">
       <FrameHeader>
         <div className="flex min-w-0 flex-col gap-0.5">
           <FrameTitle>同物料近期批次</FrameTitle>
@@ -39,7 +39,7 @@ export function QualityHistory({
         </div>
       </FrameHeader>
 
-      <FramePanel className="p-0">
+      <FramePanel className="p-0 shadow-none!">
         {batches.map((batch, index) => {
           const badge = verdictBadge(batch.verdict)
           return (

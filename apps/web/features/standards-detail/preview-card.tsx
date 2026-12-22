@@ -3,9 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ChevronDownIcon, ChevronUpIcon, ExternalLinkIcon } from "lucide-react"
 
-import {
-  VerificationSection,
-} from "@/components/blocks/form-6/components/verification-section"
+import { VerificationSection } from "@/components/blocks/form-6/components/verification-section"
 import { Button } from "@/components/ui/button"
 import { useIsMobile } from "@/hooks/use-mobile"
 
@@ -18,10 +16,13 @@ export function PreviewCard({
   url,
   fileName,
   docPage,
+  dense = false,
 }: {
   url: string
   fileName: string
   docPage: number
+  /** Flush panel inside the frame border (single outer border). */
+  dense?: boolean
 }) {
   const isMobile = useIsMobile()
   const [open, setOpen] = useState(true)
@@ -39,6 +40,7 @@ export function PreviewCard({
     <VerificationSection
       title="原件预览"
       description={fileName || "PDF 原件"}
+      dense={dense}
       action={
         <Button
           type="button"
@@ -64,7 +66,7 @@ export function PreviewCard({
           <iframe
             src={previewUrl}
             title={`原件预览：${fileName || "标准 PDF"} · 第 ${docPage || 1} 页`}
-            className="border-border bg-background aspect-[1/1.4] w-full rounded-sm border"
+            className="aspect-[1/1.4] w-full rounded-sm border border-border bg-background"
           />
           <div className="pt-2 text-center">
             <Button

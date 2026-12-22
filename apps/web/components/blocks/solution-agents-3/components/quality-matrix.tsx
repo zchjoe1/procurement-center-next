@@ -1,9 +1,18 @@
 "use client"
 
+// ReUI Data Grid reads live TanStack table instances; opt out of React Compiler.
+"use no memo"
+
 import { useMemo, useState } from "react"
 import { SearchIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 
 import { Badge } from "@/components/reui/badge"
+import {
+  DataGrid,
+  dataGridFeatures,
+  type DataGridFeatures,
+} from "@/components/reui/data-grid/data-grid"
+import { DataGridTable } from "@/components/reui/data-grid/data-grid-table"
 import {
   Frame,
   FrameDescription,
@@ -23,15 +32,8 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { cn } from "cn"
+import { useTable, type ColumnDef } from "@tanstack/react-table"
 
 import type { QualityDetail } from "@/lib/quality-data"
 import {
@@ -40,19 +42,21 @@ import {
   type QualityCheck,
   type SampleGroup,
 } from "./data"
+import {
+  filterSampleGroups,
+  MATRIX_ITEM_WIDTH,
+  MATRIX_SAMPLE_WIDTH,
+  matrixGridMinWidth,
+  matrixToolbarState,
+  qualityMatrixHeaders,
+} from "./quality-grid-model"
 
 // 检测明细：口径照老版采购中心的单批详情页 —— 一张「样品 × 检测项」矩阵，
 // 第二行是标准值，超标的格子标红打 ✗，样品编号列横向滚动时固定在左边。
-// 样品几十个也就是几十行，表头吸顶、表体自己滚，不用翻页。
-// 窄屏（< md）改成一屏一个样品的折叠卡，同老版的手机版式。
+// ReUI Data Grid 承载双行表头、固定列、吸顶表头和单元格样式；窄屏仍是折叠卡。
 
-const matrixHead =
-  "sticky top-0 z-20 bg-card text-xs font-medium text-muted-foreground"
-const matrixSticky =
-  "sticky left-0 z-10 bg-card whitespace-nowrap text-xs font-medium"
-
-/** 超标样品在图里的底色：只做底色提示，红字仍落在具体格子上。 */
-const FAIL_ROW = "bg-destructive/5"
+/** 超标样品在图里的底色（按 row id 前缀给整行铺色，固定在左侧的列也一样）。 */
+const FAIL_ROW = "[&[data-row-id^=failed-]>td]:bg-destructive/5!"
 
 function CheckRow({ check }: { check: QualityCheck }) {
   const badge = checkBadge(check.status)
@@ -134,24 +138,125 @@ function SampleCards({ samples }: { samples: SampleGroup[] }) {
   )
 }
 
+function MatrixValue({ check }: { check: QualityCheck | undefined }) {
+  if (!check) return <span className="text-muted-foreground">—</span>
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center justify-center gap-0.5",
+        check.status === "fail" && "font-semibold text-destructive",
+        check.status === "undecided" && "text-muted-foreground"
+      )}
+    >
+      {check.value || "—"}
+      {check.status === "fail" ? <span className="text-[10px]">✗</span> : null}
+    </span>
+  )
+}
+
 export function QualityMatrix({ detail }: { detail: QualityDetail }) {
   const samples = useMemo(() => toSampleGroups(detail), [detail])
+  const headers = useMemo(() => qualityMatrixHeaders(detail), [detail])
+  const minWidth = useMemo(() => matrixGridMinWidth(headers), [headers])
   const [query, setQuery] = useState("")
   const [onlyFailed, setOnlyFailed] = useState(false)
 
-  const failedCount = samples.filter(
-    (sample) => sample.status === "failed"
-  ).length
-  const showToolbar = samples.length >= 10 || failedCount > 0
+  const { failedCount, showToolbar } = matrixToolbarState(samples)
+  const visible = useMemo(
+    () => filterSampleGroups(samples, query, onlyFailed),
+    [onlyFailed, query, samples]
+  )
 
-  const visible = samples.filter((sample) => {
-    if (onlyFailed && sample.status !== "failed") return false
-    if (!query) return true
-    return sample.title.toLowerCase().includes(query.trim().toLowerCase())
+  const columns = useMemo<ColumnDef<DataGridFeatures, SampleGroup>[]>(() => {
+    const sampleColumn: ColumnDef<DataGridFeatures, SampleGroup> = {
+      id: "sample",
+      accessorFn: (row) => row.title,
+      header: () => (
+        <span className="block text-left text-xs font-normal text-muted-foreground">
+          标准值
+        </span>
+      ),
+      cell: ({ row }) => (
+        <span className="block font-semibold whitespace-nowrap tabular-nums">
+          {row.original.title}
+        </span>
+      ),
+      size: MATRIX_SAMPLE_WIDTH,
+      minSize: MATRIX_SAMPLE_WIDTH,
+      enableSorting: false,
+      meta: {
+        headerClassName: "bg-card! text-left text-xs font-normal",
+        cellClassName: "bg-card! whitespace-nowrap",
+      },
+    }
+
+    return [
+      {
+        id: "group-sample",
+        header: () => (
+          <span className="block text-left text-xs font-medium whitespace-nowrap text-muted-foreground">
+            样品编号
+          </span>
+        ),
+        enableSorting: false,
+        size: MATRIX_SAMPLE_WIDTH,
+        meta: { headerClassName: "bg-card! text-left" },
+        columns: [sampleColumn],
+      },
+      ...headers.map((item): ColumnDef<DataGridFeatures, SampleGroup> => ({
+        id: `group-${item.key}`,
+        header: () => (
+          <span className="block text-center text-xs font-medium whitespace-nowrap text-muted-foreground">
+            {item.name}
+          </span>
+        ),
+        enableSorting: false,
+        size: MATRIX_ITEM_WIDTH,
+        meta: {
+          headerClassName: "bg-card! text-center whitespace-nowrap",
+        },
+        columns: [
+          {
+            id: item.key,
+            accessorFn: (row) => row.checks[item.index]?.value ?? "",
+            header: () => (
+              <span className="block text-center text-xs font-normal whitespace-nowrap text-muted-foreground tabular-nums">
+                {item.standard}
+              </span>
+            ),
+            cell: ({ row }) => (
+              <MatrixValue check={row.original.checks[item.index]} />
+            ),
+            size: MATRIX_ITEM_WIDTH,
+            minSize: MATRIX_ITEM_WIDTH,
+            enableSorting: false,
+            meta: {
+              headerClassName: "bg-card! text-center whitespace-nowrap",
+              cellClassName:
+                "text-center text-xs whitespace-nowrap tabular-nums",
+            },
+          },
+        ],
+      })),
+    ]
+  }, [headers])
+
+  const grid = useTable({
+    features: dataGridFeatures,
+    data: visible,
+    columns,
+    getRowId: (row) =>
+      `${row.status === "failed" ? "failed" : "row"}-${row.id}`,
+    enableSorting: false,
+    // Every filtered sample shows; the matrix is never split into pages.
+    manualPagination: true,
+    initialState: {
+      columnPinning: { start: ["sample"], end: [] },
+    },
   })
 
   return (
-    <Frame stacked spacing="sm" className="w-full">
+    <Frame stacked spacing="sm" dense className="w-full">
       <FrameHeader>
         <div className="flex min-w-0 flex-col gap-0.5">
           <FrameTitle>检测明细</FrameTitle>
@@ -214,94 +319,52 @@ export function QualityMatrix({ detail }: { detail: QualityDetail }) {
           </p>
         ) : (
           <>
-            {/* 宽屏：样品 × 检测项矩阵，表头吸顶、样品列固定 */}
+            {/* 宽屏：样品 × 检测项矩阵，表头吸顶、样品列固定；表体自己滚 */}
             <div className="hidden max-h-[70vh] overflow-auto md:block">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className={cn(matrixHead, matrixSticky, "z-30")}>
-                      样品编号
-                    </TableHead>
-                    {detail.items.map((item) => (
-                      <TableHead
-                        key={item.name}
-                        className={cn(
-                          matrixHead,
-                          "text-center whitespace-nowrap"
-                        )}
-                      >
-                        {item.name}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                  <TableRow>
-                    <TableCell
-                      className={cn(
-                        matrixSticky,
-                        "font-normal text-muted-foreground"
-                      )}
-                    >
-                      标准值
-                    </TableCell>
-                    {detail.items.map((item) => (
-                      <TableCell
-                        key={item.name}
-                        className="text-center text-xs whitespace-nowrap text-muted-foreground tabular-nums"
-                      >
-                        {item.standard || "—"}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {visible.map((sample) => (
-                    <TableRow
-                      key={sample.id}
-                      className={cn(sample.status === "failed" && FAIL_ROW)}
-                    >
-                      <TableCell
-                        className={cn(
-                          matrixSticky,
-                          "font-semibold tabular-nums"
-                        )}
-                      >
-                        {sample.title}
-                      </TableCell>
-                      {sample.checks.map((check) => (
-                        <TableCell
-                          key={check.id}
-                          className={cn(
-                            "text-center text-xs whitespace-nowrap tabular-nums",
-                            check.status === "fail" &&
-                              "font-semibold text-destructive",
-                            check.status === "undecided" &&
-                              "text-muted-foreground"
-                          )}
-                        >
-                          {check.value || "—"}
-                          {check.status === "fail" ? (
-                            <span className="ml-0.5 text-[10px]">✗</span>
-                          ) : null}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                  {visible.length === 0 ? (
-                    <TableRow>
-                      <TableCell
-                        colSpan={detail.items.length + 1}
-                        className="py-8 text-center text-xs text-muted-foreground"
-                      >
-                        没有符合筛选条件的样品。
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                </TableBody>
-              </Table>
+              <DataGrid
+                table={grid}
+                recordCount={visible.length}
+                emptyMessage={
+                  <span className="text-xs text-muted-foreground">
+                    没有符合筛选条件的样品。
+                  </span>
+                }
+                tableLayout={{
+                  dense: true,
+                  width: "auto",
+                  headerBorder: true,
+                  rowBorder: true,
+                  cellBorder: false,
+                  headerSticky: true,
+                  headerBackground: false,
+                  columnsResizable: false,
+                  columnsVisibility: false,
+                  columnsMovable: false,
+                  columnsPinnable: true,
+                  rowsDraggable: false,
+                  rowsPinnable: false,
+                  cellSelection: false,
+                }}
+                tableClassNames={{
+                  headerSticky: "sticky top-0 z-40 bg-card",
+                  bodyRow: `${FAIL_ROW} hover:bg-transparent`,
+                  edgeCell: "first:ps-3 last:pe-3",
+                }}
+              >
+                <div style={{ minWidth }}>
+                  <DataGridTable />
+                </div>
+              </DataGrid>
             </div>
 
             {/* 窄屏：一屏一个样品的折叠卡 */}
-            <SampleCards samples={visible} />
+            {visible.length === 0 ? (
+              <p className="py-8 text-center text-xs text-muted-foreground md:hidden">
+                没有符合筛选条件的样品。
+              </p>
+            ) : (
+              <SampleCards samples={visible} />
+            )}
           </>
         )}
       </FramePanel>

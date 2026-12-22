@@ -1,6 +1,18 @@
 "use client"
 
+// ReUI Data Grid reads live TanStack table instances; opt out of React Compiler.
+"use no memo"
+
+import { useMemo } from "react"
 import { Badge } from "@/components/reui/badge"
+import {
+  DataGrid,
+  dataGridFeatures,
+  type DataGridFeatures,
+} from "@/components/reui/data-grid/data-grid"
+import { DataGridColumnHeader } from "@/components/reui/data-grid/data-grid-column-header"
+import { DataGridScrollArea } from "@/components/reui/data-grid/data-grid-scroll-area"
+import { DataGridTable } from "@/components/reui/data-grid/data-grid-table"
 import {
   Frame,
   FrameDescription,
@@ -9,35 +21,78 @@ import {
   FrameTitle,
 } from "@/components/reui/frame"
 import { Separator } from "@/components/ui/separator"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { useTable, type ColumnDef } from "@tanstack/react-table"
 
 import type { QualityDetail } from "@/lib/quality-data"
 import { verdictBadge } from "./data"
 import { EditableDetailRow } from "./editable-detail-row"
+import { batchInfoCells } from "./quality-grid-model"
 
-// 批次信息：老版采购中心单批详情页的第一张卡，一行六列的登记信息
-// （委托编号 / 样品名称 / 规格 / 产地 / 检验日期 / 判定结论）。
-// 窄屏靠卡片自身横向滚动，不做换行 —— 六列的标签和值都短。
+type BatchRow = {
+  id: string
+  cells: Record<string, string>
+  verdict: ReturnType<typeof verdictBadge>
+}
 
 export function QualityBatchInfo({ detail }: { detail: QualityDetail }) {
-  const badge = verdictBadge(detail.verdict)
-  const cells: { label: string; value: string }[] = [
-    { label: "委托编号", value: detail.entrustNo },
-    { label: "样品名称", value: detail.sampleName },
-    { label: "规格", value: detail.spec },
-    { label: "产地", value: detail.origin },
-    { label: "检验日期", value: detail.testDate },
-  ]
+  const cells = useMemo(() => batchInfoCells(detail), [detail])
+  const badge = useMemo(() => verdictBadge(detail.verdict), [detail])
+  const row = useMemo<BatchRow>(
+    () => ({
+      id: "batch",
+      cells: Object.fromEntries(cells.map((cell) => [cell.key, cell.value])),
+      verdict: badge,
+    }),
+    [badge, cells]
+  )
+  const columns = useMemo<ColumnDef<DataGridFeatures, BatchRow>[]>(
+    () => [
+      ...cells.map((cell): ColumnDef<DataGridFeatures, BatchRow> => ({
+        id: cell.key,
+        accessorFn: (entry: BatchRow) => entry.cells[cell.key],
+        header: ({ column }) => (
+          <DataGridColumnHeader title={cell.label} column={column} />
+        ),
+        cell: ({ row: entry }) => (
+          <span className="font-medium whitespace-nowrap tabular-nums">
+            {entry.original.cells[cell.key]}
+          </span>
+        ),
+        meta: {
+          headerClassName: "whitespace-nowrap",
+          cellClassName: "whitespace-nowrap",
+        },
+      })),
+      {
+        id: "verdict",
+        accessorFn: (entry: BatchRow) => entry.verdict.label,
+        header: ({ column }) => (
+          <DataGridColumnHeader title="判定结论" column={column} />
+        ),
+        cell: ({ row: entry }) => (
+          <Badge variant={entry.original.verdict.variant}>
+            {entry.original.verdict.label}
+          </Badge>
+        ),
+        meta: {
+          headerClassName: "text-center whitespace-nowrap",
+          cellClassName: "text-center",
+        },
+      },
+    ],
+    [cells]
+  )
+  const grid = useTable({
+    features: dataGridFeatures,
+    data: [row],
+    columns,
+    getRowId: (entry) => entry.id,
+    enableSorting: false,
+    manualPagination: true,
+  })
 
   return (
-    <Frame stacked spacing="sm" className="w-full">
+    <Frame stacked spacing="sm" dense className="w-full">
       <FrameHeader>
         <div className="flex min-w-0 flex-col gap-0.5">
           <FrameTitle>批次信息</FrameTitle>
@@ -48,49 +103,44 @@ export function QualityBatchInfo({ detail }: { detail: QualityDetail }) {
       </FrameHeader>
 
       <FramePanel className="p-0! shadow-none!">
-        {/* 宽屏：一行六列的横表 */}
-        <div className="hidden overflow-x-auto md:block">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {cells.map((cell) => (
-                  <TableHead key={cell.label} className="whitespace-nowrap">
-                    {cell.label}
-                  </TableHead>
-                ))}
-                <TableHead className="text-center whitespace-nowrap">
-                  判定结论
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <TableRow>
-                {cells.map((cell) => (
-                  <TableCell
-                    key={cell.label}
-                    className="font-medium whitespace-nowrap tabular-nums"
-                  >
-                    {cell.value || "—"}
-                  </TableCell>
-                ))}
-                <TableCell className="text-center">
-                  <Badge variant={badge.variant}>{badge.label}</Badge>
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
+        {/* 宽屏：一行六列的横表，长内容在卡内横向滚动 */}
+        <div className="hidden md:block">
+          <DataGrid
+            table={grid}
+            recordCount={1}
+            tableLayout={{
+              dense: true,
+              width: "auto",
+              headerBorder: true,
+              rowBorder: true,
+              cellBorder: false,
+              headerSticky: false,
+              headerBackground: false,
+              columnsResizable: false,
+              columnsVisibility: false,
+              columnsMovable: false,
+              columnsPinnable: false,
+              rowsDraggable: false,
+              rowsPinnable: false,
+              cellSelection: false,
+            }}
+          >
+            <DataGridScrollArea orientation="horizontal">
+              <DataGridTable />
+            </DataGridScrollArea>
+          </DataGrid>
         </div>
 
         {/* 窄屏：六列横表在 390 上会被裁掉判定列，改成一列一行的竖表 */}
         <div className="md:hidden">
           {cells.map((cell) => (
-            <div key={cell.label}>
+            <div key={cell.key}>
               <EditableDetailRow
                 label={cell.label}
                 display={
                   <span className="flex min-h-8 min-w-0 items-center text-sm font-medium text-foreground">
                     <span className="min-w-0 truncate tabular-nums">
-                      {cell.value || "—"}
+                      {cell.value}
                     </span>
                   </span>
                 }
