@@ -9,10 +9,8 @@ import {
   LayersIcon,
 } from "lucide-react"
 
+import { KpiCard } from "@/features/suppliers/kpi-card"
 import { VerificationSection } from "@/components/blocks/form-6/components/verification-section"
-import { Stats } from "@/components/blocks/stats-12/stats"
-import { type CardData } from "@/components/blocks/stats-12/data"
-import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/ui/button"
 
 import type { StandardDetail } from "./data"
@@ -44,73 +42,6 @@ export function StandardDetailView({ detail }: { detail: StandardDetail }) {
     detail.docId && !detail.fileMissing
       ? `/api/standards/file?name=${encodeURIComponent(detail.filePath)}`
       : ""
-  // ReUI stats-12 原版四格：彩色图标 + 大数字 + 状态 Badge，只换真数据。
-  const cards: CardData[] = [
-    {
-      icon: <BookOpenIcon aria-hidden="true" />,
-      iconBg: "text-blue-600 dark:text-blue-400",
-      value: detail.materialName || "未登记材料",
-      label: "材料名称",
-      info: (
-        <Badge variant="info-light">
-          {detail.standardNo || "标准号未登记"}
-        </Badge>
-      ),
-    },
-    {
-      icon: isActive ? (
-        <CircleCheckIcon aria-hidden="true" />
-      ) : (
-        <CircleDotIcon aria-hidden="true" />
-      ),
-      iconBg: isActive
-        ? "text-emerald-600 dark:text-emerald-400"
-        : "text-amber-600 dark:text-amber-400",
-      value: isActive ? "生效中" : detail.status || "未登记",
-      label: "标准状态",
-      info: (
-        <div className="flex min-w-0 flex-col items-start gap-1.5">
-          <Badge variant={isActive ? "success-light" : "warning-light"}>
-            适用范围
-          </Badge>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {detail.scope || "适用范围未登记"}
-          </p>
-        </div>
-      ),
-    },
-    {
-      icon: detail.replaces ? (
-        <CircleDotIcon aria-hidden="true" />
-      ) : (
-        <CircleCheckIcon aria-hidden="true" />
-      ),
-      iconBg: detail.replaces
-        ? "text-amber-600 dark:text-amber-400"
-        : "text-emerald-600 dark:text-emerald-400",
-      value: detail.replaces ? "替代版" : "现行标准",
-      label: "版本关系",
-      info: (
-        <Badge variant={detail.replaces ? "warning-light" : "info-light"}>
-          {detail.replaces || "无替代关系"}
-        </Badge>
-      ),
-    },
-    {
-      icon: <LayersIcon aria-hidden="true" />,
-      iconBg: "text-blue-600 dark:text-blue-400",
-      value: `${detail.chem.rows.length} / ${detail.chem.columns.length}`,
-      label: "牌号 / 成分项",
-      info: (
-        <Badge
-          variant="success-light"
-          className="h-auto max-w-full py-1 text-center leading-tight whitespace-normal"
-        >
-          {gradeLabel}
-        </Badge>
-      ),
-    },
-  ]
 
   return (
     <div className="@container flex w-full flex-col gap-4 px-1 py-2">
@@ -128,7 +59,44 @@ export function StandardDetailView({ detail }: { detail: StandardDetail }) {
         </Button>
         <StandardWriteActions detail={detail} />
       </div>
-      <Stats cards={cards} />
+      <div className="no-scrollbar flex items-stretch gap-3 overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4">
+        <KpiCard
+          className="w-[150px] shrink-0 sm:w-full"
+          label="材料名称"
+          icon={<BookOpenIcon />}
+          tone="muted"
+          value={detail.materialName || "未登记材料"}
+        >
+          <span>标准号：{detail.standardNo || "未登记"}</span>
+        </KpiCard>
+        <KpiCard
+          className="w-[150px] shrink-0 sm:w-full"
+          label="标准状态"
+          icon={isActive ? <CircleCheckIcon /> : <CircleDotIcon />}
+          tone={isActive ? "success" : "warning"}
+          value={isActive ? "生效中" : detail.status || "未登记"}
+        >
+          <span>适用范围：{detail.scope || "未登记"}</span>
+        </KpiCard>
+        <KpiCard
+          className="w-[150px] shrink-0 sm:w-full"
+          label="版本关系"
+          icon={detail.replaces ? <CircleDotIcon /> : <CircleCheckIcon />}
+          tone={detail.replaces ? "warning" : "info"}
+          value={detail.replaces ? "替代版" : "现行标准"}
+        >
+          <span>{detail.replaces || "无替代关系"}</span>
+        </KpiCard>
+        <KpiCard
+          className="w-[150px] shrink-0 sm:w-full"
+          label="牌号 / 成分项"
+          icon={<LayersIcon />}
+          tone="info"
+          value={`${detail.chem.rows.length} / ${detail.chem.columns.length}`}
+        >
+          <span>{gradeLabel}</span>
+        </KpiCard>
+      </div>
 
       <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 @4xl:col-span-2">

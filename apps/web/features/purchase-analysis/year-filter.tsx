@@ -40,7 +40,7 @@ export function YearFilter({
     <Select value={year} onValueChange={handleChange}>
       <SelectTrigger
         aria-label="选择年份"
-        className="h-7 min-w-20 text-xs"
+        className="h-8 min-w-0 border-0 bg-transparent px-1 text-xs shadow-none dark:bg-transparent dark:hover:bg-transparent sm:h-7 sm:min-w-20 sm:border sm:px-3 sm:dark:bg-input/30 sm:dark:hover:bg-input/50"
         disabled={pending}
       >
         <span>{year} 年</span>

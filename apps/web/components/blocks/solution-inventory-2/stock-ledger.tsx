@@ -1,8 +1,10 @@
+import { BookOpen, CircleCheck, CircleSlash, FileCheck2 } from "lucide-react"
+
 import type { StandardRow } from "@/lib/standards-data"
 import { StandardsHealthBar } from "@/features/standards-library/standards-health-bar"
+import { KpiCard } from "@/features/suppliers/kpi-card"
 
 import { buildLedgerModel } from "./data"
-import { InventoryMetricsRow } from "./inventory-metrics-row"
 import { StockLedgerGrid } from "./stock-ledger-grid"
 
 /**
@@ -24,7 +26,30 @@ export function StockLedger({
   return (
     <div className="@container mx-auto flex w-full flex-col gap-6">
       <div className="flex flex-col gap-4">
-        <InventoryMetricsRow metrics={model.metrics} ariaLabel="标准库概览" />
+        <section
+          aria-label="标准库概览"
+          className="no-scrollbar flex items-stretch gap-3 overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4"
+        >
+          {model.metrics.map((m, i) => (
+            <KpiCard
+              key={m.id}
+              className="w-[150px] shrink-0 sm:w-full"
+              label={m.title}
+              icon={
+                [
+                  <BookOpen key="a" />,
+                  <CircleCheck key="b" />,
+                  <FileCheck2 key="c" />,
+                  <CircleSlash key="d" />,
+                ][i]
+              }
+              tone={(["muted", "success", "info", "warning"] as const)[i]}
+              value={m.value}
+            >
+              <span>{m.delta} · {m.detail}</span>
+            </KpiCard>
+          ))}
+        </section>
         <StandardsHealthBar summary={model.summary} />
       </div>
       <StockLedgerGrid model={model} canUpload={canUpload} />
