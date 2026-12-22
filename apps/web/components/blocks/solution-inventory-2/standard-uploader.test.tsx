@@ -235,4 +235,43 @@ describe("标准上传（全自动识别 → 直接入库）", () => {
     )
     expect(mocks.refresh).not.toHaveBeenCalled()
   })
+
+  it("needReview：成功 toast 提示人工复核", async () => {
+    mocks.extractStandard.mockResolvedValue({
+      fields: { material_name: "铝矾土" },
+      raw: "",
+      method: "",
+    })
+    fetchMock.mockResolvedValue(uploadResponse({ ok: true, created: true, needReview: true }))
+    const { input, file } = setup()
+    pick(input, file)
+    await waitFor(() =>
+      expect(mocks.toastSuccess).toHaveBeenCalledWith(
+        expect.stringContaining("请人工复核"),
+        expect.objectContaining({ id: expect.anything() }),
+      ),
+    )
+  })
+
+  it("确认弹窗期间禁止再次选文件，避免并发上传", async () => {
+    mocks.extractStandard.mockResolvedValue({
+      fields: { material_name: "铝矾土", standard_no: "Q/DGS B 208-2026" },
+      raw: "",
+      method: "",
+    })
+    fetchMock.mockResolvedValue(
+      uploadResponse({
+        conflict: true,
+        level: "same",
+        existing: { id: 7, standard_no: "Q/DGS B 208-2026", material_name: "铝矾土" },
+      }),
+    )
+    const { input, file } = setup()
+    pick(input, file)
+    await waitFor(() => expect(mocks.toastLoading).toHaveBeenCalledTimes(3))
+    const callsBefore = fetchMock.mock.calls.length
+    pick(input, new File(["pdf-bytes-2"], "另一份.pdf", { type: "application/pdf" }))
+    expect(mocks.toastError).toHaveBeenCalledWith("上一份标准还在处理中，请稍候")
+    expect(fetchMock.mock.calls.length).toBe(callsBefore)
+  })
 })

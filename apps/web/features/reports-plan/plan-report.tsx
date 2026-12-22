@@ -48,6 +48,7 @@ import {
   kpiOf,
   num,
   normalizeCategoryName,
+  paymentSplitOf,
   yi,
 } from "./plan-data"
 import { PLAN_YEARS, type PlanDetail } from "./plan-types"
@@ -90,6 +91,7 @@ export function PlanReport({
   , [rebuild, year])
   const metricItems = useMemo<InventoryMetric[]>(() => {
     if (!plan || !kpi) return []
+    const payment = paymentSplitOf(plan, kpi)
     return [
       {
         id: "amount", label: "计划金额", unit: "", value: `${yi(plan.total)} 亿元`,
@@ -110,8 +112,12 @@ export function PlanReport({
         chartData: [],
       },
       {
-        id: "payment", label: "现款 / 承兑", unit: "", value: "—",
-        delta: "", tone: "neutral", summary: "",
+        id: "payment", label: "现款 / 承兑", unit: "",
+        value: `${yi(payment.cash)}/${yi(payment.acceptance)}亿`,
+        delta: "", tone: "neutral",
+        summary: payment.derived
+          ? `按封面口径：承兑60%(${num(payment.acceptance / 1e4, 0)}万)，现款40%(${num(payment.cash / 1e4, 0)}万)`
+          : `现款占比 ${payment.cashShare?.toFixed(1) ?? "—"}%`,
         icon: <Scale className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />,
         chartData: [],
       },
@@ -690,7 +696,7 @@ export function PlanReport({
           )}
 
           {/* 3. 计划明细：官方 data-grid-expansion-2，父行=类别、子行=物料 */}
-          <DataGrid2 lines={lines} summaryMode showShareRing={false} />
+          <DataGrid2 lines={lines} summaryMode="plan" showShareRing={false} />
 
         </>
       )}

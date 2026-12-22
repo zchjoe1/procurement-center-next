@@ -144,11 +144,12 @@ function realBreakdownOf(
 /** 复制摘要用的真数据句子。 */
 function realSummaryOf(
   period: CategoryPeriodsData["periods"][number] | undefined,
-  breakdown: Breakdown
+  breakdown: Breakdown,
+  planMode = false
 ) {
-  const head = `${period?.caption ?? ""}采购品类构成：采购额 ${breakdown.total.toLocaleString("zh-CN")} 万元`
+  const head = `${period?.caption ?? ""}${planMode ? "采购品类计划构成：计划金额" : "采购品类构成：采购额"} ${breakdown.total.toLocaleString("zh-CN")} 万元`
   const delta = breakdown.totalBefore
-    ? `，较${period?.previous ?? "上期"}${formatSignedShare(breakdown.total / breakdown.totalBefore - 1)}`
+    ? `，较${period?.previous ?? (planMode ? "实际" : "上期")}${formatSignedShare(breakdown.total / breakdown.totalBefore - 1)}`
     : "，上期无数据"
   const detail = breakdown.slices
     .map(
@@ -234,13 +235,16 @@ export function Chart({
   const patchView = (patch: Partial<ViewState>) =>
     setView((current) => ({ ...current, ...patch }))
 
-  const amountColumn = data ? "采购额(万元)" : "访问量"
+  const amountColumn = data
+    ? amountColumns ? "计划金额(万元)" : "采购额(万元)"
+    : "访问量"
+  const changeColumn = amountColumns ? "较实际(百分点)" : "较上期(百分点)"
   const actions: ChartActions = {
     downloadCsv: () => {
       const name = data
         ? `采购品类-${periodKey}.csv`
         : `采购品类-${noun}-${view.range}.csv`
-      download(name, tableOf(breakdown, noun, ",", amountColumn), "text/csv")
+      download(name, tableOf(breakdown, noun, ",", amountColumn, changeColumn), "text/csv")
       toast.success("CSV 已下载", {
         icon: TOAST_SUCCESS_ICON,
         description: `${name}，${count}。`,
@@ -248,13 +252,13 @@ export function Chart({
     },
     copyData: () =>
       void copyText(
-        tableOf(breakdown, noun, "\t", amountColumn),
+        tableOf(breakdown, noun, "\t", amountColumn, changeColumn),
         "数据已复制",
         `${count}，已整理成表格，可直接粘贴。`
       ),
     copySummary: () =>
       void copyText(
-        data ? realSummaryOf(period, breakdown) : summaryOf(view),
+        data ? realSummaryOf(period, breakdown, amountColumns) : summaryOf(view),
         "摘要已复制",
         "可直接粘贴。"
       ),
@@ -293,7 +297,7 @@ export function Chart({
           </IconTile>
           <div className="flex min-w-0 flex-col gap-px">
             <FrameTitle role="heading" aria-level={3} className="truncate">
-              采购品类构成
+              {amountColumns ? "采购品类计划构成" : "采购品类构成"}
             </FrameTitle>
           </div>
         </div>
@@ -314,6 +318,7 @@ export function Chart({
           showViewMenu={!data}
           actions={actions}
           compact={compactHeader}
+          compareLabel={amountColumns ? "对比实际" : "对比上期"}
         />
       </FrameHeader>
 
@@ -356,10 +361,11 @@ export function Chart({
               focus={focusKey}
               onFocusChange={setFocus}
               compare={showRing}
-              title={data ? "采购额" : (browser ?? "访问量")}
+              title={data ? (amountColumns ? "计划金额" : "采购额") : (browser ?? "访问量")}
               label={label}
               unit={data ? "万元" : undefined}
               compactTotal={!data}
+              compareLabel={amountColumns ? "较实际" : "较上期"}
             />
           </FramePanel>
           {/* The outgoing and incoming tables share one grid cell while they
@@ -387,7 +393,7 @@ export function Chart({
                   onBack={() => patchView({ drill: null })}
                   caption={
                     data
-                      ? `采购品类明细，${periodLabel}`
+                      ? `${amountColumns ? "采购品类计划明细" : "采购品类明细"}，${periodLabel}`
                       : `${noun}明细，${range.name}`
                   }
                   amountLabel={data ? (amountColumns ? "计划金额（万元）" : "采购额（万元）") : undefined}

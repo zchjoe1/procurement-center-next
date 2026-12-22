@@ -130,4 +130,22 @@ describe("/api/auth/forgot-password", () => {
     )
     expect(left).toHaveLength(0)
   })
+
+  it("同一 IP + 账号 1 分钟内超过 5 次申请返回 429", async () => {
+    const spamName = `flood_${suffix}`
+    const request = (ip: string) =>
+      new NextRequest("http://localhost/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": ip },
+        body: JSON.stringify({ username: spamName }),
+      })
+    for (let i = 0; i < 5; i++) {
+      expect((await forgot(request("203.0.113.9"))).status).toBe(200)
+    }
+    const blocked = await forgot(request("203.0.113.9, 10.0.0.1"))
+    expect(blocked.status).toBe(429)
+    expect(blocked.headers.get("retry-after")).toBe("60")
+    // 换 IP 不受另一 IP 的窗口影响（账号不存在也统一回 200）。
+    expect((await forgot(request("203.0.113.10"))).status).toBe(200)
+  })
 })

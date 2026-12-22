@@ -578,8 +578,9 @@ export function startScheduler() {
     {
       name: "swr-keepalive",
       // 老项目同款：质量概览/采购分析/供应星图缓存预热。新栈缓存 TTL 5 分钟，
-      // 取 4 分钟一轮让缓存常热；只读本地 SQLite，不打外部桥。
-      intervalMs: envInt("SWR_KEEPALIVE_INTERVAL_MS", 4 * 60 * 1000),
+      // 取 4 分 30 秒一轮（性能复审 N2）：既在 TTL 内命中，又把后台重建周期
+      // 从约 8 分钟拉到约 9 分钟；只读本地 SQLite，不打外部桥。
+      intervalMs: envInt("SWR_KEEPALIVE_INTERVAL_MS", 4.5 * 60 * 1000),
       startupDelayMs: envInt("SWR_KEEPALIVE_STARTUP_DELAY_MS", 45_000),
       catchUp: false,
       shadow,

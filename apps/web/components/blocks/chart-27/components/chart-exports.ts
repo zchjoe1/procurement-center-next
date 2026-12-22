@@ -9,14 +9,15 @@ export function tableOf(
   breakdown: Breakdown,
   noun: string,
   separator: string,
-  unitLabel = "访问量"
+  unitLabel = "访问量",
+  changeLabel = "较上期(百分点)"
 ) {
   const header = [
     noun,
     unitLabel,
     "占比(%)",
     "占总计(%)",
-    "较上期(百分点)",
+    changeLabel,
   ]
   const rows = breakdown.slices.map((slice) => [
     slice.name,

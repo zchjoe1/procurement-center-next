@@ -76,9 +76,20 @@ export function extractJsonObject(text: string): Record<string, unknown> | null 
   let depth = 0
   let start = -1
   let end = -1
+  let inString = false
+  let escaped = false
+  // 花括号只在字符串外计数：remark / table_structure 里出现 "}" 时不再提前截断。
   for (let i = 0; i < t.length; i++) {
     const c = t[i]
-    if (c === "{") {
+    if (inString) {
+      if (escaped) escaped = false
+      else if (c === "\\") escaped = true
+      else if (c === '"') inString = false
+      continue
+    }
+    if (c === '"') {
+      inString = true
+    } else if (c === "{") {
       if (depth === 0) start = i
       depth++
     } else if (c === "}") {
@@ -113,7 +124,8 @@ export function buildTableFromJson(arr: unknown, caption: string): string {
   const headerKeys = Object.keys(first).filter((k) => k !== "grade")
   for (const row of arr) {
     const ks = Object.keys(row as object).filter((k) => k !== "grade")
-    if (ks.length !== headerKeys.length) return ""
+    // 列数相同但列名不同 → 按位置映射会静默错列，必须整表拒绝。
+    if (ks.length !== headerKeys.length || ks.some((k) => !headerKeys.includes(k))) return ""
   }
   const lines = [caption + "%", headerKeys.map((k) => quoteSpecCell(k)).filter(Boolean).join(" ")]
   for (const row of arr) {
@@ -245,6 +257,21 @@ export function visionStructValid(vf: VisionFields | null): boolean {
   return false
 }
 
+/** 提示词要求不确定单元格加 "?" 前缀；此处兑现「下游自动标记人工复核」的承诺。 */
+export const REVIEW_NOTE = "【待人工复核：识别结果含 ? 标记的不确定数值】"
+
+export function hasUncertainCells(fields: {
+  chem_composition?: string
+  particle_size?: string
+}): boolean {
+  const re = /(?:^|\s)\?[≥≤＜＞<>0-9]/
+  return [fields.chem_composition || "", fields.particle_size || ""].some((text) =>
+    String(text)
+      .split("\n")
+      .some((line) => re.test(line))
+  )
+}
+
 /** 由解析结果组装最终 fields（与老栈历史识别路径收口一致），含模板对齐。 */
 export function finalizeStandardFields(vf: VisionFields): Record<string, string> {
   const grade = extractGrades(vf.particle_size || vf.chem_composition, vf.material_name) || ""
@@ -266,6 +293,9 @@ export function finalizeStandardFields(vf: VisionFields): Record<string, string>
     subcategory: "", // 留空：上传入库时按物料名自动匹配（matchSubcategory）
   }
   applyTemplateAlignment(fields)
+  if (hasUncertainCells(fields) && !fields.remark.includes(REVIEW_NOTE)) {
+    fields.remark = [fields.remark.trim(), REVIEW_NOTE].filter(Boolean).join("\n")
+  }
   return fields
 }
 
@@ -349,9 +379,9 @@ function alignTableBlock(lines: string[], templateCols: string[] | undefined): s
   let orderKeys: string[]
   if (templateCols && templateCols.length) {
     const tplKeys = templateCols.map(colKey)
-    // 粒度表档位以模板为准（丢弃识别凭空多出的假档位）；成分表保留文档独有列（支持换版新增）
-    const isParticle = /目|mesh|mm|筛/i.test(headerRaw.join(" "))
-    const extraKeys = isParticle ? [] : headerKeys.filter((k) => !tplKeys.includes(k))
+    // 模板只定已知列的列序与补位；文档独有列（换版新增粒度档/成分）一律保留，
+    // 否则像 B201-2025B 的 -60目/-270目 这类真实指标会被静默丢弃。
+    const extraKeys = headerKeys.filter((k) => !tplKeys.includes(k))
     orderKeys = [...tplKeys, ...extraKeys]
   } else {
     orderKeys = headerKeys

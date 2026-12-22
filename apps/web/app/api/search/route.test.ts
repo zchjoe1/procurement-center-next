@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { hashPassword } from "@/lib/auth"
 import { prisma } from "@/lib/db"
+import { clearSearchCache } from "@/lib/search"
 
 import { GET } from "./route"
 
@@ -21,6 +22,7 @@ function get(q: string, cookie?: string) {
 }
 
 beforeAll(async () => {
+  clearSearchCache()
   const user = await prisma.user.create({
     data: {
       username,
@@ -108,5 +110,19 @@ describe("/api/search", () => {
     const hidden = await GET(get("用户审批", token))
     const hiddenBody = (await hidden.json()) as { groups: { key: string; items: { title: string }[] }[] }
     expect(hiddenBody.groups.some((g) => g.key === "pages")).toBe(false)
+  })
+
+  it("单字符不查库；同一关键词 60s 内命中结果缓存", async () => {
+    const one = await (await GET(get("产", token))).json()
+    expect(one).toEqual({ ok: true, groups: [] })
+
+    clearSearchCache()
+    const first = await (await GET(get(keyword, token))).json()
+    expect(first.groups.length).toBeGreaterThan(0)
+    // 缓存命中时不会重新读库：删掉源行后第二次结果仍是第一次的快照。
+    await prisma.supplier.delete({ where: { id: idBase } })
+    const second = await (await GET(get(keyword, token))).json()
+    expect(second.groups).toEqual(first.groups)
+    clearSearchCache()
   })
 })

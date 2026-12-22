@@ -50,6 +50,7 @@ export const StandardUploader = forwardRef<StandardUploaderHandle>(function Stan
   const valuesRef = useRef<Record<string, string>>({})
   const runIdRef = useRef(0)
   const busyRef = useRef(false)
+  const awaitingConfirmRef = useRef(false)
   const toastIdRef = useRef<string | number | undefined>(undefined)
 
   useImperativeHandle(ref, () => ({
@@ -65,6 +66,7 @@ export const StandardUploader = forwardRef<StandardUploaderHandle>(function Stan
     rawVisionRef.current = ""
     valuesRef.current = {}
     busyRef.current = false
+    awaitingConfirmRef.current = false
     toastIdRef.current = undefined
   }
 
@@ -90,6 +92,8 @@ export const StandardUploader = forwardRef<StandardUploaderHandle>(function Stan
   }
 
   async function submit(extra: { force?: boolean; forceReplace?: number } = {}) {
+    // 确认弹窗期间由 awaitingConfirmRef 挡住新选文件；确认按钮带 force 参数重入。
+    if (extra.force || extra.forceReplace) awaitingConfirmRef.current = false
     const payload = buildPayload(extra)
     if (!payload) {
       say("请先选择标准原件")
@@ -102,6 +106,7 @@ export const StandardUploader = forwardRef<StandardUploaderHandle>(function Stan
       const data = await response.json()
       if (data.conflict) {
         const conflict = data as Conflict
+        awaitingConfirmRef.current = true
         say(`标准号重复：${conflict.existing.standard_no}。${LEVEL_TEXT[conflict.level] ?? LEVEL_TEXT.date_unknown}（现有记录 #${conflict.existing.id}，${conflict.existing.material_name || "未填物料名"}）。确认后将用本次识别字段覆盖，留空字段保留原值。`, {
           action: {
             label: "确认覆盖",
@@ -118,6 +123,7 @@ export const StandardUploader = forwardRef<StandardUploaderHandle>(function Stan
       }
       if (data.replaceCandidate) {
         const replace = (data as ReplaceCandidate).replaceCandidate
+        awaitingConfirmRef.current = true
         say(`检测到版本替换：${replace.oldNo}（${replace.oldName}）。确认后旧版将标记为已废止，新版按新增入库。`, {
           action: {
             label: "确认替换",
@@ -137,10 +143,14 @@ export const StandardUploader = forwardRef<StandardUploaderHandle>(function Stan
         resetAll()
         return
       }
-      toast.success(data.updated ? "已覆盖同号标准" : data.merged ? "已合并到同名标准" : "标准已上传", {
-        id: toastIdRef.current,
-        duration: 4000,
-      })
+      const doneMsg = data.updated ? "已覆盖同号标准" : "标准已上传"
+      toast.success(
+        data.needReview ? `${doneMsg}，但含 ? 不确定数值，请人工复核` : doneMsg,
+        {
+          id: toastIdRef.current,
+          duration: data.needReview ? 8000 : 4000,
+        }
+      )
       resetAll()
       router.refresh()
     } catch (error) {
@@ -186,7 +196,7 @@ export const StandardUploader = forwardRef<StandardUploaderHandle>(function Stan
       toast.error(`文件超过 20 MB 上限（${file.name}）`)
       return
     }
-    if (busyRef.current) {
+    if (busyRef.current || awaitingConfirmRef.current) {
       toast.error("上一份标准还在处理中，请稍候")
       return
     }

@@ -5,6 +5,8 @@ import {
   extractGrades,
   extractJsonObject,
   finalizeStandardFields,
+  hasUncertainCells,
+  REVIEW_NOTE,
   parseVisionStandard,
   quoteSpecCell,
   splitSpecLine,
@@ -127,5 +129,36 @@ describe("标准识别解析器（照老项目 lib/stdparse.js 口径）", () =>
       '{"material_name":"萤石","chem_composition":[{"a":"1"},{"a":"1","b":"2"}],"particle_size":[]}'
     )
     expect(vf).toBeNull()
+  })
+
+  it("结构无效（列数同但列名不同）→ buildTableFromJson 拒绝，避免静默错列", () => {
+    expect(buildTableFromJson([{ grade: "A", x: "1" }, { grade: "B", y: "2" }], "表1")).toBe("")
+  })
+
+  it("extractJsonObject 字符串内含花括号不再截断", () => {
+    expect(extractJsonObject('{"remark":"a}b{c"}')).toEqual({ remark: "a}b{c" })
+    expect(extractJsonObject('前言\n{"remark":"a\\"}b"}\n后语')).toEqual({ remark: 'a"}b' })
+  })
+
+  it("模板对齐保留文档独有粒度档（B201-2025B 的 -60目/-270目 不丢）", () => {
+    const vf = parseVisionStandard(
+      '{"standard_no":"Q/DGS B 201-2025B","material_name":"大理石","chem_composition":[],"particle_size":[{"grade":"大理石(粗)","-30目":"—","-40目":"100","-60目":"≤35","-80目":"≤5","-170目":"—","-270目":"—"},{"grade":"大理石（细）","-30目":"—","-40目":"—","-60目":"—","-80目":"—","-170目":"—","-270目":"≥80"}]}'
+    )
+    const fields = finalizeStandardFields(vf!)
+    const header = fields.particle_size.split("\n")[1].split(" ")
+    expect(header).toContain("-60目")
+    expect(header).toContain("-270目")
+    expect(fields.particle_size).toContain("大理石(粗) — 100 ≤5 — ≤35 —")
+    expect(fields.particle_size).toContain("大理石（细） — — — — — ≥80")
+  })
+
+  it("? 不确定单元格自动标记人工复核", () => {
+    const vf = parseVisionStandard(
+      '{"standard_no":"Q/DGS B 201-2025B","material_name":"大理石","chem_composition":[{"grade":"大理石","CaCO3":"?≥96.0","S":"≤0.030","P":"≤0.030"}],"particle_size":[]}'
+    )
+    const fields = finalizeStandardFields(vf!)
+    expect(hasUncertainCells(fields)).toBe(true)
+    expect(fields.remark).toContain(REVIEW_NOTE)
+    expect(fields.chem_composition).toContain("?≥96.0")
   })
 })

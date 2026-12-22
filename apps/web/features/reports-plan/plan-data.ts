@@ -96,6 +96,28 @@ export function kpiOf(plan: AnnualPlan) {
   }
 }
 
+/**
+ * 现款 / 承兑：源表有值（2025/2026）直接用；2027 草案源表没有这两列，
+ * 按导出封面同一口径推导：承兑 = 月平均 × 60%，现款 = 月平均 × 40%。
+ * derived=true 表示是推导值，UI 必须标出口径，不能当成源数据。
+ */
+export function paymentSplitOf(
+  plan: AnnualPlan,
+  kpi: ReturnType<typeof kpiOf> = kpiOf(plan)
+) {
+  const derived = kpi.cash == null || kpi.acceptance == null
+  const month = plan.total / 12
+  const cash = derived ? month * 0.4 : (kpi.cash as number)
+  const acceptance = derived ? month * 0.6 : (kpi.acceptance as number)
+  return {
+    cash,
+    acceptance,
+    derived,
+    cashShare:
+      cash + acceptance > 0 ? (cash / (cash + acceptance)) * 100 : null,
+  }
+}
+
 export type CategoryRow = {
   name: string
   qty: number

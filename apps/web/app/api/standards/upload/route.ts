@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { requireAdmin } from "@/lib/require-admin"
 import { uploadStandard } from "@/lib/standards-upload-service"
 
@@ -35,7 +36,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: "无法解析上传表单" }, { status: 400 })
     }
 
-    const { status, body } = await uploadStandard(form)
+    const actor = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
+    const { status, body } = await uploadStandard(
+      form,
+      actor ? { id: actor.id, name: actor.name || actor.username } : undefined
+    )
     return NextResponse.json(body, { status })
   } catch (error) {
     console.error("标准上传失败", error)

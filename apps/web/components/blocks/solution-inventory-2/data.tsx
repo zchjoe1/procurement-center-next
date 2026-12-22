@@ -93,27 +93,29 @@ export interface LedgerSummary {
 
 /** 从真实数据算出一整页要用的统计、选项、sparkline，组件只读不推导。 */
 export function buildLedgerModel(source: StandardRow[]) {
-  const rows = source.map(toLedgerRow)
-  const total = rows.length
-  const active = rows.filter((r) => r.status === "active").length
+  const allRows = source.map(toLedgerRow)
+  // 明细表只列现行标准（2026-12-22 老板拍板）；KPI/健康条仍按全量统计（含已废止，口径 A）。
+  const rows = allRows.filter((row) => row.status !== "superseded")
+  const total = allRows.length
+  const active = allRows.filter((r) => r.status === "active").length
   const superseded = total - active
-  const comparable = rows.filter((r) => r.hasChem).length
-  const materials = new Set(rows.map((r) => r.name)).size
+  const comparable = allRows.filter((r) => r.hasChem).length
+  const materials = new Set(allRows.map((r) => r.name)).size
   const subcategoryCount = new Set(
-    rows.map((r) => r.subcategory).filter((s) => s && s !== "未分类")
+    allRows.map((r) => r.subcategory).filter((s) => s && s !== "未分类")
   ).size
 
   // 按类别分布（真实数据，按数量降序）；四张卡共用同一组类别 x 轴。
-  const categoryOrder = [...new Set(rows.map((r) => r.subcategory))]
+  const categoryOrder = [...new Set(allRows.map((r) => r.subcategory))]
     .map((category) => ({
       category,
-      count: rows.filter((r) => r.subcategory === category).length,
+      count: allRows.filter((r) => r.subcategory === category).length,
     }))
     .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category))
     .map((entry) => entry.category)
   const categoryCounts = categoryOrder.map((label) => ({
     label,
-    count: rows.filter((r) => r.subcategory === label).length,
+    count: allRows.filter((r) => r.subcategory === label).length,
   }))
   const categoryHead = categoryCounts.slice(0, 4)
   const categoryRest = categoryCounts.slice(4).reduce((n, x) => n + x.count, 0)
@@ -124,7 +126,7 @@ export function buildLedgerModel(source: StandardRow[]) {
     superseded,
     comparable,
     materials,
-    categoryCount: new Set(rows.map((r) => r.category)).size,
+    categoryCount: new Set(allRows.map((r) => r.category)).size,
     subcategoryCount,
     categoryDistribution:
       categoryRest > 0
@@ -133,7 +135,9 @@ export function buildLedgerModel(source: StandardRow[]) {
   }
 
   const dist = (pick: (row: LedgerRow) => boolean) =>
-    categoryOrder.map((c) => rows.filter((r) => r.subcategory === c && pick(r)).length)
+    categoryOrder.map((c) =>
+      allRows.filter((r) => r.subcategory === c && pick(r)).length
+    )
 
   const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0)
   const metrics: InventoryMetricCard[] = [
@@ -194,17 +198,20 @@ export function buildLedgerModel(source: StandardRow[]) {
       label: v,
     })),
   ]
+  const visibleSubcategories = new Set(rows.map((r) => r.subcategory))
   const subcategoryOptions = [
     { value: "all", label: "全部类别" },
-    ...categoryOrder.filter((c) => c !== "未分类").map((v) => ({
-      value: v,
-      label: v,
-    })),
+    ...categoryOrder
+      .filter((c) => c !== "未分类" && visibleSubcategories.has(c))
+      .map((v) => ({
+        value: v,
+        label: v,
+      })),
   ]
+  // 作废行不入明细表，状态筛选不再给「已废止」项（选了必然为空）。
   const statusOptions = [
     { value: "all", label: "全部状态" },
     { value: "active", label: "生效中" },
-    { value: "superseded", label: "已废止" },
   ]
   return {
     rows,
