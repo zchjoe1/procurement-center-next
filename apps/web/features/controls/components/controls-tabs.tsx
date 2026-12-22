@@ -1,12 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import { PlugZapIcon, TimerIcon } from "lucide-react"
+import { DatabaseBackupIcon, PlugZapIcon, TimerIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useIsMobile } from "@/hooks/use-mobile"
 
+import { BackupFrame } from "./backup-frame"
 import { ChannelsFrame } from "./channels-frame"
 import { SchedulerFrame } from "./scheduler-frame"
 
@@ -24,6 +25,11 @@ const SETTINGS_TABS = [
     value: "channels",
     label: "外部通道",
     icon: <PlugZapIcon aria-hidden="true" />,
+  },
+  {
+    value: "backup",
+    label: "数据备份",
+    icon: <DatabaseBackupIcon aria-hidden="true" />,
   },
 ] as const
 
@@ -86,6 +92,9 @@ export function ControlsTabs() {
         </TabsContent>
         <TabsContent value="channels" className="mt-0">
           <ChannelsFrame />
+        </TabsContent>
+        <TabsContent value="backup" className="mt-0">
+          <BackupFrame />
         </TabsContent>
       </div>
     </Tabs>

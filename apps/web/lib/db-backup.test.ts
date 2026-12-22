@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { backupStamp, resolveDbPath, runDbBackup } from "./db-backup"
+import { backupStamp, listBackupListing, resolveDbPath, runDbBackup } from "./db-backup"
 
 let dir = ""
 
@@ -95,5 +95,31 @@ describe("数据库备份", () => {
     )
     const rel = resolveDbPath({ DATABASE_URL: "file:../data/app.db" }, "/tmp/none-cwd")
     expect(rel).toBe(path.resolve("/tmp/none-cwd", "prisma", "../data/app.db"))
+  })
+
+  it("备份清单给出份数、总占用、每份大小，只认 app-YYYYMMDD.db", () => {
+    const backupDir = path.join(dir, "bk")
+    fs.mkdirSync(backupDir, { recursive: true })
+    fs.writeFileSync(path.join(backupDir, "app-20261221.db"), Buffer.alloc(1024))
+    fs.writeFileSync(path.join(backupDir, "app-20261222.db"), Buffer.alloc(2048))
+    fs.writeFileSync(path.join(backupDir, "notes.txt"), "ignore me")
+
+    const listing = listBackupListing({ backupDir, keepDays: 3 })
+
+    expect(listing.count).toBe(2)
+    expect(listing.totalBytes).toBe(3072)
+    expect(listing.keepDays).toBe(3)
+    expect(listing.files.map((file) => file.name)).toEqual([
+      "app-20261221.db",
+      "app-20261222.db",
+    ])
+    expect(listing.files[1]?.size).toBe(2048)
+  })
+
+  it("备份目录不存在时清单为空，不抛错", () => {
+    const listing = listBackupListing({ backupDir: path.join(dir, "missing") })
+    expect(listing.count).toBe(0)
+    expect(listing.files).toEqual([])
+    expect(listing.totalBytes).toBe(0)
   })
 })

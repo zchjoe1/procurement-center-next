@@ -12,6 +12,16 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import {
@@ -94,6 +104,8 @@ function StatusBadge({ job }: { job: SchedulerJob }) {
 export function SchedulerFrame() {
   const [jobs, setJobs] = useState<SchedulerJob[] | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
+  const [runningName, setRunningName] = useState<string | null>(null)
+  const [confirmRun, setConfirmRun] = useState<SchedulerJob | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -141,6 +153,26 @@ export function SchedulerFrame() {
       toast.error(error instanceof Error ? error.message : "保存失败")
     } finally {
       setSaving(null)
+    }
+  }
+
+  /** 立即运行：手动补跑一次，结果由调度器照常写进 job_state，这里只提示并刷新。 */
+  async function runNow(job: SchedulerJob) {
+    setRunningName(job.name)
+    try {
+      const res = await fetch("/api/scheduler/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: job.name }),
+      })
+      const data = (await res.json()) as { ok?: boolean; message?: string; error?: string }
+      if (!data.ok) throw new Error(data.error ?? "运行失败")
+      toast.success(data.message || `${job.label} 已运行`)
+      await reload()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "运行失败")
+    } finally {
+      setRunningName(null)
     }
   }
 
@@ -256,12 +288,49 @@ export function SchedulerFrame() {
                     disabled={saving === job.name}
                     onCheckedChange={(checked) => void patch(job.name, { enabled: checked })}
                   />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={saving === job.name || runningName === job.name}
+                    onClick={() => setConfirmRun(job)}
+                  >
+                    {runningName === job.name ? "运行中…" : "立即运行"}
+                  </Button>
                 </div>
               </SettingRow>
             ))}
           </FieldGroup>
         )}
       </FramePanel>
+
+      <AlertDialog
+        open={confirmRun !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmRun(null)
+        }}
+      >
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>立即运行「{confirmRun?.label ?? ""}」？</AlertDialogTitle>
+            <AlertDialogDescription>
+              会立刻手动跑一轮，不受当前间隔限制；同一任务正在运行时不会重复执行。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const job = confirmRun
+                setConfirmRun(null)
+                if (job) void runNow(job)
+              }}
+            >
+              立即运行
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Frame>
   )
 }
