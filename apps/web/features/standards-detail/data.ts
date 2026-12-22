@@ -1,5 +1,7 @@
 /** 标准详情数据模型与解析：把生产 /api/standards/:id 的原始字段规整成可直接渲染的结构。 */
 
+import { splitSpecLine } from "@/lib/std-extract"
+
 export type SpecRow = {
   grade: string
   values: string[]
@@ -67,43 +69,18 @@ type RawStandard = {
   file_missing?: boolean
 }
 
-type VisionTable = Record<string, string>
-
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : ""
 }
 
-/** raw_vision_output 是视觉解析落库的 JSON，优先用它（有牌号对象）；否则退回纯文本表格。 */
-function visionTables(raw: string): {
-  chem: VisionTable[] | null
-  particle: VisionTable[] | null
-  scope: string
-} {
-  if (!raw) return { chem: null, particle: null, scope: "" }
-  let parsed: Record<string, unknown>
+/** raw_vision_output 只作适用范围兜底；表格统一读 chem_composition/particle_size DSL，与比对同源。 */
+function visionScope(raw: string): string {
+  if (!raw) return ""
   try {
-    parsed = JSON.parse(raw)
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    return text(parsed.applicable_scope)
   } catch {
-    return { chem: null, particle: null, scope: "" }
-  }
-  const asTables = (value: unknown): VisionTable[] | null => {
-    if (!Array.isArray(value)) return null
-    const rows = value.filter(
-      (row): row is Record<string, unknown> =>
-        typeof row === "object" && row !== null
-    )
-    return rows.length
-      ? rows.map((row) =>
-          Object.fromEntries(
-            Object.entries(row).map(([key, val]) => [key, text(val)])
-          )
-        )
-      : null
-  }
-  return {
-    chem: asTables(parsed.chem_composition),
-    particle: asTables(parsed.particle_size),
-    scope: text(parsed.applicable_scope),
+    return ""
   }
 }
 
@@ -118,37 +95,37 @@ function textTable(source: string, title: string): SpecTable {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
-  const headerIndex = lines.findIndex((line) => !/^表\d/.test(line))
+  // 老库 DSL 表记写法不统一（"化学成分规定见表 1。\n表 1 %\nCaCO3 S P" 与 "表1%\nCaCO3 S P" 并存），
+  // 不能简单取「第一条非表记行」当表头，否则整段说明文字会被当成列头。
+  const headerIndex = lines.findIndex((line) => {
+    if (/^表\s*\d+\s*[％%]|规定见表|表\s*\d+\s*[。.]?$/.test(line)) return false
+    if (/[。；;：:]/.test(line)) return false
+    const cells = splitSpecLine(line)
+    return cells.length >= 2 && cells.every((cell) => cell.length <= 24)
+  })
   if (headerIndex < 0 || headerIndex >= lines.length - 1) {
     return { title, note: "", columns: [], rows: [] }
   }
-  const columns = lines[headerIndex].split(/\s+/).filter(Boolean)
+  // 老库表头把 "-30 目" 拆成两个 token，展示时合并回 "-30目"（与 alignTableBlock 同口径）。
+  const columns: string[] = []
+  for (const token of splitSpecLine(lines[headerIndex]).filter(Boolean)) {
+    const prev = columns[columns.length - 1]
+    if (token === "目" && prev && /^-\d/.test(prev) && !/目$/.test(prev)) {
+      columns[columns.length - 1] = prev + "目"
+    } else if (token === "目" && prev && /目$/.test(prev)) {
+      continue
+    } else {
+      columns.push(token)
+    }
+  }
   const rows = lines.slice(headerIndex + 1).map((line) => {
-    const cells = line.split(/\s+/).filter(Boolean)
+    const cells = splitSpecLine(line).filter(Boolean)
     const hasGrade = cells.length > 1 && !SPEC_VALUE_TOKEN.test(cells[0])
     return hasGrade
       ? { grade: cells[0], values: cells.slice(1, columns.length + 1) }
       : { grade: "", values: cells.slice(0, columns.length) }
   })
   return { title, note: lines.slice(0, headerIndex).join(" "), columns, rows }
-}
-
-function tableFromVision(
-  rows: VisionTable[],
-  title: string,
-  note: string
-): SpecTable {
-  const firstKey = rows[0] ? Object.keys(rows[0])[0] : ""
-  const columns = rows[0] ? Object.keys(rows[0]).slice(1) : []
-  return {
-    title,
-    note,
-    columns,
-    rows: rows.map((row) => ({
-      grade: row[firstKey] ?? "",
-      values: columns.map((column) => row[column] ?? ""),
-    })),
-  }
 }
 
 /** 日期统一展示为 YYYY-MM-DD（老数据就是日期串；新上传曾写 ISO 时间戳，如 2026-12-21T07:58:01.533Z）。 */
@@ -198,13 +175,8 @@ function parseDocPage(raw: RawStandard): number {
 }
 
 export function parseStandard(raw: RawStandard): StandardDetail {
-  const vision = visionTables(text(raw.raw_vision_output))
-  const chem = vision.chem
-    ? tableFromVision(vision.chem, "化学成分", "质量分数 %")
-    : textTable(text(raw.chem_composition), "化学成分")
-  const particle = vision.particle
-    ? tableFromVision(vision.particle, "粒度要求", "通过率 %")
-    : textTable(text(raw.particle_size), "粒度要求")
+  const chem = textTable(text(raw.chem_composition), "化学成分")
+  const particle = textTable(text(raw.particle_size), "粒度要求")
 
   return {
     id: Number(raw.id) || 0,
@@ -217,7 +189,7 @@ export function parseStandard(raw: RawStandard): StandardDetail {
     replaces: text(raw.replaces),
     effectiveDate: formatStandardDate(raw.effective_date),
     updatedAt: formatStandardDate(raw.updated_at),
-    scope: vision.scope || text(raw.applicable_scope),
+    scope: visionScope(text(raw.raw_vision_output)) || text(raw.applicable_scope),
     remark: text(raw.remark),
     mechanical: text(raw.mechanical),
     tolerance: text(raw.tolerance),

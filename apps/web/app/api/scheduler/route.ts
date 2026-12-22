@@ -64,8 +64,8 @@ const JOB_META: { name: string; label: string; description: string; defaultInter
   {
     name: "swr-keepalive",
     label: "缓存预热",
-    description: "质量概览 / 采购分析 / 供应星图缓存预热（TTL 5 分钟，4 分钟一轮）。",
-    defaultIntervalMs: 4 * 60 * 1000,
+    description: "质量概览 / 采购分析 / 供应星图缓存预热（TTL 5 分钟，4 分 30 秒一轮）。",
+    defaultIntervalMs: 4.5 * 60 * 1000,
   },
   {
     name: "sessions-cleanup",

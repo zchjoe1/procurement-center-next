@@ -31,6 +31,7 @@ import {
   compareRows,
   detailTotals,
   kpiOf,
+  paymentSplitOf,
 } from "./plan-data"
 
 // 年度计划已入库（lib/annual-plan-store.ts），数据断言直接对着同一份种子：
@@ -68,6 +69,20 @@ describe("年度计划静态数据", () => {
     expect(kpi.actual).toBe(ACTUAL_TOTAL_YUAN[2026])
     expect(kpi.pct).toBeGreaterThan(90)
     expect(kpi.pct).toBeLessThan(100)
+  })
+
+  it("现款/承兑：2026 用源值，2027 草案按封面口径 40%/60% 推导并标记", () => {
+    const p2026 = planOf(2026)!
+    const paid2026 = paymentSplitOf(p2026)
+    expect(paid2026.derived).toBe(false)
+    expect(paid2026.cash).toBe(p2026.cash)
+    expect(paid2026.acceptance).toBe(p2026.acceptance)
+
+    const draft = annualPlanFromRebuild(rebuildFixture)
+    const paid2027 = paymentSplitOf(draft)
+    expect(paid2027.derived).toBe(true)
+    expect(paid2027.cash + paid2027.acceptance).toBeCloseTo(draft.total / 12, 0)
+    expect(paid2027.acceptance / (paid2027.cash + paid2027.acceptance)).toBeCloseTo(0.6, 5)
   })
 
   it("类别实际金额互斥，不重复计算也不超过年度总额", () => {
@@ -182,12 +197,15 @@ describe("PlanReport 页面", () => {
     for (const label of ["计划金额", "计划数量", "完成率", "现款 / 承兑"]) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     }
-    expect(screen.getByText("采购品类构成")).toBeInTheDocument()
+    // 2027 草案的现款/承兑按封面口径推导，卡片必须标出来源而不是假装有源数据
+    expect(screen.getByText(/按封面口径/)).toBeInTheDocument()
+    expect(screen.getByText(/[\d.]+\/[\d.]+亿/)).toBeInTheDocument()
+    expect(screen.getByText("采购品类计划构成")).toBeInTheDocument()
     expect(screen.getByText("计划明细")).toBeInTheDocument()
     for (const head of ["计划价格", "需要数量", "合理储备", "采购数量", "采购金额", "Q1数量", "Q1金额", "Q2数量", "Q2金额", "Q3数量", "Q3金额", "Q4数量", "Q4金额"]) {
       expect(screen.getAllByText(head).length).toBeGreaterThan(0)
     }
-    expect(screen.getByText(/采购品类明细/)).toBeInTheDocument()
+    expect(screen.getByText(/采购品类计划明细/)).toBeInTheDocument()
     expect(screen.getAllByText("草案").length).toBeGreaterThan(0)
     expect(screen.getAllByText(/\d+\.\d+ 亿元/).length).toBeGreaterThan(0)
     expect(screen.getByRole("combobox", { name: "计划年度" })).toBeInTheDocument()
@@ -245,6 +263,39 @@ describe("PlanReport 页面", () => {
     const grid = render(<TreasuryGridView lines={[line]} summaryMode />)
     expect(grid.getByRole("button", { name: "钢材占比 65.0%" })).toBeInTheDocument()
     grid.unmount()
+  })
+
+  it("summaryMode 两种模式不串：true 是采购方式五列，\"plan\" 才是计划字段列", () => {
+    const line: IFinanceLine = {
+      id: "steel",
+      label: "钢材",
+      section: "operating",
+      share: 65,
+      values: { [SUMMARY_KEY]: { actual: 650, plan: 1000 } },
+    }
+    const method = render(<TreasuryGridView lines={[line]} summaryMode />)
+    const headers = [...method.container.querySelectorAll("thead th")].map((th) =>
+      th.textContent?.trim()
+    )
+    expect(headers.slice(0, 5)).toEqual([
+      "采购方式 / 品类",
+      "采购金额",
+      "占比",
+      "上年同期",
+      "同比",
+    ])
+    expect(method.container.textContent).not.toContain("计划合计")
+    method.unmount()
+
+    const plan = render(
+      <TreasuryGridView lines={[line]} summaryMode="plan" showShareRing={false} />
+    )
+    const planHeaders = [...plan.container.querySelectorAll("thead th")].map((th) =>
+      th.textContent?.trim()
+    )
+    expect(planHeaders).toContain("计划价格")
+    expect(plan.container.textContent).toContain("计划合计")
+    plan.unmount()
   })
 })
 

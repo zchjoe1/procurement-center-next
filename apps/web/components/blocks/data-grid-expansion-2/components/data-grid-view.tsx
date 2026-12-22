@@ -52,7 +52,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react"
 
-import { createSummaryColumns, createTreasuryColumns } from "./columns"
+import { createPlanColumns, createSummaryColumns, createTreasuryColumns } from "./columns"
 import {
   DEFAULT_RANGE_START,
   FINANCE_MONTHS,
@@ -240,8 +240,11 @@ export function TreasuryGridView({
 }: {
   /** 外部数据（如采购方式）。不传则用模块自带的资金流水 demo。 */
   lines?: IFinanceLine[]
-  /** 汇总模式：固定「采购金额/占比/上年/同比」四列，隐藏月份矩阵工具条。 */
-  summaryMode?: boolean
+  /**
+   * true = 采购方式构成五列（采购金额/占比/上年同期/同比）；
+   * "plan" = 年度计划明细的 planFields 列。两者共用组件但列与页脚完全不同。
+   */
+  summaryMode?: boolean | "plan"
   /** 汇总模式首列是否显示占比圆环+百分比；默认显示。 */
   showShareRing?: boolean
 } = {}) {
@@ -379,15 +382,21 @@ export function TreasuryGridView({
     }))
   }, [])
 
+  const isPlan = summaryMode === "plan"
   const columns = useMemo(
     () =>
       summaryMode
-        ? createSummaryColumns({
-            view,
-            isExpanded: (lineId) => Boolean(expandedLineIds[lineId]),
-            onToggleExpanded: toggleLineExpanded,
-            showShareRing,
-          })
+        ? isPlan
+          ? createPlanColumns({
+              isExpanded: (lineId) => Boolean(expandedLineIds[lineId]),
+              onToggleExpanded: toggleLineExpanded,
+            })
+          : createSummaryColumns({
+              view,
+              isExpanded: (lineId) => Boolean(expandedLineIds[lineId]),
+              onToggleExpanded: toggleLineExpanded,
+              showShareRing,
+            })
         : createTreasuryColumns({
             view,
             visibleMonthKeys,
@@ -395,7 +404,7 @@ export function TreasuryGridView({
             isExpanded: (lineId) => Boolean(expandedLineIds[lineId]),
             onToggleExpanded: toggleLineExpanded,
           }),
-    [expandedLineIds, months, showShareRing, summaryMode, toggleLineExpanded, view, visibleMonthKeys]
+    [expandedLineIds, isPlan, months, showShareRing, summaryMode, toggleLineExpanded, view, visibleMonthKeys]
   )
 
   const footerLines = useMemo(() => {
@@ -413,8 +422,10 @@ export function TreasuryGridView({
   }, [section])
 
   const footerContent = useMemo(() => {
-    if (summaryMode) {
-      // 汇总模式没有月份轴：按我们自己的计划字段列求和，只保留「计划合计」一行 footer。
+    // 采购方式构成没有月份轴，原来的两行月度小计不适用，交给上方统计口径表达。
+    if (summaryMode && !isPlan) return null
+    if (isPlan) {
+      // 年度计划明细：按 planFields 求和，只保留「计划合计」一行 footer。
       const shown = filteredRootLines.lines
       const totalOf = (key: string) =>
         shown.reduce((sum: number, line) => sum + (Number(line.planFields?.[key as keyof typeof line.planFields]) || 0), 0)
@@ -464,7 +475,7 @@ export function TreasuryGridView({
               <span className="text-muted-foreground text-xs">
                 采购方式小结
               </span>
-              <span className="text-sm font-medium">计划明细</span>
+              <span className="text-sm font-medium">采购方式构成</span>
             </div>
           </DataGridTableFootRowCell>
           {visibleMonthKeys.map((monthKey, index) => {
@@ -530,7 +541,7 @@ export function TreasuryGridView({
         </DataGridTableFootRow>
       </>
     )
-  }, [columns, filteredRootLines.lines, footerLines, summaryMode, view, visibleMonthKeys])
+  }, [columns, filteredRootLines.lines, footerLines, isPlan, summaryMode, view, visibleMonthKeys])
 
   const table = useTable({
     features: dataGridFeatures,
@@ -615,7 +626,7 @@ export function TreasuryGridView({
             {/* 副标题取消后，把「共 N 项」并到标题旁，计数不丢。 */}
             <div className="flex min-w-0 items-center gap-2">
               <FrameTitle className="text-balance">
-                计划明细
+                {isPlan ? "计划明细" : "采购方式构成"}
               </FrameTitle>
               <span className="text-muted-foreground text-xs tabular-nums">
                 共 {filteredRootLines.lines.length} 项
@@ -679,8 +690,8 @@ export function TreasuryGridView({
                       setSearchQuery(event.target.value)
                       resetPagination()
                     }}
-                    placeholder="搜索类别或物料"
-                    aria-label="搜索类别或物料"
+                    placeholder={isPlan ? "搜索类别或物料" : "搜索采购方式或品类"}
+                    aria-label={isPlan ? "搜索类别或物料" : "搜索采购方式或品类"}
                   />
                   {searchQuery.length > 0 ? (
                     <InputGroupAddon align="inline-end">

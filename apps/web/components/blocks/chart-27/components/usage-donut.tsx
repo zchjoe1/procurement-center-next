@@ -175,6 +175,7 @@ function CenterReadout({
   unit,
   compactTotal,
   center,
+  compareLabel = "较上期",
 }: {
   breakdown: Breakdown
   focus: Slice | null
@@ -184,6 +185,7 @@ function CenterReadout({
   compactTotal: boolean
   /** 外部指定的中心读数（供应商档案覆盖用它显示「7% / 有资质」）。 */
   center?: { title: string; value: string; caption: string }
+  compareLabel?: string
 }) {
   const change = totalChangeOf(breakdown)
   if (center) {
@@ -230,7 +232,7 @@ function CenterReadout({
             >
               {formatSignedShare(change)}
             </span>{" "}
-            较上期
+            {compareLabel}
           </>
         )}
       </span>
@@ -352,6 +354,7 @@ export const UsageDonut = memo(function UsageDonut({
   unit = "人次",
   compactTotal = true,
   center,
+  compareLabel = "较上期",
 }: {
   breakdown: Breakdown
   /** The view and drill in view; a new one swaps faces, never morphs. */
@@ -368,6 +371,8 @@ export const UsageDonut = memo(function UsageDonut({
   compactTotal?: boolean
   /** 中心读数改由调用方给（不改动 total 与扇区数据）。 */
   center?: { title: string; value: string; caption: string }
+  /** 计划模式把「较上期」换成「较实际」。 */
+  compareLabel?: string
 }) {
   const frozen = useFrozenDemo()
   const reduced = useReducedMotion()
@@ -414,6 +419,7 @@ export const UsageDonut = memo(function UsageDonut({
           unit={unit}
           compactTotal={compactTotal}
           center={center}
+          compareLabel={compareLabel}
         />
       </div>
     </div>

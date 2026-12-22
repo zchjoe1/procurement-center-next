@@ -20,6 +20,7 @@ export const runtime = "nodejs"
 
 type ExtractTask = {
   status: "running" | "done" | "error"
+  userId?: number
   startedAt: number
   finishedAt?: number
   fields?: Record<string, string>
@@ -90,7 +91,7 @@ export async function POST(request: NextRequest) {
   }
 
   const taskId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
-  TASKS.set(taskId, { status: "running", startedAt: Date.now() })
+  TASKS.set(taskId, { status: "running", userId: user.id, startedAt: Date.now() })
   prune()
 
   void (async () => {
@@ -133,7 +134,7 @@ export async function GET(request: NextRequest) {
   }
   const taskId = request.nextUrl.searchParams.get("taskId") || ""
   const task = TASKS.get(taskId)
-  if (!task) {
+  if (!task || (task.userId != null && task.userId !== user.id)) {
     return NextResponse.json({ ok: false, error: "任务不存在或已过期" }, { status: 404 })
   }
   return NextResponse.json({

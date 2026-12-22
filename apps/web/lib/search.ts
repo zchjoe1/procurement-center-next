@@ -16,6 +16,35 @@ export type SearchGroup = {
 
 const PER_GROUP = 5
 
+// 全局搜索的结果缓存：7 张表里有 23 万行质量快照，contains('%q%') 每次都要全表扫描。
+// 60s 内同一关键词直接复用结果；按「角色 + 关键词」分键，管理员可见的页面组不串。
+const SEARCH_CACHE_TTL_MS = 60_000
+const SEARCH_CACHE_MAX = 200
+const searchCache = new Map<string, { at: number; groups: SearchGroup[] }>()
+
+/** 测试与数据维护用：清空进程内搜索缓存。 */
+export function clearSearchCache() {
+  searchCache.clear()
+}
+
+function cached(key: string): SearchGroup[] | null {
+  const hit = searchCache.get(key)
+  if (!hit) return null
+  if (Date.now() - hit.at >= SEARCH_CACHE_TTL_MS) {
+    searchCache.delete(key)
+    return null
+  }
+  return hit.groups
+}
+
+function remember(key: string, groups: SearchGroup[]) {
+  searchCache.set(key, { at: Date.now(), groups })
+  if (searchCache.size > SEARCH_CACHE_MAX) {
+    const oldest = [...searchCache.entries()].sort((a, b) => a[1].at - b[1].at)[0]
+    if (oldest) searchCache.delete(oldest[0])
+  }
+}
+
 function includes(value: string | undefined | null, q: string) {
   return (value ?? "").toLowerCase().includes(q)
 }
@@ -32,7 +61,11 @@ function short(value: string | undefined | null, max = 48) {
  */
 export async function searchAll(input: string, opts: { isAdmin: boolean }): Promise<SearchGroup[]> {
   const raw = input.trim()
-  if (!raw) return []
+  // 单字符过于宽泛，还会无谓触发 7 张表的全表 LIKE；直接不查库。
+  if (raw.length < 2) return []
+  const cacheKey = `${opts.isAdmin ? "admin" : "user"}:${raw}`
+  const hit = cached(cacheKey)
+  if (hit) return hit
   const q = raw.toLowerCase()
   const qParam = raw.slice(0, 60)
   const groups: SearchGroup[] = []
@@ -221,5 +254,6 @@ export async function searchAll(input: string, opts: { isAdmin: boolean }): Prom
     })
   }
 
+  remember(cacheKey, groups)
   return groups
 }

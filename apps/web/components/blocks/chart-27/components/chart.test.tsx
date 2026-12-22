@@ -92,6 +92,16 @@ describe("chart-27 采购品类构成", () => {
     expect(html).not.toContain("Browser Usage")
   })
 
+  it("计划模式（amountColumns）整页文案切到计划/实际口径，不残留采购额/较上期", () => {
+    const html = renderToString(<Chart data={realData} amountColumns compactHeader />)
+    expect(html).toContain("采购品类计划构成")
+    expect(html).toContain("计划金额")
+    expect(html).toContain("较实际")
+    expect(html).toContain("对比实际")
+    expect(html).not.toContain("采购额")
+    expect(html).not.toContain("较上期")
+  })
+
   it("不传 data 时保留原 demo 数据，其它调用方不受影响", () => {
     const html = renderToString(<Chart />)
     expect(html).toContain("采购品类构成")

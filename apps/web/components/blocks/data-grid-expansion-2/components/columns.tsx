@@ -695,9 +695,9 @@ function FinanceValueCell({
 }
 
 /**
- * 全期汇总列：采购方式 | 采购金额 | 占比 | 上年同期 | 同比。
- * 首列沿用原展开行组件，只把右侧的月份矩阵换成 4 个固定指标列。
- * 占比取数据层 method.share（真实口径），同比按 (本期-上年)/|上年|。
+ * 采购方式构成（summaryMode=true）：采购方式 | 采购金额 | 占比 | 上年同期 | 同比。
+ * 这是 dfb2668（年度计划模块）之前的实现；当时把返回列整段换成计划表字段，
+ * 导致本页被计划表覆盖。2026-12-22 恢复原五列，计划表另走 createPlanColumns。
  */
 export function createSummaryColumns({
   view = "actuals",
@@ -709,7 +709,6 @@ export function createSummaryColumns({
   view?: FinanceView
   isExpanded: (lineId: string) => boolean
   onToggleExpanded: (lineId: string) => void
-  /** 首列是否显示占比圆环+百分比；默认显示，年度计划页明细传 false 隐藏。 */
   showShareRing?: boolean
 }): ColumnDef<DataGridFeatures, FinanceTableRow>[] {
   const shareCell = (row: FinanceTableRow) => {
@@ -751,7 +750,7 @@ export function createSummaryColumns({
     accessorFn: (row) => row.line.label,
     id: "line",
     header: ({ column }) => (
-      <DataGridColumnHeader title="类别 / 物料" column={column} />
+      <DataGridColumnHeader title="采购方式 / 品类" column={column} />
     ),
     cell: ({ row }) => (
       <div className="flex w-full min-w-0 items-center gap-3">
@@ -774,10 +773,7 @@ export function createSummaryColumns({
             {row.original.line.label}
           </span>
           {showShareRing ? (
-            <ShareRing
-              share={row.original.line.share ?? null}
-              label={row.original.line.label}
-            />
+            <ShareRing share={row.original.line.share ?? null} label={row.original.line.label} />
           ) : null}
         </div>
       </div>
@@ -795,11 +791,111 @@ export function createSummaryColumns({
     },
   }
 
+  const actualColumn: ColumnDef<DataGridFeatures, FinanceTableRow> = {
+    id: "actual",
+    header: ({ column }) => (
+      <DataGridColumnHeader
+        title="采购金额"
+        column={column}
+        className="w-full justify-end text-right"
+      />
+    ),
+    accessorFn: (row) => pointOf(row)?.actual ?? 0,
+    ...rightCell((row) => formatFinanceCurrency(pointOf(row)?.actual ?? 0)),
+  }
+
+  const shareColumn: ColumnDef<DataGridFeatures, FinanceTableRow> = {
+    id: "share",
+    header: ({ column }) => (
+      <DataGridColumnHeader
+        title="占比"
+        column={column}
+        className="w-full justify-end text-right"
+      />
+    ),
+    accessorFn: (row) => row.line.share ?? 0,
+    ...rightCell(shareCell),
+  }
+
+  const planColumn: ColumnDef<DataGridFeatures, FinanceTableRow> = {
+    id: "plan",
+    header: ({ column }) => (
+      <DataGridColumnHeader
+        title="上年同期"
+        column={column}
+        className="w-full justify-end text-right"
+      />
+    ),
+    accessorFn: (row) => pointOf(row)?.plan ?? 0,
+    ...rightCell((row) => {
+      const point = pointOf(row)
+      return point && point.plan ? formatFinanceCurrency(point.plan) : "—"
+    }),
+  }
+
+  const yoyColumn: ColumnDef<DataGridFeatures, FinanceTableRow> = {
+    id: "yoy",
+    header: ({ column }) => (
+      <DataGridColumnHeader
+        title="同比"
+        column={column}
+        className="w-full justify-end text-right"
+      />
+    ),
+    accessorFn: (row) => yoyCell(row),
+    ...rightCell(yoyCell, (row) => {
+      const point = pointOf(row)
+      if (!point || !point.plan) return "text-muted-foreground"
+      return point.actual >= point.plan ? "text-emerald-600" : "text-rose-600"
+    }),
+  }
+
+  // 页签只换高亮，不拆字段：五列始终在屏上，避免点一下就少两个指标。
+  const focusId = view === "plan" ? "plan" : view === "variance" ? "yoy" : "actual"
+  const focus = (column: ColumnDef<DataGridFeatures, FinanceTableRow>) => {
+    if (column.id !== focusId) return column
+    const meta = column.meta as
+      | { headerClassName?: string; cellClassName?: string }
+      | undefined
+    return {
+      ...column,
+      meta: {
+        ...meta,
+        headerClassName: `${meta?.headerClassName ?? ""} bg-muted/70 font-semibold`,
+        cellClassName: `${meta?.cellClassName ?? ""} bg-muted/25`,
+      },
+    }
+  }
+  return [
+    lineColumn,
+    focus(actualColumn),
+    shareColumn,
+    focus(planColumn),
+    focus(yoyColumn),
+  ]
+}
+
+/** 年度计划明细专用：planFields 驱动的单位/数量/金额/季度列，父行=类别、子行=物料。 */
+export function createPlanColumns({
+  isExpanded,
+  onToggleExpanded,
+}: {
+  isExpanded: (lineId: string) => boolean
+  onToggleExpanded: (lineId: string) => void
+}): ColumnDef<DataGridFeatures, FinanceTableRow>[] {
   const fieldsOf = (row: FinanceTableRow) => row.line.planFields
   const numText = (value: number | null | undefined, digits = 0) =>
     value == null ? "—" : value.toLocaleString("zh-CN", { maximumFractionDigits: digits })
-
-  /** 计划表字段列：父行读类别合计，子行读单条物料；没有字段的数据显示「—」。 */
+  const rightCell = (render: (row: FinanceTableRow) => string) => ({
+    cell: ({ row }: { row: { original: FinanceTableRow } }) => (
+      <div className="flex w-full justify-end">
+        <span className="text-foreground text-sm tabular-nums">{render(row.original)}</span>
+      </div>
+    ),
+    size: 112,
+    enableSorting: false,
+    meta: { headerClassName: "text-right!", cellClassName: "text-right!" },
+  })
   const planNumberColumn = (
     id: string,
     title: string,
@@ -817,7 +913,6 @@ export function createSummaryColumns({
       return key === "amount" || key.endsWith("Amount") ? numText(value / 1e4, 1) : numText(value, digits)
     }),
   })
-
   const unitColumn: ColumnDef<DataGridFeatures, FinanceTableRow> = {
     id: "unit",
     header: ({ column }) => <DataGridColumnHeader title="单位" column={column} />,
@@ -829,14 +924,41 @@ export function createSummaryColumns({
     minSize: 56,
     enableSorting: false,
   }
-
   return [
-    lineColumn,
+    {
+      accessorFn: (row) => row.line.label,
+      id: "line",
+      header: ({ column }) => <DataGridColumnHeader title="类别 / 物料" column={column} />,
+      cell: ({ row }) => (
+        <div className="flex w-full min-w-0 items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {isDetailRow(row.original) ? (
+              <div className="size-6 shrink-0" aria-hidden="true" />
+            ) : (
+              <ExpandSlot
+                line={row.original.line}
+                expanded={isExpanded(row.original.line.id)}
+                onToggle={() => onToggleExpanded(row.original.line.id)}
+              />
+            )}
+            <span className="text-foreground block min-w-0 truncate text-sm">{row.original.line.label}</span>
+          </div>
+        </div>
+      ),
+      enableSorting: false,
+      enableHiding: false,
+      size: 240,
+      minSize: 220,
+      maxSize: 280,
+      meta: {
+        fillWidth: true,
+        headerClassName: "sticky left-0 z-10 bg-card",
+        cellClassName: "sticky left-0 z-10 bg-card",
+      },
+    },
     unitColumn,
-    // 只改显示：价格和需求数量显示为四舍五入整数，内部小数值不变（金额/采购量仍按原精度算）
     planNumberColumn("price", "计划价格", "price", 0),
     planNumberColumn("need", "需要数量", "need", 0),
-    // 数量列只改显示为整数（四舍五入），内部小数与金额精度不变
     planNumberColumn("reserve", "合理储备", "reserve", 0),
     planNumberColumn("total", "合计", "total", 0),
     planNumberColumn("stock", "期末库存", "stock", 0),

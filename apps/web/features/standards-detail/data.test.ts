@@ -65,4 +65,39 @@ describe("标准详情解析补充口径", () => {
     expect(detail.particle.rows[0].values).toEqual(["100", "≥85", "≤35"])
     expect(parseOtherIndicators(detail.otherIndicators)).toHaveLength(2)
   })
+
+  it("表格只认 DSL（与自动比对同源），raw_vision_output 不覆盖；带引号列头按空格分组", () => {
+    const detail = parseStandard({
+      standard_no: "Q/DGS B 201-2025B",
+      chem_composition: '表1%\n"模数 (M)" "验收温度 (℃)"\n2.4 30',
+      particle_size: "表2%\n-30目 -60目 -270目\n— ≤35 ≥80",
+      raw_vision_output: JSON.stringify({
+        applicable_scope: "适用范围兜底",
+        chem_composition: [{ grade: "", "假列": "999" }],
+        particle_size: [{ grade: "", "假档": "999" }],
+      }),
+    })
+    expect(detail.scope).toBe("适用范围兜底")
+    expect(detail.chem.columns).toEqual(["模数 (M)", "验收温度 (℃)"])
+    expect(detail.chem.rows[0].values).toEqual(["2.4", "30"])
+    expect(detail.particle.columns).toEqual(["-30目", "-60目", "-270目"])
+    expect(detail.particle.rows[0].values).toEqual(["—", "≤35", "≥80"])
+  })
+
+  it("老库 DSL 表记（「规定见表 1。」+「表 1 %」）不把说明文字当表头", () => {
+    const detail = parseStandard({
+      standard_no: "Q/DGS B 201-2025",
+      chem_composition:
+        "化学成分规定见表 1。\n表 1 %\nCaCO3 S P\n大理石 ≥96.0 ≤0.030 ≤0.030",
+      particle_size:
+        "颗粒度规定见表 2。\n表 2 %\n-30 目 -40 目 -80 目 -170 目\n大理石 100 ≥97 — ≤75",
+    })
+    expect(detail.chem.columns).toEqual(["CaCO3", "S", "P"])
+    expect(detail.chem.rows[0]).toEqual({
+      grade: "大理石",
+      values: ["≥96.0", "≤0.030", "≤0.030"],
+    })
+    expect(detail.particle.columns).toEqual(["-30目", "-40目", "-80目", "-170目"])
+    expect(detail.particle.rows[0].values).toEqual(["100", "≥97", "—", "≤75"])
+  })
 })

@@ -55,6 +55,7 @@ export function ChartToolbar({
   showViewMenu = true,
   actions,
   compact = false,
+  compareLabel = "对比上期",
 }: {
   view: ViewState
   onViewChange: (patch: Partial<ViewState>) => void
@@ -69,6 +70,8 @@ export function ChartToolbar({
   showViewMenu?: boolean
   actions: ChartActions
   compact?: boolean
+  /** 计划模式把「对比上期」换成「对比实际」，避免沿用采购口径文案。 */
+  compareLabel?: string
 }) {
   const ranges = periods ?? RANGES
   const active = period ?? view.range
@@ -112,7 +115,7 @@ export function ChartToolbar({
         className={PRESSED_LIFT}
       >
         {UI_ICONS.compare}
-        <span className={CAP_BOX}>对比上期</span>
+        <span className={CAP_BOX}>{compareLabel}</span>
       </Toggle>
       <ButtonGroup aria-label="图表菜单">
         {showViewMenu ? (
