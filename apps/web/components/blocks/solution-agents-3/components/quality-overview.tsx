@@ -1,21 +1,19 @@
 "use client"
 
 import {
-  CircleDotIcon,
   FlaskConicalIcon,
   ListChecksIcon,
   ClipboardCheckIcon,
   TriangleAlertIcon,
 } from "lucide-react"
 
-import { Stats } from "@/components/blocks/stats-12/stats"
-import { type CardData } from "@/components/blocks/stats-12/data"
 import { Badge } from "@/components/reui/badge"
+import { KpiCard } from "@/features/suppliers/kpi-card"
 
 import type { QualityDetail } from "@/lib/quality-data"
 import { summarizeMatrix, verdictBadge } from "./data"
 
-// 四格统一用 ReUI stats-12 原版（与标准明细一致）：彩色描边图标 + 大数字 + 状态 Badge。
+// 四格与标准明细共用 KpiCard（语义色卡）：彩色图标 + 语义色数字 + 脚注 Badge/说明。
 // 只换真数据，不改模板视觉；达标率放进 Badge，避免造 stats-18 那种 40 段条。
 
 export function QualityOverview({ detail }: { detail: QualityDetail }) {
@@ -31,13 +29,22 @@ export function QualityOverview({ detail }: { detail: QualityDetail }) {
   const rate = (pass: number, total: number) =>
     total ? `${((pass / total) * 100).toFixed(1)}%` : "—"
 
-  const cards: CardData[] = [
-    {
-      icon: <FlaskConicalIcon aria-hidden="true" />,
-      iconBg: "text-blue-600 dark:text-blue-400",
-      value: detail.entrustNo,
-      label: "检测委托",
-      info: (
+  return (
+    <div className="no-scrollbar flex items-stretch gap-3 overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4">
+      <KpiCard
+        className="w-[150px] shrink-0 sm:w-full"
+        label="检测委托"
+        icon={<FlaskConicalIcon />}
+        tone="muted"
+        value={
+          <span
+            className="block truncate text-base sm:text-[21px]"
+            title={detail.entrustNo}
+          >
+            {detail.entrustNo}
+          </span>
+        }
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Badge variant={isFail ? "warning-light" : "success-light"}>
             {badge.label}
@@ -49,14 +56,15 @@ export function QualityOverview({ detail }: { detail: QualityDetail }) {
             {detail.sampleName || "样品未登记"}
           </span>
         </div>
-      ),
-    },
-    {
-      icon: <ClipboardCheckIcon aria-hidden="true" />,
-      iconBg: "text-emerald-600 dark:text-emerald-400",
-      value: completedSamples ? `${passSamples} / ${completedSamples}` : "—",
-      label: "样品合格",
-      info: (
+      </KpiCard>
+
+      <KpiCard
+        className="w-[150px] shrink-0 sm:w-full"
+        label="样品合格"
+        icon={<ClipboardCheckIcon />}
+        tone={pendingSamples > 0 || summary.failedSamples > 0 ? "warning" : "success"}
+        value={completedSamples ? `${passSamples} / ${completedSamples}` : "—"}
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Badge
             variant={
@@ -81,14 +89,15 @@ export function QualityOverview({ detail }: { detail: QualityDetail }) {
                 : "每个样品都在标准内"}
           </span>
         </div>
-      ),
-    },
-    {
-      icon: <ListChecksIcon aria-hidden="true" />,
-      iconBg: "text-blue-600 dark:text-blue-400",
-      value: `${passCells} / ${judgedCells}`,
-      label: "实测值达标",
-      info: (
+      </KpiCard>
+
+      <KpiCard
+        className="w-[150px] shrink-0 sm:w-full"
+        label="实测值达标"
+        icon={<ListChecksIcon />}
+        tone={hasMeasured && summary.failCells > 0 ? "warning" : "info"}
+        value={`${passCells} / ${judgedCells}`}
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Badge
             variant={
@@ -110,14 +119,15 @@ export function QualityOverview({ detail }: { detail: QualityDetail }) {
               : ""}
           </span>
         </div>
-      ),
-    },
-    {
-      icon: <TriangleAlertIcon aria-hidden="true" />,
-      iconBg: "text-amber-600 dark:text-amber-400",
-      value: summary.failCells,
-      label: "超标",
-      info: (
+      </KpiCard>
+
+      <KpiCard
+        className="w-[150px] shrink-0 sm:w-full"
+        label="超标"
+        icon={<TriangleAlertIcon />}
+        tone={summary.failCells > 0 ? "destructive" : "warning"}
+        value={summary.failCells}
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Badge
             variant={
@@ -148,9 +158,7 @@ export function QualityOverview({ detail }: { detail: QualityDetail }) {
                   : "全部在标准范围内"}
           </span>
         </div>
-      ),
-    },
-  ]
-
-  return <Stats cards={cards} />
+      </KpiCard>
+    </div>
+  )
 }
