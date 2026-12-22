@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react"
+import { act, render, screen, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import type { SpecTable } from "./data"
@@ -25,11 +25,13 @@ const CHEM: SpecTable = {
 describe("SpecMatrix ReUI Data Grid", () => {
   it("带牌号样本渲染独立矩阵：列头、右对齐数值、空值破折号、无分页搜索筛选", async () => {
     const { container } = await renderMatrix(CHEM)
+    const head = container.querySelector("thead") as HTMLElement
 
-    expect(screen.getByRole("button", { name: "牌号" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "SiO2" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "MgO" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "P" })).toBeInTheDocument()
+    expect(within(head).getByText("牌号")).toBeInTheDocument()
+    expect(within(head).getByText("SiO2")).toBeInTheDocument()
+    expect(within(head).getByText("MgO")).toBeInTheDocument()
+    expect(within(head).getByText("P")).toBeInTheDocument()
+    expect(head.querySelector("button")).toBeNull()
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument()
     expect(
       screen.queryByText(/Rows per page|每页行数|of 2/)
@@ -60,12 +62,11 @@ describe("SpecMatrix ReUI Data Grid", () => {
       rows: [{ grade: "", values: ["65.0-77.0", "16.5-21.0"] }],
     }
     const { container } = await renderMatrix(noGrade)
+    const head = container.querySelector("thead") as HTMLElement
 
-    expect(
-      screen.queryByRole("button", { name: "牌号" })
-    ).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "TiO2" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "K2O" })).toBeInTheDocument()
+    expect(within(head).queryByText("牌号")).not.toBeInTheDocument()
+    expect(within(head).getByText("TiO2")).toBeInTheDocument()
+    expect(within(head).getByText("K2O")).toBeInTheDocument()
     expect(container.querySelectorAll("thead th")).toHaveLength(2)
     expect(
       within(container.querySelector("tbody tr") as HTMLElement).getByText(
@@ -74,7 +75,7 @@ describe("SpecMatrix ReUI Data Grid", () => {
     ).toBeInTheDocument()
   })
 
-  it("列头排序切换顺序但不改原始数据，再次点击恢复", async () => {
+  it("列头不显示排序按钮，行顺序保持原数据", async () => {
     const source: SpecTable = {
       title: "化学成分",
       note: "质量分数 %",
@@ -91,14 +92,9 @@ describe("SpecMatrix ReUI Data Grid", () => {
         (row) => row.querySelector("td")?.textContent
       )
 
-    const header = screen.getByRole("button", { name: "SiO2" })
-    fireEvent.click(header)
-    expect(order()).toEqual(["B", "A"])
-    fireEvent.click(header)
-    expect(order()).toEqual(["A", "B"])
-    fireEvent.click(header)
     expect(order()).toEqual(["A", "B"])
     expect(container.querySelectorAll("tbody tr")).toHaveLength(2)
+    expect(container.querySelectorAll("thead button")).toHaveLength(0)
     expect(JSON.stringify(source)).toBe(original)
   })
 

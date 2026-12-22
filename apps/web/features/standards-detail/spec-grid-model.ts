@@ -23,7 +23,7 @@ export function hasGradeColumn(table: SpecTable): boolean {
   return table.rows.some((row) => row.grade.trim() !== "")
 }
 
-/** Stable row ids survive sorting; the parsed values are never mutated. */
+/** Stable row ids keep row identity; the parsed values are never mutated. */
 export function toSpecGridRows(table: SpecTable): SpecGridRow[] {
   return table.rows.map((row, index) => ({
     id: `row-${index}`,
