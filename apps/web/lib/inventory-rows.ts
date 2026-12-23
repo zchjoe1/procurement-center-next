@@ -28,21 +28,12 @@ const SEGMENTS: Record<string, InventoryStatus[]> = {
   na: ["na"],
 }
 /**
- * 库存分级（与老系统 enrichRm 的 gradeOf 同阈值、同口径）：
- * 老系统按「现存量（含留货）」分级，页面也显示含留货，两者必须同源，
- * 否则会出现「现存量 4.94 吨 ≥ 安全库存 3 吨却标黄」这种自相矛盾的行。
- * 缺口不在这里算——它按「现存量-常规（不含留货）」入库，与老系统 qty_normal 一致。
+ * 分级口径统一：status 直接读库内 inventory_item.status（同步任务按
+ * gradeOf(qtyKg, safetyKg) 写入，常规不含留货口径），与 /api/inventory-alerts、
+ * 首页 home-kpi、缺口 gapKg 三处完全同源，避免库存页五档与预警/首页不对账。
+ * 现存量列与顶部现存量卡仍取 qtyTotalKg（含留货，与首页总现存量一致），
+ * 两套口径在注释里标清，不以含留货重算状态。
  */
-const SAFE_BUFF_YELLOW = 1.3
-const SAFE_BUFF_BLUE = 1.6
-function gradeOf(qtyTons: number, safetyTons: number): InventoryStatus {
-  if (safetyTons <= 0) return "na"
-  if (qtyTons <= 0) return "out"
-  if (qtyTons < safetyTons) return "low"
-  if (qtyTons < safetyTons * SAFE_BUFF_YELLOW) return "warn"
-  if (qtyTons < safetyTons * SAFE_BUFF_BLUE) return "watch"
-  return "ok"
-}
 
 /**
  * 材料页「到货待检 / 批号」两列：读桥新端点 /rawmat-arrival。
@@ -60,10 +51,23 @@ type ArrivalCell = { lot: string; pending: string; total: number }
 
 // 到货待检独立缓存：桥慢/不可达时不能挡库存首屏。
 // TTL 内复用；过期先返回旧值并后台刷新；进程内首次最多等 ARRIVAL_TIMEOUT_MS（2.5 秒）。
+// ⛔ 缓存挂 globalThis：SSR 与 /api/inventory-rows 在不同 server chunk 各打包一份本模块，
+//    模块级变量会分叉（SSR pendingQty=0、API 416.53），Symbol.for 才能让两处同源。
+//    桥失败只写 5s 短负缓存，不把空 Map 污染进 60s 正缓存。
 const ARRIVAL_TTL_MS = 60 * 1000
+const ARRIVAL_NEG_TTL_MS = 5 * 1000
 const ARRIVAL_TIMEOUT_MS = 2500
-let arrivalCache: { at: number; data: Map<string, ArrivalCell> } | null = null
-let arrivalRefresh: Promise<void> | null = null
+type ArrivalState = {
+  cache: { at: number; data: Map<string, ArrivalCell> } | null
+  refresh: Promise<void> | null
+  failedAt: number
+}
+const ARRIVAL_STATE_KEY = Symbol.for("pcn.inventory.arrival")
+const arrivalState = ((globalThis as Record<symbol, ArrivalState | undefined>)[ARRIVAL_STATE_KEY] ??= {
+  cache: null,
+  refresh: null,
+  failedAt: 0,
+})
 
 /** 桥失败/超时返回 null（保留旧缓存用）；桥正常但无行返回空 Map。 */
 async function loadArrival(): Promise<Map<string, ArrivalCell> | null> {
@@ -109,29 +113,41 @@ async function loadArrival(): Promise<Map<string, ArrivalCell> | null> {
 }
 
 function startArrivalRefresh() {
-  if (arrivalRefresh) return
-  arrivalRefresh = loadArrival()
+  if (arrivalState.refresh) return
+  arrivalState.refresh = loadArrival()
     .then((fresh) => {
-      if (fresh) arrivalCache = { at: Date.now(), data: fresh }
-      // 失败时保留旧值（没有旧值才置空），按 TTL 下一次再试
-      else if (arrivalCache) arrivalCache = { ...arrivalCache, at: Date.now() }
-      else arrivalCache = { at: Date.now(), data: new Map() }
+      if (fresh) {
+        arrivalState.cache = { at: Date.now(), data: fresh }
+        arrivalState.failedAt = 0
+      } else {
+        // 桥失败：不写 60s 空缓存，只记短负缓存时间以便尽快重试
+        arrivalState.failedAt = Date.now()
+      }
     })
-    .finally(() => { arrivalRefresh = null })
+    .finally(() => { arrivalState.refresh = null })
 }
 
 async function fetchArrival(): Promise<Map<string, ArrivalCell>> {
   const now = Date.now()
-  if (arrivalCache) {
-    // 缓存过期：先返回旧值，后台刷新，不挡库存首屏
-    if (now - arrivalCache.at >= ARRIVAL_TTL_MS) startArrivalRefresh()
-    return arrivalCache.data
+  if (arrivalState.cache) {
+    // 缓存过期：先返回旧值，后台刷新，不挡库存首屏；失败短负缓存期内不重复打桥
+    if (
+      now - arrivalState.cache.at >= ARRIVAL_TTL_MS &&
+      now - arrivalState.failedAt >= ARRIVAL_NEG_TTL_MS
+    ) {
+      startArrivalRefresh()
+    }
+    return arrivalState.cache.data
   }
+  // 桥刚失败过：短负缓存期内直接返回空，避免每次首屏都等 2.5s
+  if (now - arrivalState.failedAt < ARRIVAL_NEG_TTL_MS) return new Map()
   // 进程内首次没有任何缓存：最多等 2.5 秒短超时（不重试）
   startArrivalRefresh()
-  await arrivalRefresh
-  const cached = arrivalCache as { at: number; data: Map<string, ArrivalCell> } | null
-  return cached?.data ?? new Map()
+  const refresh = arrivalState.refresh
+  if (refresh) await refresh
+  // await 后缓存可能已被后台任务填充，TS 控制流仍把上面的分支收窄成 null，需重新断言
+  const after = arrivalState.cache as { at: number; data: Map<string, ArrivalCell> } | null
+  return after?.data ?? new Map()
 }
 
 async function fetchAll(kind: "product" | "raw") {
@@ -158,7 +174,9 @@ async function fetchAll(kind: "product" | "raw") {
     pending: Number(arrival.get(item.code)?.pending?.split("、")[0]) || 0,
     pendingText: arrival.get(item.code)?.pending || undefined,
     pendingTotal: arrival.get(item.code)?.total ?? 0,
-    status: gradeOf(item.qtyTotalKg / 1000, item.safetyKg / 1000),
+    status: STATUS_IDS.includes(item.status as InventoryStatus)
+      ? (item.status as InventoryStatus)
+      : "na",
   }))
   // 无稳定数值 id 时前端只做 key，用 code 的确定性哈希避免每次渲染都变。
   rows.forEach((row) => {
@@ -341,7 +359,10 @@ const TTL_MS = 60 * 1000
 export function invalidateInventory(kind: "product" | "raw"): void {
   stores[kind] = null
   // 原材料同步后到货待检也一起失效，下一次重建重新拉
-  if (kind === "raw") arrivalCache = null
+  if (kind === "raw") {
+    arrivalState.cache = null
+    arrivalState.failedAt = 0
+  }
 }
 
 /** 服务端只缓存全量的内存副本；每次按页切片，HTML 不背全量行数。 */

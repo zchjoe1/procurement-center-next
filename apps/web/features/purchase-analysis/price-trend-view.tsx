@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react"
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import {
   Area,
@@ -13,15 +13,22 @@ import {
   YAxis,
 } from "recharts"
 import {
+  ChartLineIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  EyeIcon,
   PlusIcon,
   SearchIcon,
+  SlidersHorizontalIcon,
+  TrendingUpIcon,
+  WalletIcon,
   XIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { Badge } from "@/components/reui/badge"
+import { useIsMobile } from "@/hooks/use-mobile"
+
+import { Badge, type BadgeProps } from "@/components/reui/badge"
 import {
   Frame,
   FrameDescription,
@@ -30,8 +37,8 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
-import { InventoryMetricsRow } from "@/components/blocks/solution-inventory-2/inventory-metrics-row"
-import type { InventoryMetricCard } from "@/components/blocks/solution-inventory-2/data"
+import { Sparkline } from "@/components/blocks/solution-inventory-2/inventory-metrics-row"
+import { KpiCard } from "@/features/suppliers/kpi-card"
 import { Button } from "@/components/ui/button"
 import {
   ChartContainer,
@@ -46,6 +53,7 @@ import {
 } from "@/components/ui/input-group"
 import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -82,6 +90,8 @@ import type {
   PriceTrendGran,
   PriceWatchRow,
 } from "@/lib/price-trend"
+
+import { MobileWatchCards } from "./mobile-watch-cards"
 
 /**
  * 采购分析 · 价格趋势（设计稿 v3 落地）。
@@ -141,7 +151,7 @@ const PCT_BADGE: Record<PctBand, "warning-light" | "secondary" | "success-light"
 }
 
 /** 分位进度条色：高位琥珀、中位保持页面主色 indigo、低位绿。 */
-const PCT_BAR: Record<PctBand, string> = {
+export const PCT_BAR: Record<PctBand, string> = {
   high: BAR_TONE.high,
   mid: BAR_TONE.primary,
   low: BAR_TONE.low,
@@ -308,6 +318,13 @@ export function priceTrendHref(q: PriceQuery): string {
   return `/analysis/procurement?${sp.toString()}`
 }
 
+/** 走势图色带与原 InventoryMetricsRow 同源，只换卡壳不换配色。 */
+const TREND_STROKE: Record<"info" | "warning" | "success", string> = {
+  info: "var(--color-blue-500)",
+  warning: "var(--color-amber-500)",
+  success: "var(--color-emerald-500)",
+}
+
 function KpiRow({
   data,
   granLabel,
@@ -317,7 +334,19 @@ function KpiRow({
 }) {
   const c = data.composite
   const watchCats = new Set(data.watch.rows.map((r) => r.category)).size
-  const cards: InventoryMetricCard[] = [
+  const cards: {
+    id: string
+    title: string
+    label: string
+    value: string
+    delta: string
+    deltaVariant: BadgeProps["variant"]
+    detail: string
+    tone: "info" | "warning" | "success"
+    icon: ReactNode
+    sparkline: number[]
+    sparkLabel: string
+  }[] = [
     {
       id: "index",
       title: "综合价格指数",
@@ -327,6 +356,7 @@ function KpiRow({
       deltaVariant: polarityVariant(c.mom, "price"),
       detail: `较上${granLabel === "月度" ? "月" : "季"}`,
       tone: "info",
+      icon: <ChartLineIcon />,
       sparkline: sparkOf(c.indexSpark),
       sparkLabel: `综合价格指数近 ${granLabel === "月度" ? "12 个月" : "4 季"}走势`,
     },
@@ -342,6 +372,7 @@ function KpiRow({
       deltaVariant: polarityVariant(c.yoyDeltaPp, "price"),
       detail: c.yoyTrendText,
       tone: "warning",
+      icon: <TrendingUpIcon />,
       sparkline: sparkOf(c.yoySpark),
       sparkLabel: `同比涨幅近 ${granLabel === "月度" ? "12 个月" : "4 季"}走势`,
     },
@@ -354,6 +385,7 @@ function KpiRow({
       deltaVariant: "secondary",
       detail: `覆盖 ${data.sampleCount} 种材料`,
       tone: "success",
+      icon: <EyeIcon />,
       sparkline: sparkOf(data.sampleSpark),
       sparkLabel: "样本材料数近 12 个月走势",
     },
@@ -366,14 +398,40 @@ function KpiRow({
       deltaVariant: polarityVariant(data.spend.yoy, "flow"),
       detail: "较去年",
       tone: "success",
+      icon: <WalletIcon />,
       sparkline: sparkOf(data.spend.spark),
       sparkLabel: "近 12 个月采购额走势",
     },
   ]
   return (
-    <div className="@container w-full">
-      <InventoryMetricsRow metrics={cards} ariaLabel="价格趋势概览" />
-    </div>
+    <section
+      aria-label="价格趋势概览"
+      className="no-scrollbar flex snap-x snap-mandatory scroll-smooth items-stretch gap-4 overflow-x-auto sm:grid sm:grid-cols-2 sm:snap-none lg:grid-cols-4 sm:overflow-visible"
+    >
+      {cards.map((card) => (
+        <KpiCard
+          key={card.id}
+          className="w-72 shrink-0 snap-start sm:w-full"
+          label={card.title}
+          icon={card.icon}
+          tone={card.tone}
+          value={card.value}
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <Badge variant={card.deltaVariant} radius="full">
+              {card.delta}
+            </Badge>
+            <span className="truncate">{card.detail}</span>
+          </div>
+          <Sparkline
+            values={card.sparkline}
+            color={TREND_STROKE[card.tone]}
+            label={card.sparkLabel}
+            className="h-9 w-24 shrink-0 self-end opacity-95"
+          />
+        </KpiCard>
+      ))}
+    </section>
   )
 }
 
@@ -1005,6 +1063,7 @@ function MaterialDrillSheet({
 }
 
 export function PriceTrendView({ data }: { data: PriceTrendData }) {
+  const isMobile = useIsMobile(640)
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [isAdmin, setIsAdmin] = useState(false)
@@ -1025,6 +1084,14 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
       )
       .catch(() => setIsAdmin(false))
   }, [])
+
+  const watchEmptyText = data.cat
+    ? `当前品类（${data.cat}）下暂无盯盘材料${
+        isAdmin ? "，可搜索本品类材料加入盯盘或切换品类" : "，切换品类查看"
+      }`
+    : isAdmin
+      ? "盯盘清单为空，在右上角搜索材料后加入盯盘"
+      : "盯盘清单为空"
 
   const granLabel = data.gran === "month" ? "月度" : "季度"
   const watchedNames = useMemo(
@@ -1207,8 +1274,9 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
 
   return (
     <div className="@container flex w-full flex-1 flex-col gap-4">
-      {/* 筛选条：页签已在顶栏，这里只放 月度/季度、含税/不含税、品类范围 */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* 筛选条：页签已在顶栏，这里只放 月度/季度、含税/不含税、品类范围。
+          手机（<sm）把 5 个控件收进一个「筛选」按钮 + 弹层，三个维度与桌面完全同源，不删功能。 */}
+      <div className="hidden flex-wrap items-center gap-2 sm:flex">
         <ToggleGroup
           multiple={false}
           value={[data.gran]}
@@ -1266,6 +1334,96 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
             ))}
           </SelectContent>
         </Select>
+      </div>
+      <div className="sm:hidden">
+        <Popover>
+          <PopoverTrigger
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                className="h-7 gap-1.5 text-xs"
+                aria-label="筛选价格趋势"
+              >
+                <SlidersHorizontalIcon className="size-3.5" aria-hidden="true" />
+              </Button>
+            }
+          />
+          <PopoverContent align="start" className="w-64 p-3">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs text-muted-foreground">统计粒度</span>
+                <ToggleGroup
+                  multiple={false}
+                  value={[data.gran]}
+                  onValueChange={(value: string[]) => {
+                    const next = value[0]
+                    if ((next === "month" || next === "quarter") && next !== data.gran) {
+                      go({ gran: next })
+                    }
+                  }}
+                  variant="outline"
+                  size="sm"
+                  disabled={pending}
+                  aria-label="统计粒度"
+                >
+                  <ToggleGroupItem value="month">月度</ToggleGroupItem>
+                  <ToggleGroupItem value="quarter">季度</ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs text-muted-foreground">价格口径</span>
+                <ToggleGroup
+                  multiple={false}
+                  value={[data.basis]}
+                  onValueChange={(value: string[]) => {
+                    const next = value[0]
+                    if ((next === "tax" || next === "net") && next !== data.basis) {
+                      go({ basis: next })
+                    }
+                  }}
+                  variant="outline"
+                  size="sm"
+                  disabled={pending}
+                  aria-label="价格口径"
+                >
+                  <ToggleGroupItem value="tax">含税价</ToggleGroupItem>
+                  <ToggleGroupItem value="net">不含税</ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs text-muted-foreground">品类范围</span>
+                <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+                  <Button
+                    type="button"
+                    variant={!data.cat ? "secondary" : "outline"}
+                    size="sm"
+                    disabled={pending}
+                    className="h-7 text-xs"
+                    onClick={() => go({ cat: "" })}
+                  >
+                    全部品类
+                  </Button>
+                  {data.categoriesAll.map((name) => (
+                    <Button
+                      key={name}
+                      type="button"
+                      variant={data.cat === name ? "secondary" : "outline"}
+                      size="sm"
+                      disabled={pending}
+                      className="h-7 text-xs"
+                      onClick={() => go({ cat: name })}
+                    >
+                      {name}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
 
       <KpiRow data={data} granLabel={granLabel} />
@@ -1486,6 +1644,14 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
           </div>
         </FrameHeader>
         <FramePanel className="p-0">
+          {isMobile ? (
+            <MobileWatchCards
+              rows={data.watch.rows}
+              onOpen={openMaterial}
+              emptyMessage={watchEmptyText}
+            />
+          ) : (
+            <>
           {/* 手机端行最小宽度由内容撑开（7 列约 657px），外层 Table 容器才能
               真正横向滚动；只写 w-full 会把 thead 裁在 panel 里且 scrollLeft 无效。 */}
           <p className="text-muted-foreground px-4 pt-2 text-xs sm:hidden">
@@ -1510,15 +1676,7 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
                     colSpan={7}
                     className="text-muted-foreground py-8 text-center text-xs"
                   >
-                    {data.cat
-                      ? `当前品类（${data.cat}）下暂无盯盘材料${
-                          isAdmin
-                            ? "，可搜索本品类材料加入盯盘或切换品类"
-                            : "，切换品类查看"
-                        }`
-                      : isAdmin
-                        ? "盯盘清单为空，在右上角搜索材料后加入盯盘"
-                        : "盯盘清单为空"}
+                    {watchEmptyText}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -1582,6 +1740,8 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
               )}
             </TableBody>
           </Table>
+            </>
+          )}
         </FramePanel>
         <FrameFooter>
           <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">

@@ -174,7 +174,7 @@ describe("现存量口径：显示含留货、状态同源，缺口仍按常规"
     invalidateInventory("product")
   })
 
-  it("qty 取 qtyTotalKg（含留货），不是 qtyKg（常规）", async () => {
+  it("qty 取 qtyTotalKg（含留货），status 读库内分级与预警/首页同源", async () => {
     findManyItem.mockResolvedValue([
       {
         id: "1",
@@ -201,7 +201,8 @@ describe("现存量口径：显示含留货、状态同源，缺口仍按常规"
     expect(target.qty).toBe(4.94) // 含留货
     expect(target.safety).toBe(3)
     expect(target.gap).toBe(0) // 缺口仍按常规入库值，不受显示口径影响
-    // 老系统 gradeOf(4.94, 3) = ok（4.94 >= 3*1.6）；若错用常规 4.0 会得 watch
-    expect(target.status).toBe("ok")
+    // 分级必须与库内 status / 预警 / 首页一致（常规 qtyKg=4.0, safety=3 → watch），
+    // 不用含留货 qtyTotalKg 重算，否则库存页五档与预警/首页不对账。
+    expect(target.status).toBe("watch")
   })
 })
