@@ -39,8 +39,9 @@ export const metadata: Metadata = {
   description: "物资采购、库存、供应商与台账管理。",
   applicationName: "采购中心",
   manifest: "/manifest.webmanifest",
-  // 图标与 apple-touch-icon 统一用白底 PNG（与老项目一致：iOS 添加主屏预览用 PNG，
-  // 不走深色底 SVG）。深色模式单独给深藏蓝版。
+  // 主屏图标用透明底 + 提亮蓝环：iOS 会用系统背景填充透明区，
+  // 深浅模式自动变底（纯白底不透明图标在 iOS 18+ 主屏不会随深色切换）。
+  // 因此只声明单一 apple-touch-icon，不再给 media 深色变体（添加主屏时只抓一次）。
   icons: {
     icon: [
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
@@ -48,12 +49,6 @@ export const metadata: Metadata = {
     ],
     apple: [
       { url: "/icon-180.png", sizes: "180x180", type: "image/png" },
-      {
-        url: "/icon-180-dark.png",
-        sizes: "180x180",
-        type: "image/png",
-        media: "(prefers-color-scheme: dark)",
-      },
     ],
   },
   // iOS 全屏 standalone：状态栏不透明；内容顶部安全区由 app-header / 侧栏用 env(safe-area-inset-top) 让开。
