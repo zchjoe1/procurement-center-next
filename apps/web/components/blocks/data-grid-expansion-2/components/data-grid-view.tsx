@@ -641,7 +641,10 @@ export function TreasuryGridView({
             )}
           </FrameHeader>
 
-          <FramePanel className="bg-card p-0! shadow-none!">
+          <FramePanel
+            data-summary-grid={summaryMode ? "" : undefined}
+            className="bg-card p-0! shadow-none!"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2 px-(--frame-panel-header-px)">
               <Tabs
                 value={view}

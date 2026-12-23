@@ -1,10 +1,13 @@
 "use client"
 
-import { InventoryMetricsRow } from "@/components/blocks/solution-inventory-2/inventory-metrics-row"
 import {
-  type InventoryMetricCard,
-  type InventoryMetricTone,
-} from "@/components/blocks/solution-inventory-2/data"
+  ClipboardListIcon,
+  FileTextIcon,
+  ReceiptTextIcon,
+  WalletIcon,
+} from "lucide-react"
+
+import { KpiCard } from "@/features/suppliers/kpi-card"
 
 import type { LedgerMonthly, LedgerSummary } from "@/lib/ledger-data"
 
@@ -27,8 +30,8 @@ export function shortAmount(cents: number) {
 /**
  * 近 12 个月序列，右端是当前选中月。
  *
- * ⛔ 不能只取 monthly 的末 12 条：老板切到 2024-03 时，卡片小图和环比
- *    必须跟着走，否则「表是 3 月、图是 11 月」——就是老版那种静默错位。
+ * ⛔ 不能只取 monthly 的末 12 条：老板切到 2024-03 时，卡片环比
+ *    必须跟着走，否则「表是 3 月、环比是 11 月」——就是老版那种静默错位。
  */
 function sliceOf(monthly: LedgerMonthly[], scope: string) {
   if (monthly.length === 0) return []
@@ -45,27 +48,20 @@ function deltaOf(series: number[]) {
   return ((cur - prev) / prev) * 100
 }
 
-/** 环比徽章：涨跌用模板的 success-light / warning-light，持平用 secondary。 */
-function deltaCard(
-  delta: number | null
-): Pick<InventoryMetricCard, "delta" | "deltaVariant" | "detail"> {
-  if (delta == null || !Number.isFinite(delta)) {
-    return { delta: "—", deltaVariant: "secondary", detail: "无上月" }
-  }
-  if (delta === 0) {
-    return { delta: "持平", deltaVariant: "secondary", detail: "较上月" }
-  }
-  const up = delta > 0
-  return {
-    delta: `${up ? "+" : ""}${delta.toFixed(1)}%`,
-    deltaVariant: up ? "success-light" : "warning-light",
-    detail: "较上月",
-  }
+/** 环比文案：与替换前口径一致（持平 / 无上月 / ±X.X% 较上月）。 */
+function deltaText(delta: number | null) {
+  if (delta == null || !Number.isFinite(delta)) return "— 无上月"
+  if (delta === 0) return "持平 较上月"
+  return `${delta > 0 ? "+" : ""}${delta.toFixed(1)}% 较上月`
+}
+
+function Unit({ children }: { children: string }) {
+  return <span className="ml-0.5 align-baseline text-sm font-medium">{children}</span>
 }
 
 /**
- * 台账四卡：直接用 ReUI `solution-inventory-2` 的 `InventoryMetricsRow`
- * （标准知识库同款指标带），数值口径仍来自台账 summary，与列表同源。
+ * 台账四卡：换用供应商管理同款 `KpiCard`（Frame dense + IconTile soft + 语义色数字），
+ * 手机横滑 w-72、@2xl 四列网格；数值口径仍来自台账 summary，与列表同源。
  */
 export function LedgerStats({
   summary,
@@ -94,66 +90,79 @@ export function LedgerStats({
           : row.invoiceN
     )
 
-  const cAmt = series("amount", "contract")
-  const cN = series("count", "contract")
-  const iAmt = series("amount", "invoice")
-  const iN = series("count", "invoice")
-
-  const tones: Record<string, InventoryMetricTone> = {
-    "contract-amount": "info",
-    "contract-count": "warning",
-    "invoice-amount": "success",
-    "invoice-count": "danger",
-  }
-
-  const cards: InventoryMetricCard[] = [
-    {
-      id: "contract-amount",
-      title: "合同金额",
-      label: "本期签订金额",
-      value: contractAmount.value,
-      ...deltaCard(deltaOf(cAmt)),
-      tone: tones["contract-amount"],
-      sparkline: cAmt,
-      sparkLabel: "合同金额近 12 个月走势",
-    },
-    {
-      id: "contract-count",
-      title: "合同份数",
-      label: `${scopeLabel}签订`,
-      value: summary.contracts.n.toLocaleString("zh-CN"),
-      ...deltaCard(deltaOf(cN)),
-      tone: tones["contract-count"],
-      sparkline: cN,
-      sparkLabel: "合同份数近 12 个月走势",
-    },
-    {
-      id: "invoice-amount",
-      title: "发票金额",
-      label: avgInvoice ? `均票 ${avgInvoice.value} ${avgInvoice.unit}` : "尚无发票",
-      value: invoiceAmount.value,
-      ...deltaCard(deltaOf(iAmt)),
-      tone: tones["invoice-amount"],
-      sparkline: iAmt,
-      sparkLabel: "发票金额近 12 个月走势",
-    },
-    {
-      id: "invoice-count",
-      title: "发票张数",
-      label: `${scopeLabel}开票`,
-      value: summary.invoices.n.toLocaleString("zh-CN"),
-      ...deltaCard(deltaOf(iN)),
-      tone: tones["invoice-count"],
-      sparkline: iN,
-      sparkLabel: "发票张数近 12 个月走势",
-    },
-  ]
-
-  // InventoryMetricsRow 用 @lg/@3xl 容器查询断点；外层必须有 @container，
-  // 否则四卡会落回单列（标准知识库页由 StockLedger 的外层 div 提供）。
   return (
     <div className="@container w-full">
-      <InventoryMetricsRow metrics={cards} ariaLabel="台账概览" />
+      <div
+        role="group"
+        aria-label="台账概览"
+        className="no-scrollbar flex snap-x snap-mandatory scroll-smooth items-stretch gap-4 overflow-x-auto @2xl:grid @2xl:grid-cols-4 @2xl:snap-none @2xl:overflow-visible"
+      >
+        <KpiCard
+          className="w-72 shrink-0 snap-start @2xl:w-full"
+          label="合同金额"
+          icon={<FileTextIcon />}
+          tone="info"
+          value={
+            <>
+              {contractAmount.value}
+              <Unit>{contractAmount.unit}</Unit>
+            </>
+          }
+        >
+          <span>本期签订金额</span>
+          <span>{deltaText(deltaOf(series("amount", "contract")))}</span>
+        </KpiCard>
+
+        <KpiCard
+          className="w-72 shrink-0 snap-start @2xl:w-full"
+          label="合同份数"
+          icon={<ClipboardListIcon />}
+          tone="muted"
+          value={
+            <>
+              {summary.contracts.n.toLocaleString("zh-CN")}
+              <Unit>份</Unit>
+            </>
+          }
+        >
+          <span>{scopeLabel}签订</span>
+          <span>{deltaText(deltaOf(series("count", "contract")))}</span>
+        </KpiCard>
+
+        <KpiCard
+          className="w-72 shrink-0 snap-start @2xl:w-full"
+          label="发票金额"
+          icon={<WalletIcon />}
+          tone="success"
+          value={
+            <>
+              {invoiceAmount.value}
+              <Unit>{invoiceAmount.unit}</Unit>
+            </>
+          }
+        >
+          <span>
+            {avgInvoice ? `均票 ${avgInvoice.value} ${avgInvoice.unit}` : "尚无发票"}
+          </span>
+          <span>{deltaText(deltaOf(series("amount", "invoice")))}</span>
+        </KpiCard>
+
+        <KpiCard
+          className="w-72 shrink-0 snap-start @2xl:w-full"
+          label="发票张数"
+          icon={<ReceiptTextIcon />}
+          tone="warning"
+          value={
+            <>
+              {summary.invoices.n.toLocaleString("zh-CN")}
+              <Unit>张</Unit>
+            </>
+          }
+        >
+          <span>{scopeLabel}开票</span>
+          <span>{deltaText(deltaOf(series("count", "invoice")))}</span>
+        </KpiCard>
+      </div>
     </div>
   )
 }

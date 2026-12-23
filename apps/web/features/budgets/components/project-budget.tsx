@@ -311,6 +311,7 @@ export function ProjectBudget({
               ) : (
                 <div
                   ref={fadeRef}
+                  data-inventory-grid={inventory ? "" : undefined}
                   data-prefill={mounted ? undefined : ""}
                   style={mounted ? undefined : prefillStyle}
                   onScrollCapture={onFadeScroll}

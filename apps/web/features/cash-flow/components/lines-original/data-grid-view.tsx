@@ -21,6 +21,7 @@ import { useTable, type PaginationState } from "@tanstack/react-table"
 import { cn } from "cn"
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { endOfMonth, format, parseISO } from "date-fns"
 import { type DateRange } from "react-day-picker"
 
@@ -88,6 +89,7 @@ import {
   type LineBook,
 } from "./data"
 import { LineSheet, type LineSheetState } from "./line-sheet"
+import { MobileQualityBatchCards } from "./mobile-quality-batch-cards"
 import {
   RefreshCwIcon,
   SearchIcon,
@@ -192,6 +194,7 @@ const PAGER_END = <span data-pager-end hidden />
 
 export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
   const mounted = useMounted()
+  const isMobile = useIsMobile(640)
   const router = useRouter()
   const [syncing, setSyncing] = useState(false)
   // 同步水位来自后端快照，和「上传同步」放在一起读最清楚。
@@ -826,12 +829,18 @@ export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
 
             <Separator />
 
-            <p className="text-muted-foreground px-(--frame-panel-header-px) pt-2 text-xs md:hidden">
-              左右滑动查看全部列
-            </p>
-            <DataGridScrollArea>
-              <DataGridTable />
-            </DataGridScrollArea>
+            {isMobile ? (
+              <MobileQualityBatchCards rows={tableRows} emptyMessage={emptyMessage} />
+            ) : (
+              <>
+                <p className="text-muted-foreground px-(--frame-panel-header-px) pt-2 text-xs md:hidden">
+                  左右滑动查看全部列
+                </p>
+                <DataGridScrollArea>
+                  <DataGridTable />
+                </DataGridScrollArea>
+              </>
+            )}
 
             <Separator />
 

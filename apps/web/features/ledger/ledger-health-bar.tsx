@@ -63,8 +63,28 @@ export function LedgerHealthBar({ summary }: { summary: LedgerSummary }) {
     <Frame dense className="w-full">
       <FramePanel>
         <div className="flex flex-col items-stretch sm:flex-row">
+          {/* 手机端：一行双指标，避免两栏堆叠后「合同均额」与「合同状态」粘连 */}
+          <div className="grid grid-cols-[1fr_1px_1fr] items-center gap-x-3 border-b border-border pb-2.5 sm:hidden">
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="text-muted-foreground text-xs">合同均额</span>
+              <span className="text-foreground text-2xl font-semibold tabular-nums">
+                {average.value} {average.unit}
+              </span>
+            </div>
+            <div className="h-9 w-px bg-border" />
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="text-muted-foreground text-xs">合同状态</span>
+              <div>
+                <span className="text-foreground text-2xl font-semibold tabular-nums">
+                  {all.length}
+                </span>{" "}
+                <span className="text-muted-foreground text-xs">种状态</span>
+              </div>
+            </div>
+          </div>
+
           {/* 左侧：合同均额，对应原版 Total Stock Value */}
-          <div className="flex shrink-0 flex-col justify-center sm:basis-1/3 sm:pe-6">
+          <div className="hidden shrink-0 flex-col justify-center sm:flex sm:basis-1/3 sm:pe-6">
             <span className="text-muted-foreground text-xs">合同均额</span>
             <span className="text-foreground mt-1 text-2xl font-semibold tabular-nums">
               {average.value} {average.unit}
@@ -80,7 +100,7 @@ export function LedgerHealthBar({ summary }: { summary: LedgerSummary }) {
               顶部小标签与左侧「合同均额」对齐，让两栏大数落在同一水平线——
               宽屏下两栏各自居中会让右侧大数顶到标签行、看着挤。 */}
           <div className="flex flex-1 flex-col justify-center gap-2 sm:ps-6">
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="hidden min-w-0 flex-col gap-1 sm:flex">
               <span className="text-muted-foreground text-xs">合同状态</span>
               <div>
                 <span className="text-foreground text-xl font-semibold tabular-nums">
@@ -106,7 +126,7 @@ export function LedgerHealthBar({ summary }: { summary: LedgerSummary }) {
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs sm:gap-x-5">
               {all.map((s) => (
                 <div
                   key={s.label}

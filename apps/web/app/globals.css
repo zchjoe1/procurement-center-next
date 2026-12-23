@@ -520,3 +520,69 @@
 [class*="before:rounded-full"]::before {
   border-radius: 0;
 }
+
+/* 库存两页（材料 / 产品）列宽分档：固定列随视口伸缩，物料名称列吸收余量。
+ * ReUI 的 --col-*-size 是无单位数字，不能用 clamp() 做连续弹性；这里用
+ * 媒体查询离散覆盖，SSR 首帧即生效、无 hydration 列宽跳变，也不动 ReUI 核心。
+ * 两页共用同一份列定义与档位，共同列完全同宽、末列贴齐、不留空白。 */
+[data-inventory-grid] [data-slot="data-grid-table"] {
+  width: 100% !important;
+}
+[data-inventory-grid] [data-slot="data-grid-table"] col[style*="--col-name-size"],
+[data-inventory-grid] [data-slot="data-grid-table"] thead th[data-col-id="name"] {
+  width: auto !important;
+}
+
+/* 1200–1599：默认 112px（与 INVENTORY_SIZES 一致），1440 名称 242 / 354。 */
+@media (max-width: 1199px) {
+  [data-inventory-grid] [data-slot="data-grid-table"] {
+    --col-spec-size: 96 !important;
+    --col-lot-size: 96 !important;
+    --col-qty-size: 96 !important;
+    --col-safety-size: 96 !important;
+    --col-gap-size: 96 !important;
+    --col-batch-size: 96 !important;
+    --col-pending-size: 96 !important;
+    --col-outQty-size: 96 !important;
+    --col-status-size: 96 !important;
+  }
+}
+
+/* ≥1600：固定列 140px，1920 名称收窄到 498 / 638px。 */
+@media (min-width: 1600px) {
+  [data-inventory-grid] [data-slot="data-grid-table"] {
+    --col-spec-size: 140 !important;
+    --col-lot-size: 140 !important;
+    --col-qty-size: 140 !important;
+    --col-safety-size: 140 !important;
+    --col-gap-size: 140 !important;
+    --col-batch-size: 140 !important;
+    --col-pending-size: 140 !important;
+    --col-outQty-size: 140 !important;
+    --col-status-size: 140 !important;
+  }
+}
+
+/* 采购方式构成：数值列套用同样三档，首列吸收余量、末列贴齐。
+ * 首列走 fillWidth（--col-line-size = 240 + --data-grid-fill），让 col/th
+ * 常驻 auto 后由浏览器按余量分配，避免 JS 仍按 112 算 fill 导致溢出。 */
+[data-summary-grid] [data-slot="data-grid-table"] col[style*="--col-line-size"],
+[data-summary-grid] [data-slot="data-grid-table"] thead th[data-col-id="line"] {
+  width: auto !important;
+}
+@media (max-width: 1199px) {
+  [data-summary-grid] [data-slot="data-grid-table"] {
+    --col-actual-size: 96 !important;
+    --col-share-size: 96 !important;
+    --col-plan-size: 96 !important;
+    --col-yoy-size: 96 !important;
+  }
+}
+@media (min-width: 1600px) {
+  [data-summary-grid] [data-slot="data-grid-table"] {
+    --col-actual-size: 140 !important;
+    --col-share-size: 140 !important;
+    --col-plan-size: 140 !important;
+    --col-yoy-size: 140 !important;
+  }
+}

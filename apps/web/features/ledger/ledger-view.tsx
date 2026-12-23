@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/input-group"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useIsMobile } from "@/hooks/use-mobile"
 
 import type {
   ContractRow,
@@ -60,6 +61,7 @@ import {
   type AttachmentTarget,
 } from "./ledger-attachments-dialog"
 import { createContractColumns, createInvoiceColumns } from "./ledger-columns"
+import { MobileLedgerCards } from "./mobile-ledger-cards"
 import { LedgerStats } from "./ledger-stats"
 import { LedgerHealthBar } from "./ledger-health-bar"
 
@@ -272,6 +274,9 @@ export function LedgerView({
 
   const data = tab === "contract" ? contractData : invoiceData
   const narrow = useIsNarrow()
+  // 手机（<640）单据明细改卡片：窄屏 5 列合计 676px 仍超内容宽且被裁，
+  // iPad mini 竖屏 744 用窄屏表格（5 列 676px < 696px 可视宽）。
+  const phone = useIsMobile(640)
   const columns = useMemo(() => {
     const all =
       tab === "contract"
@@ -428,6 +433,10 @@ export function LedgerView({
     }
   }, [])
 
+  const emptyText = search
+    ? `「${search}」在全部月份里都没有匹配，换个关键词或清空搜索回到按月查看。`
+    : "当前筛选条件下没有数据，试试切换月份或清空筛选。"
+
   return (
     <div className="flex w-full flex-col items-start gap-4">
       <LedgerStats summary={summary} scopeLabel={scopeLabel} />
@@ -446,11 +455,7 @@ export function LedgerView({
                 })
             : undefined
         }
-        emptyMessage={
-          search
-            ? `「${search}」在全部月份里都没有匹配，换个关键词或清空搜索回到按月查看。`
-            : "当前筛选条件下没有数据，试试切换月份或清空筛选。"
-        }
+        emptyMessage={emptyText}
         i18n={{
           labels: {
             rowsPerPage: "每页行数",
@@ -618,6 +623,15 @@ export function LedgerView({
               <p className="text-destructive px-4 py-8 text-center text-sm">
                 数据读取失败：{error}
               </p>
+            ) : phone ? (
+              <MobileLedgerCards
+                tab={tab}
+                rows={data.rows}
+                emptyMessage={emptyText}
+                onOpen={(row) =>
+                  setAttachTarget({ kind: tab, billcode: row.billcode })
+                }
+              />
             ) : (
               <DataGridScrollArea>
                 <DataGridTable />

@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/tooltip"
 
 import { type GridRow, type GroupBy } from "./budget-rows"
-import { ICON_ON_PHONE, UI_ICONS } from "./icons"
+import { UI_ICONS } from "./icons"
 import { CAP_BOX } from "./value-faces"
 
 const ALL = "all"
@@ -274,7 +274,7 @@ export function GridToolbar({
       )}
       <InputGroup
         className={cn(
-          "h-7 w-full max-sm:order-last sm:ms-auto sm:w-56",
+          "h-7 w-full max-sm:order-last sm:ms-auto sm:w-36 xl:w-56",
           !showSearch && "max-sm:hidden"
         )}
         // Leaving an empty field folds it back into the button on a phone.
@@ -322,7 +322,7 @@ export function GridToolbar({
         }}
         variant="outline"
         aria-label="Row density"
-        className={cn("shrink-0", showSearch && "max-sm:ms-auto")}
+        className={cn("shrink-0 max-md:hidden", showSearch && "max-sm:ms-auto")}
       >
         {(["compact", "comfortable"] as const).map((item) => (
           <Tooltip key={item}>
@@ -348,9 +348,12 @@ export function GridToolbar({
       <DataGridColumnVisibility
         table={table}
         trigger={
-          <Button variant="outline" className={cn("shrink-0", ICON_ON_PHONE)}>
+          <Button
+            variant="outline"
+            className="shrink-0 max-md:hidden max-xl:aspect-square max-xl:px-0"
+          >
             {UI_ICONS.columns}
-            <span className="max-sm:sr-only">{inventory ? "列显示" : "Columns"}</span>
+            <span className="max-xl:sr-only">{inventory ? "列显示" : "Columns"}</span>
           </Button>
         }
       />
