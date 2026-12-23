@@ -66,7 +66,9 @@ import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 import { IconPlaceholder } from "@/components/blocks/data-grid-advanced-2/icon-placeholder"
+import { useIsMobile } from "@/hooks/use-mobile"
 
+import { MobileQuoteList } from "./mobile-quote-list"
 import { quoteColumns } from "./quote-columns"
 import { QuoteImage, QUOTE_IMAGE_ID, QUOTE_IMAGE_STYLE_PROPERTIES } from "./quote-image"
 import {
@@ -426,6 +428,7 @@ export function QuoteReport({
     pageSize: PAGE_SIZES[0],
   })
   const [exporting, setExporting] = useState(false)
+  const isMobile = useIsMobile(640)
 
   const groups = useMemo(() => buildGroups(rows), [rows])
 
@@ -520,7 +523,7 @@ export function QuoteReport({
             </FrameDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <InputGroup className="w-full min-w-52 sm:w-[220px]">
+            <InputGroup className="min-w-0 flex-1 sm:w-[220px] sm:flex-none">
               <InputGroupAddon align="inline-start">
                 <IconPlaceholder
                   lucide="SearchIcon"
@@ -609,16 +612,25 @@ export function QuoteReport({
         </FrameHeader>
 
         <FramePanel className="p-0">
-          <GroupCards groups={groups} rows={rows} active={group} onChange={setGroup} />
-          <DataGridScrollArea>
-            <DataGridTable
-              footerContent={
-                filtered.length > 0 ? (
-                  <TotalsRow table={table} rows={filtered} />
-                ) : undefined
-              }
+          {/* 手机端板块信息已由分卡标题承载，顶部四板块卡隐藏避免重复；筛选走工具条。 */}
+          {!isMobile ? (
+            <GroupCards groups={groups} rows={rows} active={group} onChange={setGroup} />
+          ) : null}
+          {isMobile ? (
+            <MobileQuoteList
+              rows={table.getRowModel().rows.map((row) => row.original)}
             />
-          </DataGridScrollArea>
+          ) : (
+            <DataGridScrollArea>
+              <DataGridTable
+                footerContent={
+                  filtered.length > 0 ? (
+                    <TotalsRow table={table} rows={filtered} />
+                  ) : undefined
+                }
+              />
+            </DataGridScrollArea>
+          )}
           <Separator />
           <FrameFooter>
             <DataGridPagination

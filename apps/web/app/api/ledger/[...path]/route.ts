@@ -105,7 +105,8 @@ export async function GET(
       case "summary": {
         // 注意：month 为空串时按「全期间」算，与列表的搜索态口径一致
         const month = search.get("month") || undefined
-        const summary = await ledgerSummary(month, person)
+        const status = search.get("status") || undefined
+        const summary = await ledgerSummary(month, person, status)
         return NextResponse.json(
           { ...summary, needBind },
           { headers: NO_STORE }

@@ -226,6 +226,7 @@ export function LedgerView({
         const listPath = nextTab === "contract" ? "contracts" : "invoices"
         const sumQuery = new URLSearchParams()
         if (fetchingFor) sumQuery.set("month", fetchingFor)
+        if (status) sumQuery.set("status", status)
 
         const [listRes, sumRes] = await Promise.all([
           fetch(`/api/ledger/${listPath}?${query.toString()}`),

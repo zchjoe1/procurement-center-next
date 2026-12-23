@@ -205,7 +205,11 @@ export async function ledgerTopSuppliers(
  * ⛔ 必须与列表同口径：传了 month 就只统计该月，不传（搜索态）就是全期间。
  *    老版踩过「表上是 11 月、卡上算全年」的坑，这里是同一个约束。
  */
-export async function ledgerSummary(month: string | undefined, person: string) {
+export async function ledgerSummary(
+  month: string | undefined,
+  person: string,
+  status?: string
+) {
   const p = cleanPerson(person)
   if (!p) {
     return {
@@ -218,7 +222,10 @@ export async function ledgerSummary(month: string | undefined, person: string) {
       topSuppliers: [],
     }
   }
-  const base = month ? { month } : {}
+  const base = {
+    ...(month ? { month } : {}),
+    ...(status ? { statusCode: status } : {}),
+  }
   const contractWhere: Prisma.LedgerContractWhereInput = {
     ...base,
     AND: [contractPersonWhere(p)],

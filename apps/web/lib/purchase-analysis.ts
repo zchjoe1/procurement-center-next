@@ -51,6 +51,8 @@ export type PurchaseGroupRow = {
   name: string
   cents: number
   n: number
+  /** 采购吨数：只累计 unit='吨' 且 qty>0 的发票行，与单价异常口径一致。 */
+  tons?: number
   share: number
 }
 
@@ -261,10 +263,17 @@ async function computePurchaseAnalysis(targetYear?: string) {
 
   /* ---------- 供应商 TOP10 ---------- */
   const supRows = await prisma.$queryRawUnsafe<
-    { name: string; cents: bigint | number; docs: bigint | number }[]
+    {
+      name: string
+      cents: bigint | number
+      docs: bigint | number
+      tons: bigint | number
+    }[]
   >(
     `SELECT supplier AS name, SUM(total_amount_cents) AS cents,
-            COUNT(DISTINCT invoice_no) AS docs
+            COUNT(DISTINCT invoice_no) AS docs,
+            SUM(CASE WHEN TRIM(unit) = '吨' AND CAST(qty AS REAL) > 0
+                     THEN CAST(qty AS REAL) ELSE 0 END) AS tons
        FROM purchase_invoice
       WHERE ${BASE_FILTER} AND ym LIKE ? AND supplier <> ''
       GROUP BY supplier ORDER BY cents DESC`,
@@ -275,6 +284,7 @@ async function computePurchaseAnalysis(targetYear?: string) {
     name: row.name,
     cents: Number(row.cents ?? 0),
     n: Number(row.docs ?? 0),
+    tons: Number(row.tons ?? 0),
     share: supTotal > 0 ? (Number(row.cents ?? 0) / supTotal) * 100 : 0,
   }))
 

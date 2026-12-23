@@ -20,6 +20,8 @@ import {
   FrameTitle,
 } from "@/components/reui/frame"
 import { useTable, type PaginationState } from "@tanstack/react-table"
+
+import { useIsMobile } from "@/hooks/use-mobile"
 import { cn } from "cn"
 import { endOfMonth, format, parseISO } from "date-fns"
 import { type DateRange } from "react-day-picker"
@@ -53,6 +55,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react"
 
 import { createPlanColumns, createSummaryColumns, createTreasuryColumns } from "./columns"
+import { MobileMethodCards } from "./mobile-method-cards"
 import {
   DEFAULT_RANGE_START,
   FINANCE_MONTHS,
@@ -253,6 +256,7 @@ export function TreasuryGridView({
     () => (sourceLines === TREASURY_LINES ? FINANCE_MONTHS : monthsFromLines(sourceLines)),
     [sourceLines]
   )
+  const isMobile = useIsMobile(640)
   const [view, setView] = useState<FinanceView>("actuals")
   const [section, setSection] = useState<FinanceSection>("all")
   const [searchQuery, setSearchQuery] = useState("")
@@ -818,15 +822,28 @@ export function TreasuryGridView({
 
             <Separator />
 
-            <DataGridScrollArea>
-              <DataGridTable footerContent={footerContent} />
-            </DataGridScrollArea>
+            {summaryMode === true && isMobile ? (
+              <MobileMethodCards
+                lines={paginatedRootLines}
+                showShareRing={showShareRing}
+                expandedIds={expandedLineIds}
+                onToggle={toggleLineExpanded}
+                search={search}
+                rootMatches={filteredRootLines.rootMatches}
+              />
+            ) : (
+              <>
+                <DataGridScrollArea>
+                  <DataGridTable footerContent={footerContent} />
+                </DataGridScrollArea>
 
-            <Separator />
+                <Separator />
 
-            <FrameFooter>
-              <DataGridPagination />
-            </FrameFooter>
+                <FrameFooter>
+                  <DataGridPagination />
+                </FrameFooter>
+              </>
+            )}
           </FramePanel>
         </Frame>
       </DataGrid>

@@ -67,6 +67,17 @@ describe("库存全量筛选与排序", () => {
     ).toEqual([4, 3, 2, 1])
   })
 
+  it("到货待检按批号合计 pendingTotal 排序，不按首值 pending", () => {
+    const pending = [
+      row(1, { pending: 84, pendingTotal: 190 }),
+      row(2, { pending: 54, pendingTotal: 108 }),
+      row(3, { pending: 0, pendingTotal: 0 }),
+    ]
+    expect(
+      filterAndSortRows(pending, { sort: "pending", dir: "desc" }).map((r) => r.id)
+    ).toEqual([1, 2, 3])
+  })
+
   it("名称列按中文排序，不按字节序", () => {
     const named = [
       row(1, { name: "铝矾土" }),
@@ -204,5 +215,82 @@ describe("现存量口径：显示含留货、状态同源，缺口仍按常规"
     // 分级必须与库内 status / 预警 / 首页一致（常规 qtyKg=4.0, safety=3 → watch），
     // 不用含留货 qtyTotalKg 重算，否则库存页五档与预警/首页不对账。
     expect(target.status).toBe("watch")
+  })
+})
+
+describe("四卡汇总随筛选联动", () => {
+  beforeEach(() => {
+    findManyItem.mockReset().mockResolvedValue([
+      {
+        id: "1",
+        code: "C1",
+        name: "甲料",
+        spec: "粉",
+        model: "",
+        unit: "吨",
+        category: "铁合金",
+        categoryCode: "1401",
+        qtyKg: 1000,
+        qtyTotalKg: 1000,
+        safetyKg: 500,
+        gapKg: 0,
+        batchKg: 0,
+        outQtyKg: 0,
+        outPrevMonthKg: 0,
+        status: "ok",
+        updatedAt: "2026-12-01",
+      },
+      {
+        id: "2",
+        code: "C2",
+        name: "乙料",
+        spec: "粉",
+        model: "",
+        unit: "吨",
+        category: "矿石",
+        categoryCode: "1501",
+        qtyKg: 2000,
+        qtyTotalKg: 2000,
+        safetyKg: 400,
+        gapKg: 100,
+        batchKg: 0,
+        outQtyKg: 0,
+        outPrevMonthKg: 0,
+        status: "low",
+        updatedAt: "2026-12-01",
+      },
+    ])
+    findManyDay.mockReset().mockResolvedValue([
+      { snapDate: "2026-12-22", qtyTotalKg: 10000 },
+    ])
+    bridgeGetMock.mockReset().mockResolvedValue({ rows: [] })
+    invalidateInventory("raw")
+  })
+
+  it("无筛选时保留全量汇总与快照字段", async () => {
+    const result = await getInventoryRows("raw", 1, 50)
+    expect(result.total).toBe(2)
+    expect(result.summary.stockQty).toBe(3)
+    expect(result.summary.lowCount).toBe(1)
+    expect(result.summary.stockDelta).toBe(-7)
+    expect(result.summary.stockTrend).toEqual([10])
+  })
+
+  it("按分类/状态筛选时四卡按筛选行重算，快照级字段留空", async () => {
+    const byCat = await getInventoryRows("raw", 1, 50, { category: "矿石" })
+    expect(byCat.total).toBe(1)
+    expect(byCat.summary.stockQty).toBe(2)
+    expect(byCat.summary.safetyQty).toBe(0.4)
+    expect(byCat.summary.gapTotal).toBe(0.1)
+    expect(byCat.summary.lowCount).toBe(1)
+    expect(byCat.summary.stockDelta).toBe(0)
+    expect(byCat.summary.stockBaseDate).toBeNull()
+    expect(byCat.summary.stockTrend).toEqual([])
+    expect(byCat.categories).toEqual(["矿石", "铁合金"])
+
+    const byStatus = await getInventoryRows("raw", 1, 50, { status: "low" })
+    expect(byStatus.summary.stockQty).toBe(2)
+    expect(byStatus.summary.lowCount).toBe(1)
+    expect(byStatus.summary.stockTrend).toEqual([])
   })
 })

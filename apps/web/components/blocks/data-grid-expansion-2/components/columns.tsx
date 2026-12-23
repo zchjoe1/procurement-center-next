@@ -391,7 +391,7 @@ function FinancePlanMatchIndicator({
  * 占比圆环：仅供汇总模式的首列，填充比例 = 该行构成占比（0-100）。
  * 占比是结构量不是好坏指标，统一用主色，不上红黄绿；复用模板原 SVG 结构。
  */
-function ShareRing({ share, label }: { share: number | null; label: string }) {
+export function ShareRing({ share, label }: { share: number | null; label: string }) {
   const value = share ?? 0
   const radius = 8
   const circumference = 2 * Math.PI * radius

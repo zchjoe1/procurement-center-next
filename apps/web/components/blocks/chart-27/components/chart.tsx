@@ -281,23 +281,23 @@ export function Chart({
       className={`@container/c27 w-full max-w-none min-w-0${data ? " self-start" : ""}`}
     >
       <FrameHeader
-        className={`flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2${
+        className={`flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2 max-sm:gap-x-2${
           compactHeader ? " max-sm:gap-x-1" : ""
         }`}
       >
-        {/* The basis wraps the toolbar below the title before the subtitle
-            would truncate. */}
+        {/* 手机端 (<sm) 标题缩短并去 basis-60，为工具条让出同行空间；桌面保持原版。 */}
         <div
-          className={`flex min-w-0 flex-1 basis-60 items-center gap-3${
-            compactHeader ? " max-sm:basis-auto max-sm:gap-2" : ""
-          }`}
+          className="flex min-w-0 flex-1 basis-60 items-center gap-3 max-sm:basis-auto max-sm:gap-2"
         >
           <IconTile variant="frame" aria-hidden="true">
             {UI_ICONS.globe}
           </IconTile>
           <div className="flex min-w-0 flex-col gap-px">
             <FrameTitle role="heading" aria-level={3} className="truncate">
-              {amountColumns ? "采购品类计划构成" : "采购品类构成"}
+              <span className="sm:hidden">品类</span>
+              <span className="hidden sm:inline">
+                {amountColumns ? "采购品类计划构成" : "采购品类构成"}
+              </span>
             </FrameTitle>
           </div>
         </div>

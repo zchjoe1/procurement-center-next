@@ -17,9 +17,12 @@ export function summaryToTiles(summary: InventorySummary): InventoryTilesStub {
   const cover = summary.safetyQty > 0 ? summary.stockQty / summary.safetyQty : 0
   // 较昨日：复用首页 inventoryDayTotal 快照（含留货口径）。0 表示无快照/持平。
   const stockDeltaLead =
-    summary.stockDelta === 0
-      ? "持平"
-      : `${summary.stockDelta > 0 ? "+" : "-"}${fmt(Math.abs(summary.stockDelta))} 吨`
+    summary.stockDelta !== 0
+      ? `${summary.stockDelta > 0 ? "+" : "-"}${fmt(Math.abs(summary.stockDelta))} 吨`
+      : // 没有快照（含分类筛选后的无快照口径）不拿「持平」冒充真数。
+        summary.stockBaseDate === null
+        ? "—"
+        : "持平"
 
   const stock: InventoryTileStub = {
     ...base.stock,

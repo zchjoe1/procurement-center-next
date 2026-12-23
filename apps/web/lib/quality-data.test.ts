@@ -52,6 +52,7 @@ describe("桥检测数据口径（老项目解析规则）", () => {
     expect(batchKey("A68009D")).toBe("A68009")
     expect(batchKey("A68009F1")).toBe("A68009")
     expect(isExternalBatch("A67014S")).toBe(true)
+    expect(isExternalBatch("A67002SN1")).toBe(true) // 派批归一后根为 A67002S
     expect(isExternalBatch("1016D")).toBe(false)
     expect(cleanLimsValue("2026-11-27&nbsp;2026-11-27")).toBe("2026-11-27")
     expect(verdictOfResult("合格&nbsp;合格")).toBe("合格")

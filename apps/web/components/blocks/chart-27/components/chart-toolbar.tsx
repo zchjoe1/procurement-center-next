@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react"
 
+import { useIsMobile } from "@/hooks/use-mobile"
+
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import {
@@ -14,6 +16,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+} from "@/components/ui/select"
 import { Toggle } from "@/components/ui/toggle"
 import {
   ToggleGroup,
@@ -73,37 +82,60 @@ export function ChartToolbar({
   /** 计划模式把「对比上期」换成「对比实际」，避免沿用采购口径文案。 */
   compareLabel?: string
 }) {
+  const isMobile = useIsMobile(640)
   const ranges = periods ?? RANGES
   const active = period ?? view.range
+  const choosePeriod = (value: string | null | undefined) => {
+    const next = ranges.find((range) => range.value === value)
+    if (!next) return
+    if (onPeriodChange) onPeriodChange(next.value)
+    else onViewChange({ range: next.value as RangeKey })
+  }
   return (
     <div
       className={`flex flex-wrap items-center gap-2${compact ? " max-sm:min-[360px]:flex-nowrap max-sm:min-[360px]:shrink-0" : ""}`}
     >
-      {/* Re-clicking the pressed item sends an empty array; the guard keeps
-          a range selected. */}
-      <ToggleGroup
-        multiple={false}
-        value={[active]}
-        onValueChange={(value: string[]) => {
-          const next = ranges.find((range) => range.value === value[0])
-          if (!next) return
-          if (onPeriodChange) onPeriodChange(next.value)
-          else onViewChange({ range: next.value as RangeKey })
-        }}
-        variant="outline"
-        spacing={0}
-        aria-label="期间"
-      >
-        {ranges.map((range) => (
-          <ToggleGroupItem
-            key={range.value}
-            value={range.value}
-            className={PRESSED_LIFT}
+      {/* 手机端（<sm）月份选择收成下拉框，避免三枚按钮把工具条撑宽；桌面保持平铺按钮。 */}
+      {isMobile ? (
+        <Select value={active} onValueChange={choosePeriod}>
+          <SelectTrigger
+            aria-label="期间"
+            className="h-7 min-w-24 text-xs"
           >
-            <span className={CAP_BOX}>{range.label}</span>
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+            <span>{ranges.find((range) => range.value === active)?.label ?? active}</span>
+          </SelectTrigger>
+          <SelectContent align="start" alignItemWithTrigger={false}>
+            <SelectGroup>
+              {ranges.map((range) => (
+                <SelectItem key={range.value} value={range.value}>
+                  {range.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      ) : (
+        /* Re-clicking the pressed item sends an empty array; the guard keeps
+            a range selected. */
+        <ToggleGroup
+          multiple={false}
+          value={[active]}
+          onValueChange={(value: string[]) => choosePeriod(value[0])}
+          variant="outline"
+          spacing={0}
+          aria-label="期间"
+        >
+          {ranges.map((range) => (
+            <ToggleGroupItem
+              key={range.value}
+              value={range.value}
+              className={PRESSED_LIFT}
+            >
+              <span className={CAP_BOX}>{range.label}</span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      )}
       {/* Versions carry no previous period, so a drill holds it off. */}
       <Toggle
         variant="outline"
