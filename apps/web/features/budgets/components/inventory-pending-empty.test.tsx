@@ -49,7 +49,7 @@ describe("到货待检单元格空值口径", () => {
       pendingText: "5、5",
       lot: "A66201、A66205",
     })
-    expect(screen.getByText("10")).toBeTruthy()
+    expect(screen.getByText("10 吨")).toBeTruthy()
     expect(screen.queryByText("5、5")).toBeNull()
     expect(screen.queryByText("—")).toBeNull()
   })
@@ -62,6 +62,6 @@ describe("到货待检单元格空值口径", () => {
       pendingText: "35",
       lot: "A66210",
     })
-    expect(screen.getByText("35")).toBeTruthy()
+    expect(screen.getByText("35 吨")).toBeTruthy()
   })
 })

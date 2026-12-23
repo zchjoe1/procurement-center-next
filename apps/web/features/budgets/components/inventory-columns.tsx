@@ -21,17 +21,23 @@ export type Column = ColumnDef<DataGridFeatures, GridRow>
 const COUNT = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 1 })
 const tons = (value: number) => `${COUNT.format(value)} 吨`
 
+/**
+ * 两个库存页（材料 / 产品）共用一套列宽：固定列一律 112px，只让 name
+ * 作为唯一 autoSize 列吸收余量。1920 下收窄过宽的名称列（850→722 /
+ * 946→834）、给中间数值与状态列留足呼吸；不加 maxSize，末列仍贴齐右缘。
+ * 代价：1133 横屏固定列总宽增加，横滑由 137/41 增至 265/153px。
+ */
 export const INVENTORY_SIZES = {
   name: 200,
-  spec: 140,
-  lot: 120,
-  qty: 96,
-  safety: 96,
-  pending: 96,
-  outQty: 96,
-  gap: 96,
-  batch: 96,
-  status: 96,
+  spec: 112,
+  lot: 112,
+  qty: 112,
+  safety: 112,
+  pending: 112,
+  outQty: 112,
+  gap: 112,
+  batch: 112,
+  status: 112,
 }
 
 type HeaderColumn = TanStackColumn<DataGridFeatures, GridRow, unknown>
@@ -40,6 +46,15 @@ type HeaderColumn = TanStackColumn<DataGridFeatures, GridRow, unknown>
 function EndTitle({ column }: { column: HeaderColumn }) {
   return (
     <div className="-me-2 flex min-w-0 flex-1 justify-end">
+      <DataGridColumnHeader column={column} />
+    </div>
+  )
+}
+
+/** 状态列表头：标题与排序箭头整体居中，与居中的 Badge 同一条中轴。 */
+function CenterTitle({ column }: { column: HeaderColumn }) {
+  return (
+    <div className="-me-2 flex min-w-0 flex-1 justify-center">
       <DataGridColumnHeader column={column} />
     </div>
   )
@@ -240,27 +255,15 @@ export function inventoryColumns(
       const inv = row.original.inv
       if (!inv) return null
       // 到货待检数量 = 该物料所有有效批号净额之和（加总单值），不用「、」拼接。
-      // 0 值仍显「—」（不显示「0 吨」）。版型/对齐/tabular-nums 不变。
-      if (!inv.pendingTotal) {
-        return (
-          <div className="flex h-full w-full items-center justify-end text-sm tabular-nums text-muted-foreground">
-            —
-          </div>
-        )
-      }
-      return (
-        <div className="flex h-full w-full items-center justify-end text-sm tabular-nums">
-          <strong className="font-medium text-foreground">
-            {COUNT.format(inv.pendingTotal)}
-          </strong>
-        </div>
-      )
+      // 与其他数值列同走 figure()：带「吨」、0 值弱化成「—」。
+      return figure(inv.pendingTotal ?? 0)
     },
     sortDescFirst: false,
     size: INVENTORY_SIZES.pending,
     meta: { headerTitle: "到货待检", headerClassName: "text-end", cellClassName: "text-end" },
   },
   {
+    accessorFn: (row) => row.inv?.lot ?? "",
     id: "lot",
     header: ({ column }) => (
       <div className="-ms-px flex min-w-0 flex-1">
@@ -293,15 +296,17 @@ export function inventoryColumns(
     id: "status",
     // 照质量明细表：走 DataGridColumnHeader 才有排序菜单与 hover 高光
     // （纯字符串 header 会退化成无按钮的 th）。箭头保留——排序走服务端。
-    header: ({ column }) => <DataGridColumnHeader column={column} />,
+    header: CenterTitle,
     cell: ({ row }) => {
       const status = row.original.inv?.status
       if (!status) return null
       const s = STATUS[status]
       return (
-        <Badge variant={s.variant} className="tabular-nums">
-          {s.label}
-        </Badge>
+        <div className="flex h-full w-full items-center justify-center">
+          <Badge variant={s.variant} className="tabular-nums">
+            {s.label}
+          </Badge>
+        </div>
       )
     },
     enableSorting: true,

@@ -28,7 +28,7 @@ const STATUS: Record<
   { label: string; variant: NonNullable<BadgeProps["variant"]> }
 > = {
   out: { label: "缺货", variant: "destructive-light" },
-  low: { label: "不足", variant: "warning-light" },
+  low: { label: "低于安全", variant: "destructive-light" },
   warn: { label: "接近安全", variant: "warning-light" },
   watch: { label: "偏低关注", variant: "info-light" },
   ok: { label: "充足", variant: "success-light" },
@@ -44,8 +44,10 @@ const valueText = (value: number) => (shownZero(value) ? "—" : tons(value))
 const valueColor = (status: InvFields["status"]) =>
   status === "out"
     ? "text-destructive"
-    : status === "low" || status === "warn"
-      ? "text-warning-foreground"
+    : status === "low"
+      ? "text-destructive"
+      : status === "warn"
+        ? "text-warning-foreground"
       : "text-foreground"
 
 // chart-39 的阶段条：按现存/安全百分比点亮，四舍五入、封顶 100%。
@@ -56,7 +58,7 @@ function asInventoryLine(line: InventoryLineLike) {
   return {
     id: line.id,
     name: line.name,
-    spec: line.inv?.spec || "—",
+    spec: line.inv?.spec || "",
     category: line.inv?.category || "—",
     code: line.inv?.code || "—",
     qty: line.inv?.qty ?? 0,
@@ -88,6 +90,11 @@ export function MobileInventoryCards({
             : 0
         const lit = Math.min(SEGMENTS, Math.round((pct / 100) * SEGMENTS))
 
+        // 无 spec 的原材料不拼空「· —」，副标题只列有值的字段。
+        const subtitle = [item.category, item.code, item.spec]
+          .filter(Boolean)
+          .join(" · ")
+
         return (
           <Card key={item.id} size="sm" className="w-full">
             <CardHeader>
@@ -98,7 +105,7 @@ export function MobileInventoryCards({
                 {item.name}
               </CardTitle>
               <CardDescription className="truncate">
-                {item.category} · {item.code} · {item.spec}
+                {subtitle}
               </CardDescription>
               <CardAction>
                 <Badge variant={status.variant} className="shrink-0">
