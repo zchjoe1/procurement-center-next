@@ -190,12 +190,6 @@ const PAGER_AWAIT_WHOLE = "[&:not(:has(>[data-pager-end]))]:invisible"
 /** The marker PAGER_AWAIT_WHOLE waits for. Not rendered, so it takes no gap. */
 const PAGER_END = <span data-pager-end hidden />
 
-// The range buttons sit at the toolbar's right edge, placed by their own
-// width, and stepped left 28px as Next Range landed (20x CPU at 1920px,
-// 2026-11-17). They show once their marker is in the document, as the pager
-// does.
-const RANGE_AWAIT_WHOLE = "[&:not(:has(>[data-range-end]))]:invisible"
-
 export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
   const mounted = useMounted()
   const router = useRouter()
@@ -626,7 +620,7 @@ export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
                     className="size-1 shrink-0 rounded-full bg-gray-500"
                     aria-hidden="true"
                   />
-                  <span>期末现金</span>
+                  <span>检测记录</span>
                 </span>
               </FrameDescription>
             </div>
@@ -719,35 +713,35 @@ export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
                   ) : null}
                 </InputGroup>
 
-                <Select
-                  value={section}
-                  onValueChange={(value) => {
-                    setSection(value as FinanceSection)
-                    resetPagination()
-                  }}
-                  items={SECTION_OPTIONS}
-                >
-                  <SelectTrigger className="w-[168px]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {SECTION_OPTIONS.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                {/* 财务分类下拉是演示块遗留，真实检测数据模式下不显示。 */}
+                {!data?.available ? (
+                  <Select
+                    value={section}
+                    onValueChange={(value) => {
+                      setSection(value as FinanceSection)
+                      resetPagination()
+                    }}
+                    items={SECTION_OPTIONS}
+                  >
+                    <SelectTrigger className="w-[168px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {SECTION_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                ) : null}
               </div>
 
-              <div
-                className={cn(
-                  "flex flex-wrap items-center gap-2",
-                  RANGE_AWAIT_WHOLE
-                )}
-              >
+              {/* 财务月份窗口写死在 2026-06~10，与真实检测日期无关，真实模式下不显示。 */}
+              {!data?.available ? (
+                <div className="flex flex-wrap items-center gap-2">
                 <ButtonGroup>
                   <Button
                     type="button"
@@ -826,13 +820,13 @@ export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
                     Clear
                   </Button>
                 ) : null}
-                <span data-range-end hidden />
-              </div>
+                </div>
+              ) : null}
             </div>
 
             <Separator />
 
-            <p className="text-muted-foreground px-(--frame-panel-header-px) pt-2 text-xs sm:hidden">
+            <p className="text-muted-foreground px-(--frame-panel-header-px) pt-2 text-xs md:hidden">
               左右滑动查看全部列
             </p>
             <DataGridScrollArea>

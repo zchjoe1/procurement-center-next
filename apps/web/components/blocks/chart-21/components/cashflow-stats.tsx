@@ -101,11 +101,15 @@ export function StatStrip({
         label="批次净变化"
         value={formatBatches(stats.net)}
         badge={
-          <TrendBadge
-            label={formatBatches(stats.netDelta)}
-            rising={stats.netDelta >= 0}
-            good={stats.netDelta >= 0}
-          />
+          stats.priorNet === 0 ? (
+            <Badge variant="outline">—</Badge>
+          ) : (
+            <TrendBadge
+              label={formatBatches(stats.netDelta)}
+              rising={stats.netDelta >= 0}
+              good={stats.netDelta >= 0}
+            />
+          )
         }
         meta={`${formatBatches(stats.priorNet)} ${range.prior}`}
       />
@@ -190,8 +194,12 @@ function Side({
   /** 批次数 = 批；不合格原因按失败项计数 = 项。 */
   unit?: "批" | "项"
 }) {
-  const total = lines.reduce((sum, line) => sum + line.amount, 0)
-  const shares = sharesOf(lines.map((line) => line.amount / total))
+  // 合格率栏行尾展示的是各类别总批数（batches），合计与色带按同一口径，
+  // 否则顶部合计是合格批之和、行尾之和是总批数，两者对不上。
+  const metricOf = (line: BreakdownLine) =>
+    byRate ? (line.batches ?? line.amount) : line.amount
+  const total = lines.reduce((sum, line) => sum + metricOf(line), 0)
+  const shares = sharesOf(lines.map((line) => metricOf(line) / total))
   return (
     <section aria-label={title} className="flex min-w-0 flex-col gap-3">
       <span className="flex h-5 items-center justify-between gap-3 text-sm">
@@ -206,7 +214,7 @@ function Side({
           <span
             key={line.key}
             className={cn("basis-0 rounded-full", shades[index])}
-            style={{ flexGrow: line.amount }}
+            style={{ flexGrow: metricOf(line) }}
           />
         ))}
       </span>

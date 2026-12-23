@@ -51,8 +51,28 @@ export function StandardsHealthBar({ summary }: { summary: LedgerSummary }) {
     <Frame dense className="w-full">
       <FramePanel>
         <div className="flex flex-col items-stretch sm:flex-row">
+          {/* 手机端：一行双指标，避免两栏堆叠后「物资大类 2」与「材料类别」粘连 */}
+          <div className="grid grid-cols-[1fr_1px_1fr] items-center gap-x-3 border-b border-border pb-2.5 sm:hidden">
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="text-muted-foreground text-xs">物资大类</span>
+              <span className="text-foreground text-2xl font-semibold tabular-nums">
+                {summary.categoryCount.toLocaleString("zh-CN")}
+              </span>
+            </div>
+            <div className="h-9 w-px bg-border" />
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="text-muted-foreground text-xs">材料类别</span>
+              <div>
+                <span className="text-foreground text-2xl font-semibold tabular-nums">
+                  {summary.subcategoryCount.toLocaleString("zh-CN")}
+                </span>{" "}
+                <span className="text-muted-foreground text-xs">个类别</span>
+              </div>
+            </div>
+          </div>
+
           {/* 左侧：物资大类数（焊条/药芯焊丝），四卡未展示此口径 */}
-          <div className="flex shrink-0 flex-col justify-center sm:basis-1/3 sm:pe-6">
+          <div className="hidden shrink-0 flex-col justify-center sm:flex sm:basis-1/3 sm:pe-6">
             <span className="text-muted-foreground text-xs">物资大类</span>
             <span className="text-foreground mt-1 text-2xl font-semibold tabular-nums">
               {summary.categoryCount.toLocaleString("zh-CN")}
@@ -67,7 +87,7 @@ export function StandardsHealthBar({ summary }: { summary: LedgerSummary }) {
           {/* 右侧：类别数 + 类别分布条 + 图例。
               顶部小标签与左侧「覆盖物料」对齐，避免宽屏下两栏错位。 */}
           <div className="flex flex-1 flex-col justify-center gap-2 sm:ps-6">
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="hidden min-w-0 flex-col gap-1 sm:flex">
               <span className="text-muted-foreground text-xs">材料类别</span>
               <div>
                 <span className="text-foreground text-xl font-semibold tabular-nums">
@@ -93,7 +113,7 @@ export function StandardsHealthBar({ summary }: { summary: LedgerSummary }) {
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+            <div className="grid grid-cols-3 items-center gap-x-3 gap-y-1.5 text-xs sm:flex sm:flex-wrap sm:gap-x-5">
               {segments.map((s) => (
                 <div
                   key={s.label}
