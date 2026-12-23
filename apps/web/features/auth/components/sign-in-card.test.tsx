@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { HOME_PATH } from "../lib/auth-service"
@@ -205,5 +206,11 @@ describe("SignInCard", () => {
     const error = await screen.findByRole("alert")
     expect(error).toHaveTextContent("网络错误，请稍后重试")
     expect(push).not.toHaveBeenCalled()
+  })
+
+  it("水合前的服务端 HTML 用 POST 提交且按钮禁用，密码不会拼进 URL", () => {
+    const html = renderToStaticMarkup(<SignInCard />)
+    expect(html).toContain('method="post"')
+    expect(html).toMatch(/<button(?=[^>]*type="submit")(?=[^>]*disabled)[^>]*>/)
   })
 })

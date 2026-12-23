@@ -63,6 +63,11 @@ export type Scheduler = {
   runJob: (job: Job) => Promise<void>
   /** 页面重新启用一个已停任务时重新排程；已在计时中的任务不重复排。 */
   scheduleJob: (name: string) => boolean
+  /**
+   * 系统设置页「立即运行」：手动补跑一次并照常写 job_state。
+   * 同一任务正在跑时直接返回 running（不并发、不叠着打外部桥）。
+   */
+  runNow: (name: string) => Promise<JobResult & { running?: boolean; notFound?: boolean }>
 }
 
 function envInt(name: string, fallback: number) {
@@ -89,8 +94,10 @@ export function createScheduler(
   // 时间常量在 run 期按环境现读，不放模块顶层。
   const slowWarnMs = options.slowWarnMs ?? envInt("SCHEDULER_SLOW_WARN_MS", 30 * 60 * 1000)
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
+  // 正在执行的任务名：定时轮次与手动补跑共用这把锁，同一任务不叠着跑。
+  const running = new Set<string>()
 
-  async function runJob(job: Job) {
+  async function runJobInner(job: Job): Promise<JobResult> {
     const started = Date.now()
     const shadowed = Boolean(options.shadow || job.shadow)
     let ok = false
@@ -137,6 +144,33 @@ export function createScheduler(
     if (!shadowed && elapsedMs >= slowWarnMs) {
       log(`[scheduler] ${job.name} 耗时 ${elapsedMs}ms，超过慢任务阈值 ${slowWarnMs}ms`)
     }
+    return { ok, message }
+  }
+
+  async function runJobLocked(job: Job): Promise<JobResult> {
+    if (running.has(job.name)) {
+      log(`[scheduler] ${job.name} 上一轮仍在运行，跳过本次`)
+      return { ok: false, message: "上一轮仍在运行，跳过本次" }
+    }
+    running.add(job.name)
+    try {
+      return await runJobInner(job)
+    } finally {
+      running.delete(job.name)
+    }
+  }
+
+  async function runJob(job: Job): Promise<void> {
+    await runJobLocked(job)
+  }
+
+  async function runNow(name: string) {
+    const job = jobs.find((item) => item.name === name)
+    if (!job) return { ok: false, message: `未知任务：${name}`, notFound: true }
+    if (running.has(name)) {
+      return { ok: false, message: "该任务正在运行，稍后再试", running: true }
+    }
+    return runJobLocked(job)
   }
 
   /** 下一轮的延迟与是否继续：页面停用 → 本轮结束后停；覆盖间隔 → 立即生效。 */
@@ -223,7 +257,7 @@ export function createScheduler(
     timers.clear()
   }
 
-  return { start, stop, runJob, scheduleJob }
+  return { start, stop, runJob, scheduleJob, runNow }
 }
 
 /** 生产状态存储。upsert 的 runs 自增由数据库做，避免读改写丢计数。 */

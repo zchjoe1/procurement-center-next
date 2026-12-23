@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SignUp } from "./sign-up"
@@ -103,5 +104,11 @@ describe("注册表单", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("用户名已存在")
     expect(screen.queryByRole("status")).toBeNull()
+  })
+
+  it("水合前的服务端 HTML 用 POST 提交且按钮禁用，密码不会拼进 URL", () => {
+    const html = renderToStaticMarkup(<SignUp />)
+    expect(html).toContain('method="post"')
+    expect(html).toMatch(/<button(?=[^>]*type="submit")(?=[^>]*disabled)[^>]*>/)
   })
 })

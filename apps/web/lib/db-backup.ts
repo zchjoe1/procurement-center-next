@@ -92,6 +92,63 @@ export type DbBackupOptions = {
   now?: Date
 }
 
+export type DbBackupFile = { name: string; size: number; mtimeMs: number }
+
+export type DbBackupListing = {
+  dir: string
+  keepDays: number
+  count: number
+  totalBytes: number
+  files: DbBackupFile[]
+}
+
+/** 备份目录：env BACKUP_DIR 优先，否则与库同目录的 db-backups/。 */
+export function resolveBackupDir(
+  env: Record<string, string | undefined> = process.env,
+  dbPath: string = resolveDbPath(env)
+): string {
+  return env.BACKUP_DIR ?? path.join(path.dirname(dbPath), "db-backups")
+}
+
+/** 保留天数：env BACKUP_KEEP_DAYS 优先，默认 3，下限 MIN_KEEP。 */
+export function resolveKeepDays(
+  env: Record<string, string | undefined> = process.env
+): number {
+  const envKeep = Number(env.BACKUP_KEEP_DAYS)
+  return Math.max(
+    MIN_KEEP,
+    Math.floor(Number.isFinite(envKeep) && envKeep > 0 ? envKeep : 3)
+  )
+}
+
+/**
+ * 备份清单（系统设置页「数据备份」板块用）：份数、总占用、每份大小与时间。
+ * 只读目录，不碰库；目录不存在返回空清单。
+ */
+export function listBackupListing(
+  options: DbBackupOptions = {}
+): DbBackupListing {
+  const dbPath = options.dbPath ?? resolveDbPath()
+  const dir = options.backupDir ?? resolveBackupDir(process.env, dbPath)
+  const keepDays = Math.max(MIN_KEEP, Math.floor(options.keepDays ?? resolveKeepDays()))
+  const files: DbBackupFile[] = []
+  for (const name of listBackups(dir)) {
+    try {
+      const stat = fs.statSync(path.join(dir, name))
+      files.push({ name, size: stat.size, mtimeMs: stat.mtimeMs })
+    } catch {
+      // 列目录与 stat 之间被清理掉的文件直接跳过
+    }
+  }
+  return {
+    dir,
+    keepDays,
+    count: files.length,
+    totalBytes: files.reduce((sum, file) => sum + file.size, 0),
+    files,
+  }
+}
+
 export type DbBackupResult = {
   ok: boolean
   message: string
@@ -146,15 +203,8 @@ export async function runDbBackup(options: DbBackupOptions = {}): Promise<DbBack
   if (!fs.existsSync(dbPath)) {
     return { ok: false, message: `数据库不存在：${dbPath}` }
   }
-  const envKeep = Number(process.env.BACKUP_KEEP_DAYS)
-  const keepDays = Math.max(
-    MIN_KEEP,
-    Math.floor(options.keepDays ?? (Number.isFinite(envKeep) && envKeep > 0 ? envKeep : 3))
-  )
-  const backupDir =
-    options.backupDir ??
-    process.env.BACKUP_DIR ??
-    path.join(path.dirname(dbPath), "db-backups")
+  const keepDays = Math.max(MIN_KEEP, Math.floor(options.keepDays ?? resolveKeepDays()))
+  const backupDir = options.backupDir ?? resolveBackupDir(process.env, dbPath)
   const name = `app-${backupStamp(now)}.db`
   const target = path.join(backupDir, name)
 
