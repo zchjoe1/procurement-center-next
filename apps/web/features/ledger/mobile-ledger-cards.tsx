@@ -51,11 +51,11 @@ export function MobileLedgerCards({
   emptyMessage?: ReactNode
 }) {
   if (rows.length === 0) {
-    return <div className="px-(--frame-panel-header-px) py-4">{emptyMessage}</div>
+    return <div className="py-4">{emptyMessage}</div>
   }
 
   return (
-    <div className="flex flex-col gap-3 px-(--frame-panel-header-px) py-3">
+    <div className="flex flex-col gap-3 py-3">
       {rows.map((row) => {
         const isContract = tab === "contract"
         const c = isContract ? (row as ContractRow) : null

@@ -106,13 +106,13 @@ function StandardCards({
   onOpen: (id: string) => void
 }) {
   return (
-    <div className="flex flex-col gap-2.5 p-2.5">
+    <div className="flex flex-col gap-2.5 py-2.5">
       {rows.map((row) => (
         <button
           key={row.id}
           type="button"
           onClick={() => onOpen(row.id)}
-          className="group flex w-full flex-col gap-2.5 rounded-xl border border-border bg-card p-3 text-left shadow-sm ring-0 transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="group flex w-full flex-col gap-2.5 rounded-xl bg-card p-3 text-left ring-1 ring-foreground/10 transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <div className="flex min-w-0 items-start gap-2.5">
             <span

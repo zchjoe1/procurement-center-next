@@ -780,7 +780,7 @@ export function AuditGridView({
               <div
                 className={
                   showCards
-                    ? "grid grid-cols-1 gap-2.5 p-2.5 lg:grid-cols-3 lg:gap-3 lg:p-3"
+                    ? "grid grid-cols-1 gap-2.5 py-2.5 lg:grid-cols-3 lg:gap-3 lg:p-3"
                     : "flex flex-col"
                 }
               >
