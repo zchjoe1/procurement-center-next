@@ -5,7 +5,7 @@
  * Tiles, chart and agent ranking all derive during render from the hourly rows in data.tsx.
  * Customize: swap the rows in data.tsx; filter rules live in selectCallRecords.
  */
-import { useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { Badge, type BadgeProps } from "@/components/reui/badge"
 import {
   Frame,
@@ -134,9 +134,11 @@ export interface AgentRow {
   calls: number
   share: number
   barPercent: number
+  /** 供应商采购吨数（unit='吨' 的 qty 之和），供「数量」指标使用。 */
+  tons?: number
 }
 
-type AgentMetricFilter = "calls" | "share"
+type AgentMetricFilter = "calls" | "share" | "count"
 
 type IntegrationId =
   "openai" | "slack" | "voice-gateway" | "google-meet" | "zoom"
@@ -200,6 +202,7 @@ const agentById = new Map(callAgents.map((agent) => [agent.id, agent]))
 const agentMetricFilters: { value: AgentMetricFilter; label: string }[] = [
   { value: "calls", label: "金额" },
   { value: "share", label: "占比" },
+  { value: "count", label: "数量" },
 ]
 
 const agentTones: Record<
@@ -304,7 +307,7 @@ const initialIntegrationStatus: Record<IntegrationId, IntegrationStatus> = {
 }
 
 function isAgentMetricFilter(value: string | null): value is AgentMetricFilter {
-  return value === "calls" || value === "share"
+  return value === "calls" || value === "share" || value === "count"
 }
 
 function isConnected(status: IntegrationStatus) {
@@ -932,6 +935,10 @@ function OverviewChart({
 
 function AgentsPanel({ rows }: { rows: AgentRow[] }) {
   const [agentMetric, setAgentMetric] = useState<AgentMetricFilter>("calls")
+  const maxTons = useMemo(
+    () => Math.max(...rows.map((row) => row.tons ?? 0), 0),
+    [rows]
+  )
 
   return (
     <Frame stacked className="min-h-full w-full overflow-hidden">
@@ -975,13 +982,25 @@ function AgentsPanel({ rows }: { rows: AgentRow[] }) {
             // Share is of all calls in view; the bar is scaled to the top agent.
             const value =
               agentMetric === "calls"
-                ? countFormat.format(row.calls)
-                : `${Math.round(row.share)}%`
+                ? row.calls
+                  ? `${countFormat.format(row.calls)} 万元`
+                  : "—"
+                : agentMetric === "count"
+                  ? row.tons
+                    ? `${countFormat.format(row.tons)} 吨`
+                    : "—"
+                  : `${Math.round(row.share)}%`
+            const barPercent =
+              agentMetric === "count"
+                ? maxTons > 0
+                  ? ((row.tons ?? 0) / maxTons) * 100
+                  : 0
+                : row.barPercent
 
             return (
               <div
                 key={row.agent.id}
-                className="grid min-w-0 grid-cols-[minmax(0,1fr)_3.5rem] items-center gap-3"
+                className="grid min-w-0 grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-3"
               >
                 <div className="bg-muted relative h-8 min-w-0 overflow-hidden rounded-full">
                   <div
@@ -989,7 +1008,7 @@ function AgentsPanel({ rows }: { rows: AgentRow[] }) {
                       "absolute inset-y-0 start-0 rounded-full opacity-20",
                       tone.fill
                     )}
-                    style={{ width: `${row.barPercent}%` }}
+                    style={{ width: `${barPercent}%` }}
                     aria-hidden="true"
                   />
                   <span className="relative z-10 flex h-full min-w-0 items-center gap-2 px-3 text-xs font-medium">
@@ -1247,7 +1266,7 @@ export function Dashboard() {
  * 只导出「Most Called Agents」这一张卡。
  *
  * rows 由调用方传入（采购分析页用供应商数据适配成同样的形状）。
- * ⛔ 没有改 AgentsPanel 的任何一处 className —— 只换 rows。
+ * 只换 rows；指标下拉补「数量」（采购吨数），仅随吨数文案微调右列宽度。
  */
 export function MostCalledAgents({ rows }: { rows: AgentRow[] }) {
   return <AgentsPanel rows={rows} />

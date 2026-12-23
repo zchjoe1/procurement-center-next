@@ -32,12 +32,19 @@ describe("现存量 KPI 副行：较昨日", () => {
     })
   })
 
-  it("无快照（delta=0/baseDate=null）时显示持平", () => {
+  it("无快照（delta=0/baseDate=null）时留「—」，不拿持平冒充真数", () => {
     const stock = summaryToTiles(
       summary({ stockDelta: 0, stockBaseDate: null })
     ).stock
-    expect(stock.delta).toEqual({ lead: "持平", rest: "较昨日" })
+    expect(stock.delta).toEqual({ lead: "—", rest: "较昨日" })
     expect(stock.chartTitle).toBe("现存量（真实库存快照）")
+  })
+
+  it("有基准日且 delta=0 时显示持平", () => {
+    const stock = summaryToTiles(
+      summary({ stockDelta: 0, stockBaseDate: "2026-12-22" })
+    ).stock
+    expect(stock.delta).toEqual({ lead: "持平", rest: "较昨日" })
   })
 })
 

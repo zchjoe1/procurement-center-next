@@ -234,7 +234,7 @@ async function getStockDayDelta(
 /**
  * 现存量近 10 日趋势：同一份 inventoryDayTotal 快照，倒序取最近 10 条后
  * 反转成日期升序，qtyTotalKg ÷1000 转吨；无快照为空数组、base 为 null。
- * 异步查询，只在缓存重建时做一次，翻页/筛选复用同一份 summary。
+ * 异步查询，只在缓存重建时做一次；无筛选时复用，有筛选时四卡不画全量趋势。
  */
 async function getStockTrend(
   kind: "product" | "raw"
@@ -260,7 +260,7 @@ interface CacheEntry {
   fetchedAt: string
 }
 
-/** 四卡汇总：从全量行累加，翻页不影响。老接口没有的字段留 0。 */
+/** 四卡汇总：按传入行累加（无筛选传全量、有筛选传筛选后的行），翻页不影响。 */
 function summarize(rows: InventoryRow[]): InventorySummary {
   return rows.reduce<InventorySummary>(
     (acc, row) => {
@@ -305,13 +305,13 @@ const SORT_FIELDS = {
   status: "status",
 } as const
 
-/** 筛选+排序必须在分页之前，否则「缺货」「搜某物料」只查当前 50 行。 */
-export function filterAndSortRows(
+/** 状态/分类/搜索筛选：四卡汇总与表格行共用，保证口径同源。 */
+export function filterRows(
   rows: InventoryRow[],
   query: InventoryQuery = {}
 ): InventoryRow[] {
   const search = query.search?.trim().toLowerCase()
-  const filtered = rows.filter((row) => {
+  return rows.filter((row) => {
     if (query.status) {
       const allowed = SEGMENTS[query.status] ?? [query.status as InventoryStatus]
       if (!allowed.includes(row.status)) return false
@@ -325,17 +325,25 @@ export function filterAndSortRows(
     }
     return true
   })
+}
 
+/** 排序必须在分页之前，否则「缺货」「搜某物料」只查当前 50 行。 */
+function sortRows(rows: InventoryRow[], query: InventoryQuery = {}): InventoryRow[] {
   const field =
     SORT_FIELDS[(query.sort ?? "name") as keyof typeof SORT_FIELDS] ?? "name"
   // 默认升序；只有显式 dir=desc 才倒序。
   const sign = query.dir === "asc" || query.dir == null ? 1 : -1
-  return [...filtered].sort((a, b) => {
+  return [...rows].sort((a, b) => {
     if (field === "status") {
       return (
         sign *
         (STATUS_IDS.indexOf(a.status) - STATUS_IDS.indexOf(b.status))
       )
+    }
+    // 到货待检列显示的是所有有效批号之和 pendingTotal，排序必须同源，
+    // 不能按拼接串首值 pending 排（否则多批号物料会排在单批号之后）。
+    if (field === "pending") {
+      return sign * ((a.pendingTotal ?? a.pending) - (b.pendingTotal ?? b.pending))
     }
     const left = a[field]
     const right = b[field]
@@ -344,6 +352,13 @@ export function filterAndSortRows(
     }
     return sign * (left - right)
   })
+}
+
+export function filterAndSortRows(
+  rows: InventoryRow[],
+  query: InventoryQuery = {}
+): InventoryRow[] {
+  return sortRows(filterRows(rows, query), query)
 }
 
 const stores: Record<"product" | "raw", CacheEntry | null> = {
@@ -390,10 +405,14 @@ export async function getInventoryRows(
     }
     stores[kind] = cached
   }
-  const selected = filterAndSortRows(cached.rows, query)
+  const filtered = filterRows(cached.rows, query)
+  const selected = sortRows(filtered, query)
   const size = Math.max(1, Math.min(200, Math.trunc(pageSize) || 50))
   const pages = Math.max(1, Math.ceil(selected.length / size))
   const current = Math.max(1, Math.min(pages, Math.trunc(page) || 1))
+  // 四卡跟表格同源：分类/状态/搜索筛选后按筛选行重算；快照级字段
+  // （较昨日、近 10 日趋势）没有分类维度，summarize 留空不拿全量冒充。
+  const hasFilter = Boolean(query.status || query.category || query.search?.trim())
   return {
     rows: selected.slice((current - 1) * size, current * size),
     total: selected.length,
@@ -401,7 +420,7 @@ export async function getInventoryRows(
     pageSize: size,
     pages,
     categories: cached.categories,
-    summary: cached.summary,
+    summary: hasFilter ? summarize(filtered) : cached.summary,
     updatedAt: cached.updatedAt,
     fetchedAt: cached.fetchedAt,
   }

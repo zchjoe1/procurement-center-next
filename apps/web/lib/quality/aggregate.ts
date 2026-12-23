@@ -56,9 +56,12 @@ export function batchKey(entrustNo: string) {
   return cur
 }
 
-/** 送样编码 S：只剔数字后紧跟 S 的批（老 report-builders-quality.js:72）。 */
+/** 送样编码 S：只剔数字后紧跟 S 的批（老 report-builders-quality.js:72）。
+ *  派批归一并剥 N1/F1 等尾缀后再判一次：A67002SN1 的家族根是 A67002S，
+ *  若只看原始编号会漏过，导致末位 S 的送样批混入 judgedList。 */
 export function isExternalBatch(batch: string) {
-  return /\dS\d*$/.test(String(batch ?? ""))
+  const raw = String(batch ?? "")
+  return /\dS\d*$/.test(raw) || /\dS\d*$/.test(batchKey(raw))
 }
 
 /** 判定归一：不合格优先，多值拼接自然归一（老 quality-rate.js verdictOf）。 */

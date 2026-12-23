@@ -57,6 +57,7 @@ export function toSupplierRows(
     calls: wan(row.cents),
     share: row.share,
     barPercent: top > 0 ? (row.cents / top) * 100 : 0,
+    tons: row.tons ?? 0,
   }))
 }
 
