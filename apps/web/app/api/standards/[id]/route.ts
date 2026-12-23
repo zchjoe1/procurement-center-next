@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { requireAdmin } from "@/lib/require-admin"
+import { requireSession } from "@/lib/require-session"
 
 /** 标准原件目录，与 standards/upload、standards/file 同根。 */
 const DOC_ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads", "standards")
@@ -33,9 +34,11 @@ function writesEnabled(): boolean {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   const { id: raw } = await params
   const id = Number(raw)
 

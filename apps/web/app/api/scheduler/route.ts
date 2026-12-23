@@ -3,8 +3,11 @@ import { NextRequest, NextResponse } from "next/server"
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { requireAdmin } from "@/lib/require-admin"
 import { prisma } from "@/lib/db"
+import { NO_STORE } from "@/lib/http-cache"
 import { getScheduler } from "@/lib/scheduler"
 import { LIST_LIMITS } from "@/lib/query-limits"
+
+const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
 
 /**
  * 后台调度器设置（系统设置页「后台调度」板块）。
@@ -87,47 +90,50 @@ export async function GET(request: NextRequest) {
 
   const rows = await prisma.jobState.findMany({ take: LIST_LIMITS.jobStates })
   const byName = new Map(rows.map((row) => [row.name, row]))
-  return NextResponse.json({
-    ok: true,
-    jobs: JOB_META.map((meta) => {
-      const row = byName.get(meta.name)
-      return {
-        ...meta,
-        intervalMs: row?.intervalMs && row.intervalMs > 0 ? row.intervalMs : meta.defaultIntervalMs,
-        enabled: row?.enabled ?? true,
-        lastAt: row?.lastAt ?? "",
-        lastOkAt: row?.lastOkAt ?? "",
-        status: row?.status ?? "",
-        runs: row?.runs ?? 0,
-        lastMs: row?.lastMs ?? 0,
-        error: row?.error ?? "",
-      }
-    }),
-  })
+  return NextResponse.json(
+    {
+      ok: true,
+      jobs: JOB_META.map((meta) => {
+        const row = byName.get(meta.name)
+        return {
+          ...meta,
+          intervalMs: row?.intervalMs && row.intervalMs > 0 ? row.intervalMs : meta.defaultIntervalMs,
+          enabled: row?.enabled ?? true,
+          lastAt: row?.lastAt ?? "",
+          lastOkAt: row?.lastOkAt ?? "",
+          status: row?.status ?? "",
+          runs: row?.runs ?? 0,
+          lastMs: row?.lastMs ?? 0,
+          error: row?.error ?? "",
+        }
+      }),
+    },
+    { headers: NO_STORE_HEADERS }
+  )
 }
 
 export async function PUT(request: NextRequest) {
   const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
   if (!user) {
-    return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 })
+    return NextResponse.json({ ok: false, error: "未登录" }, { status: 401, headers: NO_STORE_HEADERS })
   }
   if (user.role !== "admin") {
-    return NextResponse.json({ ok: false, error: "仅管理员可修改调度设置" }, { status: 403 })
+    return NextResponse.json({ ok: false, error: "仅管理员可修改调度设置" }, { status: 403, headers: NO_STORE_HEADERS })
   }
 
   let body: { name?: string; intervalMs?: number; enabled?: boolean }
   try {
     body = (await request.json()) as typeof body
   } catch {
-    return NextResponse.json({ ok: false, error: "请求格式错误" }, { status: 400 })
+    return NextResponse.json({ ok: false, error: "请求格式错误" }, { status: 400, headers: NO_STORE_HEADERS })
   }
   const name = String(body.name ?? "")
   const job = JOB_META.find((item) => item.name === name)
   if (!job) {
-    return NextResponse.json({ ok: false, error: "未知任务" }, { status: 400 })
+    return NextResponse.json({ ok: false, error: "未知任务" }, { status: 400, headers: NO_STORE_HEADERS })
   }
   if (body.intervalMs !== undefined && (!Number.isFinite(body.intervalMs) || body.intervalMs < 0 || body.intervalMs > 30 * 24 * 60 * 60 * 1000)) {
-    return NextResponse.json({ ok: false, error: "间隔超出允许范围" }, { status: 400 })
+    return NextResponse.json({ ok: false, error: "间隔超出允许范围" }, { status: 400, headers: NO_STORE_HEADERS })
   }
 
   const patch: { intervalMs?: number; enabled?: boolean } = {}
@@ -156,5 +162,5 @@ export async function PUT(request: NextRequest) {
     rescheduled = scheduler.scheduleJob(name)
   }
 
-  return NextResponse.json({ ok: true, rescheduled })
+  return NextResponse.json({ ok: true, rescheduled }, { headers: NO_STORE_HEADERS })
 }

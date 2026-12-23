@@ -5,6 +5,12 @@ import path from "node:path"
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
+const authMocks = vi.hoisted(() => ({
+  requireSession: vi.fn().mockResolvedValue(null),
+}))
+vi.mock("@/lib/require-session", () => ({
+  requireSession: authMocks.requireSession,
+}))
 vi.mock("@/lib/db", () => ({
   prisma: {
     $queryRawUnsafe: vi.fn().mockResolvedValue([]),
@@ -34,6 +40,7 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  authMocks.requireSession.mockResolvedValue(null)
   invalidatePlanCache()
   delete process.env.PLAN_BRIDGE
   delete process.env.NC_BRIDGE_URL

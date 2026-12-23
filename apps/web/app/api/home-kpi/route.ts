@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { getHomeKpi } from "@/lib/home-kpi"
 import { PRIVATE_SHORT_CACHE } from "@/lib/http-cache"
+import { requireSession } from "@/lib/require-session"
 
 /**
  * 首页四卡汇总口：本地表算，不再代理老采购中心。
@@ -13,7 +14,9 @@ import { PRIVATE_SHORT_CACHE } from "@/lib/http-cache"
  *
  * 复用 lib/home-kpi.ts 的 5 分钟 globalThis 缓存，并在库存/发票同步后即时失效。
  */
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   try {
     const payload = await getHomeKpi()
     return NextResponse.json(payload, {

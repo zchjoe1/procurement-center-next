@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { getPriceDrill } from "@/lib/price-trend"
+import { requireSession } from "@/lib/require-session"
 
 /**
- * 价格趋势 · 单材料下钻查询（只读，登录即可；未登录由 proxy 统一拦）。
+ * 价格趋势 · 单材料下钻查询（只读，登录即可；与 proxy 构成双重防线）。
  *
  * GET /api/price-trend/material?name=萤石&basis=tax|net
  * 返回 PriceDrill（近 12 月量价走势 + 成本指标）；材料不在指数样本内或近 12 月
@@ -15,6 +16,8 @@ export const runtime = "nodejs"
 const NO_STORE = { "Cache-Control": "no-store" } as const
 
 export async function GET(request: NextRequest) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   const name = (request.nextUrl.searchParams.get("name") ?? "").trim()
   if (!name || name.length > 120) {
     return NextResponse.json(

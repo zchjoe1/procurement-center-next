@@ -246,12 +246,12 @@ async function collectCurrent(now: Date, days: number): Promise<HealthCurrent> {
   const dbPath = resolveDbPath()
   let dbBytes = 0
   try {
-    dbBytes += fs.statSync(dbPath).size
+    dbBytes += fs.statSync(/* turbopackIgnore: true */ dbPath).size
   } catch {
     // 库文件不存在时记 0，让断言自己暴露
   }
   try {
-    dbBytes += fs.statSync(`${dbPath}-wal`).size
+    dbBytes += fs.statSync(/* turbopackIgnore: true */ `${dbPath}-wal`).size
   } catch {
     // 没有 WAL 或已 checkpoint
   }

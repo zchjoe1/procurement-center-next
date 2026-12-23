@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+const authMocks = vi.hoisted(() => ({
+  requireSession: vi.fn().mockResolvedValue(null),
+}))
+vi.mock("@/lib/require-session", () => ({
+  requireSession: authMocks.requireSession,
+}))
 vi.mock("@/lib/db", () => ({
   prisma: {
     $queryRawUnsafe: vi.fn().mockResolvedValue([]),
@@ -20,6 +26,7 @@ const origPlanBridge = process.env.PLAN_BRIDGE
 const origNcBridge = process.env.NC_BRIDGE_URL
 
 beforeEach(() => {
+  authMocks.requireSession.mockResolvedValue(null)
   invalidateNewPlanCache()
   delete process.env.PLAN_BRIDGE
   delete process.env.NC_BRIDGE_URL

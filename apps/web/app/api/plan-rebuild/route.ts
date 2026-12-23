@@ -5,11 +5,14 @@ import {
   buildRebuildPlanData,
   createDegradedRebuildPlanData,
 } from "@/features/reports-plan/rebuild-plan-data"
+import { requireSession } from "@/lib/require-session"
 
 export const dynamic = "force-dynamic"
 
 /** 2027 重建计划数据：发票（价格）+ 桥出库（需求）+ rawmat（库存/储备），只读。 */
 export async function GET(request: Request) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   try {
     const force = new URL(request.url).searchParams.get("refresh") === "1"
     return NextResponse.json(await buildRebuildPlanData(force))

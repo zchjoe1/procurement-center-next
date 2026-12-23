@@ -26,13 +26,42 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet"
-import { HEADER_BAND, SHEET_FOOTER } from "@/features/pnl/components/line-sheet-shared"
+import { HEADER_BAND, SHEET_FOOTER } from "@/components/sheet-chrome"
 
+import type { EntryFormState } from "./columns"
 import type { AuditEvent } from "./data"
 import type { SupplierSaved } from "./data-types"
-import type { EventSheetProps } from "./event-sheet"
+import type { EntryDraft } from "./entry-draft"
 import { UI_ICONS } from "./icons"
 import { DesignationBadge, SupplierSheetBody } from "./supplier-sheet-body"
+
+export type EventSheetProps = {
+  event: AuditEvent | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** Position in the filtered, sorted grid; -1 when the filters exclude it. */
+  index: number
+  total: number
+  onStep: (direction: 1 | -1) => void
+  /** The full log, for request and session correlation. */
+  events: AuditEvent[]
+  onOpenEvent: (id: string) => void
+  onToggleReview: (event: AuditEvent) => void
+  onResourceHistory: (event: AuditEvent) => void
+  /** The sheet as the entry form, or null for the view. */
+  form: EntryFormState | null
+  /** The number a new entry will take, for the form's header. */
+  nextEntryNumber: number
+  onEdit: (event: AuditEvent) => void
+  onSaveEntry: (draft: EntryDraft) => void
+  onCancelEntry: () => void
+  /** 供应商抽屉是否显示「编辑」（写操作试点，仅 admin）。 */
+  canEditSupplier?: boolean
+  /** 保存成功后把最新字段交给上层（刷新抽屉与表格）。 */
+  onSupplierSaved?: (updated: SupplierSaved) => void
+  /** Where focus goes once the sheet has closed. */
+  finalFocus: () => HTMLElement | boolean
+}
 
 function SupplierEventView({
   event,

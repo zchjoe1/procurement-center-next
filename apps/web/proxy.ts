@@ -143,7 +143,7 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json(
       { ok: false, error: "未登录" },
-      { status: 401 }
+      { status: 401, headers: { "Cache-Control": "no-store" } }
     )
   }
 

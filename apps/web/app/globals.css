@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+@source not "../**/*.test.*";
+@source not "../**/*.spec.*";
+
 @custom-variant dark (&:is(.dark *));
 
 /* Block order matters. The shadcn CLI writes `@theme inline` first and the

@@ -214,7 +214,6 @@ function SupplyStarMapInner({ data }: { data: StarMapData }) {
       fitTimerRef.current = null
       void fitView({ ...FIT_VIEW_OPTIONS, duration: 300 })
     }, 260)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, period, expanded, setNodes, setEdges, fitView])
 
   // 节点挂载并测出尺寸后的首屏兜底：上一处的定时 fit 可能早于 React Flow

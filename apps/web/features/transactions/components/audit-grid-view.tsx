@@ -109,7 +109,7 @@ import {
   SUPPLIER_VIEWS_MENU_LABELS,
 } from "./supplier-filters"
 import { SUPPLIER_DATA_GRID_I18N } from "./supplier-i18n"
-import type { EventSheetProps } from "./event-sheet"
+import type { EventSheetProps } from "./supplier-event-sheet"
 import { exportEvents } from "./export-menu"
 import { UI_ICONS } from "./icons"
 import { DotSeparator, FIELD_LABEL_LINE } from "./value-faces"

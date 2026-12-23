@@ -4,6 +4,9 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { CERT_PROMPT, fieldsFromAnswer } from "@/lib/cert-ocr"
+import { NO_STORE } from "@/lib/http-cache"
+
+const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
 import { callTextLLM, callVisionLLM, llmKeyMissing } from "@/lib/llm"
 import { requireAdmin } from "@/lib/require-admin"
 
@@ -154,7 +157,7 @@ export async function POST(
     }
   })()
 
-  return NextResponse.json({ ok: true, taskId })
+  return NextResponse.json({ ok: true, taskId }, { headers: NO_STORE_HEADERS })
 }
 
 export async function GET(
@@ -165,26 +168,38 @@ export async function GET(
   if (denied) return denied
   const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
   if (!user) {
-    return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 })
+    return NextResponse.json(
+      { ok: false, error: "未登录" },
+      { status: 401, headers: NO_STORE_HEADERS }
+    )
   }
 
   const id = Number((await params).id)
   if (!Number.isInteger(id) || id <= 0) {
-    return NextResponse.json({ ok: false, error: "供应商 id 不合法" }, { status: 400 })
+    return NextResponse.json(
+      { ok: false, error: "供应商 id 不合法" },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
   const taskId = request.nextUrl.searchParams.get("taskId") || ""
   const task = TASKS.get(taskId)
   if (!task || task.userId !== user.id || task.supplierId !== id) {
-    return NextResponse.json({ ok: false, error: "任务不存在或已过期" }, { status: 404 })
+    return NextResponse.json(
+      { ok: false, error: "任务不存在或已过期" },
+      { status: 404, headers: NO_STORE_HEADERS }
+    )
   }
-  return NextResponse.json({
-    ok: true,
-    status: task.status,
-    fields: task.fields,
-    raw: task.raw,
-    method: task.method,
-    code: task.code,
-    message: task.message,
-  })
+  return NextResponse.json(
+    {
+      ok: true,
+      status: task.status,
+      fields: task.fields,
+      raw: task.raw,
+      method: task.method,
+      code: task.code,
+      message: task.message,
+    },
+    { headers: NO_STORE_HEADERS }
+  )
 }

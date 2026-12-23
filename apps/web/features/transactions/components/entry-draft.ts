@@ -1,4 +1,4 @@
-import { CURRENCIES } from "@/features/receivables/components/data"
+import { CURRENCIES } from "./data-constants"
 import * as z from "zod"
 
 import {

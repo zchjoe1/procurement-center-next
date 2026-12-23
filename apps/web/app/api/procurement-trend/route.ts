@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { PRIVATE_SHORT_CACHE } from "@/lib/http-cache"
+import { requireSession } from "@/lib/require-session"
 
 import { prisma } from "@/lib/db"
 import type { TrendMonth, TrendPayload } from "@/features/dashboard/trend-types"
@@ -109,6 +110,8 @@ function buildPayload(
 }
 
 export async function GET(request: Request) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   const url = new URL(request.url)
   const yearParam = Number(url.searchParams.get("year"))
   const requestedYear =

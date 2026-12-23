@@ -419,7 +419,7 @@ export function TreasuryGridView({
       secondaryLine,
       secondaryMeta,
     }
-  }, [section])
+  }, [section, sourceLines])
 
   const footerContent = useMemo(() => {
     // 采购方式构成没有月份轴，原来的两行月度小计不适用，交给上方统计口径表达。

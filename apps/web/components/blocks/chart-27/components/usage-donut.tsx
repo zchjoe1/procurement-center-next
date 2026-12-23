@@ -8,7 +8,7 @@ import {
   useEffect,
   useId,
   useMemo,
-  useRef,
+  useState,
   type ReactElement,
 } from "react"
 import { cn } from "cn"
@@ -262,11 +262,12 @@ function DonutFace({
   // Both hooks run every render: a short-circuit would skip one.
   const frozen = useFrozenDemo()
   const reduced = useReducedMotion()
-  const mounted = useRef(false)
+  const [mounted, setMounted] = useState(false)
   useEffect(() => {
-    mounted.current = true
+    const id = requestAnimationFrame(() => setMounted(true))
+    return () => cancelAnimationFrame(id)
   }, [])
-  const animate = !frozen && !reduced && (sweep || mounted.current)
+  const animate = !frozen && !reduced && (sweep || mounted)
   const pointAt = useCallback(
     (_: unknown, index: number) =>
       onFocusChange(breakdown.slices[index]?.key ?? null),
@@ -376,9 +377,10 @@ export const UsageDonut = memo(function UsageDonut({
 }) {
   const frozen = useFrozenDemo()
   const reduced = useReducedMotion()
-  const swept = useRef(false)
+  const [swept, setSwept] = useState(false)
   useEffect(() => {
-    swept.current = true
+    const id = requestAnimationFrame(() => setSwept(true))
+    return () => cancelAnimationFrame(id)
   }, [])
   const travel = reduced ? 0 : direction
   const focused = breakdown.slices.find((slice) => slice.key === focus) ?? null
@@ -407,7 +409,7 @@ export const UsageDonut = memo(function UsageDonut({
               onFocusChange={onFocusChange}
               compare={compare}
               label={label}
-              sweep={!swept.current}
+              sweep={!swept}
             />
           </motion.div>
         </AnimatePresence>

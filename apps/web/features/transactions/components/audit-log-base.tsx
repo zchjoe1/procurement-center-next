@@ -68,7 +68,7 @@ import { TOAST_SUCCESS_ICON } from "./icons"
 import { publishRangeControls } from "./range-controls"
 import { SignalRow } from "./signal-row"
 import type { SupplierSaved } from "./data-types"
-import type { EventSheetProps } from "./event-sheet"
+import type { EventSheetProps } from "./supplier-event-sheet"
 import { SUPPLIER_VIEWS } from "./supplier-filters"
 import { supplierSummaryOf } from "./supplier-summary"
 

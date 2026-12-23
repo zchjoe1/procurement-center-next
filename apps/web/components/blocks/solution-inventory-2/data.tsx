@@ -1,7 +1,6 @@
 import { type ComponentProps, type ReactNode } from "react"
 import { Badge } from "@/components/reui/badge"
 
-import { IconPlaceholder } from "./icon-placeholder"
 import type { StandardRow } from "@/lib/standards-data"
 
 // ─────────────────────────────────────────────────────────────────────────

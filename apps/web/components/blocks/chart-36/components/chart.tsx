@@ -52,7 +52,6 @@ import { useDemoState, useFrozenDemo } from "./demo-state"
 import { EntryTicker, type TickerItem } from "./entry-ticker"
 import {
   formatPercent,
-  formatPoints,
   formatStamp,
   formatTons,
   monthSpan,

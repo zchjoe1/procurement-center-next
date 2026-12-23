@@ -17,6 +17,9 @@ import {
   normalizeComparableBaseUrl,
   validateChannelBaseUrl,
 } from "@/lib/channel-url-guard"
+import { NO_STORE } from "@/lib/http-cache"
+
+const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
 
 /**
  * 外部通道配置（系统设置页「外部通道」板块）。
@@ -96,31 +99,34 @@ export async function GET(request: NextRequest) {
     values.set(key, await getChannel(key))
   }
 
-  return NextResponse.json({
-    ok: true,
-    rows: await Promise.all(
-      ROW_DEFS.map(async (def) => ({
-        id: def.id,
-        name: def.name,
-        description: def.description,
-        fields: def.fields.map((field) => {
-          const resolved = values.get(field.key)!
-          return {
-            key: field.key,
-            label: field.label,
-            secret: Boolean(field.secret),
-            placeholder: field.placeholder ?? "",
-            source: resolved.source,
-            // 机密只回脱敏值，原值不出网关。
-            value: field.secret ? maskSecret(resolved.value) : resolved.value,
-            masked: Boolean(field.secret) && resolved.value.length > 0,
-          }
-        }),
-        configured: def.required.every((key) => (values.get(key)?.value ?? "") !== ""),
-        lastTest: await getLastTest(def.testId),
-      }))
-    ),
-  })
+  return NextResponse.json(
+    {
+      ok: true,
+      rows: await Promise.all(
+        ROW_DEFS.map(async (def) => ({
+          id: def.id,
+          name: def.name,
+          description: def.description,
+          fields: def.fields.map((field) => {
+            const resolved = values.get(field.key)!
+            return {
+              key: field.key,
+              label: field.label,
+              secret: Boolean(field.secret),
+              placeholder: field.placeholder ?? "",
+              source: resolved.source,
+              // 机密只回脱敏值，原值不出网关。
+              value: field.secret ? maskSecret(resolved.value) : resolved.value,
+              masked: Boolean(field.secret) && resolved.value.length > 0,
+            }
+          }),
+          configured: def.required.every((key) => (values.get(key)?.value ?? "") !== ""),
+          lastTest: await getLastTest(def.testId),
+        }))
+      ),
+    },
+    { headers: NO_STORE_HEADERS }
+  )
 }
 
 const URL_LABELS: Partial<Record<ChannelKey, string>> = {
@@ -133,17 +139,17 @@ const DEFAULT_LLM_BASE_URL = "http://127.0.0.1:3002/v1"
 export async function PUT(request: NextRequest) {
   const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
   if (!user) {
-    return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 })
+    return NextResponse.json({ ok: false, error: "未登录" }, { status: 401, headers: NO_STORE_HEADERS })
   }
   if (user.role !== "admin") {
-    return NextResponse.json({ ok: false, error: "仅管理员可修改通道配置" }, { status: 403 })
+    return NextResponse.json({ ok: false, error: "仅管理员可修改通道配置" }, { status: 403, headers: NO_STORE_HEADERS })
   }
 
   let body: { updates?: { key?: string; value?: string }[] }
   try {
     body = (await request.json()) as typeof body
   } catch {
-    return NextResponse.json({ ok: false, error: "请求格式错误" }, { status: 400 })
+    return NextResponse.json({ ok: false, error: "请求格式错误" }, { status: 400, headers: NO_STORE_HEADERS })
   }
 
   const updates = Array.isArray(body.updates) ? body.updates : []
@@ -151,20 +157,20 @@ export async function PUT(request: NextRequest) {
   for (const item of updates) {
     const key = CHANNEL_KEYS.find((candidate) => candidate === item.key)
     if (!key) {
-      return NextResponse.json({ ok: false, error: `未知配置项：${item.key}` }, { status: 400 })
+      return NextResponse.json({ ok: false, error: `未知配置项：${item.key}` }, { status: 400, headers: NO_STORE_HEADERS })
     }
     const value = String(item.value ?? "")
     if (SECRET_KEYS.includes(key) && isMaskedValue(value)) {
       return NextResponse.json(
         { ok: false, error: `${key} 是脱敏显示值，不能原样保存；请输入真实 Key 或留空` },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       )
     }
     const urlLabel = URL_LABELS[key]
     if (urlLabel && value.trim()) {
       const checked = validateChannelBaseUrl(value, urlLabel)
       if (!checked.ok) {
-        return NextResponse.json({ ok: false, error: checked.error }, { status: 400 })
+        return NextResponse.json({ ok: false, error: checked.error }, { status: 400, headers: NO_STORE_HEADERS })
       }
     }
     validated.push({ key, value })
@@ -197,7 +203,7 @@ export async function PUT(request: NextRequest) {
               ok: false,
               error: "修改大模型网关地址时，为防止已存 Key 外发至新地址，请同时重新填写网关 Key",
             },
-            { status: 400 }
+            { status: 400, headers: NO_STORE_HEADERS }
           )
         }
       }
@@ -212,24 +218,24 @@ export async function PUT(request: NextRequest) {
     else cleared.push(key)
   }
 
-  return NextResponse.json({ ok: true, saved, cleared })
+  return NextResponse.json({ ok: true, saved, cleared }, { headers: NO_STORE_HEADERS })
 }
 
 /** 恢复默认：删一组键的库内覆盖（含该通道的探活记录），退回环境变量/默认值。 */
 export async function DELETE(request: NextRequest) {
   const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
   if (!user) {
-    return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 })
+    return NextResponse.json({ ok: false, error: "未登录" }, { status: 401, headers: NO_STORE_HEADERS })
   }
   if (user.role !== "admin") {
-    return NextResponse.json({ ok: false, error: "仅管理员可修改通道配置" }, { status: 403 })
+    return NextResponse.json({ ok: false, error: "仅管理员可修改通道配置" }, { status: 403, headers: NO_STORE_HEADERS })
   }
 
   let body: { keys?: string[] }
   try {
     body = (await request.json()) as typeof body
   } catch {
-    return NextResponse.json({ ok: false, error: "请求格式错误" }, { status: 400 })
+    return NextResponse.json({ ok: false, error: "请求格式错误" }, { status: 400, headers: NO_STORE_HEADERS })
   }
   const keys = Array.isArray(body.keys) ? body.keys : []
   const allowed = keys.filter(
@@ -237,7 +243,7 @@ export async function DELETE(request: NextRequest) {
       (CHANNEL_KEYS as readonly string[]).includes(key) || key.endsWith(".lastTest")
   )
   if (allowed.length === 0) {
-    return NextResponse.json({ ok: false, error: "未指定要恢复的配置项" }, { status: 400 })
+    return NextResponse.json({ ok: false, error: "未指定要恢复的配置项" }, { status: 400, headers: NO_STORE_HEADERS })
   }
   // 恢复 llm.baseUrl 默认时连带清除库内 llm.apiKey，避免自定义地址的 Key 发往回退地址。
   const toClear: (ChannelKey | `${string}.lastTest`)[] =
@@ -245,5 +251,5 @@ export async function DELETE(request: NextRequest) {
       ? [...allowed, "llm.apiKey"]
       : allowed
   await clearChannelKeys(toClear)
-  return NextResponse.json({ ok: true, cleared: toClear })
+  return NextResponse.json({ ok: true, cleared: toClear }, { headers: NO_STORE_HEADERS })
 }

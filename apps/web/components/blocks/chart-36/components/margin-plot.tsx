@@ -52,7 +52,6 @@ import {
 } from "./data"
 import { useFrozenDemo } from "./demo-state"
 import { formatAxis, formatPercent, formatTons, periodTitle } from "./format"
-import { TREND_ICONS } from "./icons"
 import {
   barId,
   captureMorph,

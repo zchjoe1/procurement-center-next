@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, hashPassword, tokenFromCookie, verifyPassword } from "@/lib/auth"
 import { prisma } from "@/lib/db"
+import { NO_STORE } from "@/lib/http-cache"
 import { invalidateSessionsForUser } from "@/lib/proxy-session-cache"
+
+const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
 
 /**
  * 个人修改密码：登录用户凭「当前密码」换新密码。
@@ -17,14 +20,20 @@ export async function POST(request: NextRequest) {
     const token = tokenFromCookie(request.headers.get("cookie"))
     const actor = await getSessionUser(token)
     if (!actor || !token) {
-      return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 })
+      return NextResponse.json(
+        { ok: false, error: "未登录" },
+        { status: 401, headers: NO_STORE_HEADERS }
+      )
     }
 
     let body: unknown
     try {
       body = await request.json()
     } catch {
-      return NextResponse.json({ ok: false, error: "请求体格式错误" }, { status: 400 })
+      return NextResponse.json(
+        { ok: false, error: "请求体格式错误" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
     }
     const { currentPassword, newPassword } = (body ?? {}) as {
       currentPassword?: unknown
@@ -33,27 +42,33 @@ export async function POST(request: NextRequest) {
     if (typeof currentPassword !== "string" || typeof newPassword !== "string") {
       return NextResponse.json(
         { ok: false, error: "请填写当前密码与新密码" },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       )
     }
     if (newPassword.length < 6) {
-      return NextResponse.json({ ok: false, error: "新密码至少 6 位" }, { status: 400 })
+      return NextResponse.json(
+        { ok: false, error: "新密码至少 6 位" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
     }
     if (newPassword === currentPassword) {
       return NextResponse.json(
         { ok: false, error: "新密码不能与当前密码相同" },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       )
     }
 
     const user = await prisma.user.findUnique({ where: { id: actor.id } })
     if (!user || !(await verifyPassword(currentPassword, user.passwordHash))) {
-      return NextResponse.json({ ok: false, error: "当前密码不正确" }, { status: 400 })
+      return NextResponse.json(
+        { ok: false, error: "当前密码不正确" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
     }
     if (user.status !== "approved") {
       return NextResponse.json(
         { ok: false, error: "账号当前不可用，请联系管理员" },
-        { status: 403 }
+        { status: 403, headers: NO_STORE_HEADERS }
       )
     }
 
@@ -89,8 +104,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS })
   } catch {
-    return NextResponse.json({ ok: false, error: "库暂时不可读，请稍后重试" }, { status: 503 })
+    return NextResponse.json(
+      { ok: false, error: "库暂时不可读，请稍后重试" },
+      { status: 503, headers: NO_STORE_HEADERS }
+    )
   }
 }

@@ -3,8 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 const dbMocks = vi.hoisted(() => ({
   queryRawUnsafe: vi.fn(),
+  requireSession: vi.fn().mockResolvedValue(null),
 }))
 
+vi.mock("@/lib/require-session", () => ({
+  requireSession: dbMocks.requireSession,
+}))
 vi.mock("@/lib/db", () => ({
   prisma: {
     $queryRawUnsafe: dbMocks.queryRawUnsafe,
@@ -16,6 +20,7 @@ import { GET } from "./route"
 describe("GET /api/procurement-trend", () => {
   afterEach(() => {
     dbMocks.queryRawUnsafe.mockReset()
+    dbMocks.requireSession.mockResolvedValue(null)
   })
 
   it("空库时返回 200 空数据而不是 502", async () => {

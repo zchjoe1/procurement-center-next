@@ -7,6 +7,7 @@ import {
   type InventoryKind,
 } from "@/lib/inventory-sync"
 import { requireAdmin } from "@/lib/require-admin"
+import { requireSession } from "@/lib/require-session"
 
 /**
  * 库存同步（给库存页「上传同步」按钮用）。
@@ -79,6 +80,8 @@ export async function POST(request: Request) {
 
 /** 轮询产品链路是否跑完；原材料那条同步返回即结束，前端不用调这个。 */
 export async function GET(request: Request) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   const target = readTarget(new URL(request.url))
   const state = getSyncState(target)
   return NextResponse.json(

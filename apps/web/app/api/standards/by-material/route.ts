@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 
 import { prisma } from "@/lib/db"
+import { requireSession } from "@/lib/require-session"
 
 /**
  * 按物料名找标准（质量明细页「参照标准」用）。
@@ -12,6 +13,8 @@ import { prisma } from "@/lib/db"
 export const dynamic = "force-dynamic"
 
 export async function GET(request: NextRequest) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   const raw = String(new URL(request.url).searchParams.get("material") ?? "").trim()
 
   try {

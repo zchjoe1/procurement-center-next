@@ -2,8 +2,15 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, hashPassword, tokenFromCookie } from "@/lib/auth"
 import { prisma } from "@/lib/db"
+import { NO_STORE } from "@/lib/http-cache"
 import { markResetRequestsHandled } from "@/lib/password-reset"
 import { invalidateSessionsForUser } from "@/lib/proxy-session-cache"
+
+const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
+
+function jsonNoStore(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: NO_STORE_HEADERS })
+}
 
 /**
  * 管理员用户变更（写操作，默认关）：
@@ -31,95 +38,71 @@ export async function PATCH(
       tokenFromCookie(request.headers.get("cookie"))
     )
     if (!actor || actor.role !== "admin") {
-      return NextResponse.json(
-        { ok: false, error: "需要管理员权限" },
-        { status: 403 }
-      )
+      return jsonNoStore({ ok: false, error: "需要管理员权限" }, 403)
     }
     if (!writesEnabled()) {
-      return NextResponse.json(
+      return jsonNoStore(
         { ok: false, error: "用户管理功能尚未开启（需设置 ALLOW_USER_WRITES=1）" },
-        { status: 503 }
+        503
       )
     }
 
     const id = Number((await params).id)
     if (!Number.isInteger(id) || id <= 0) {
-      return NextResponse.json(
-        { ok: false, error: "用户 id 不合法" },
-        { status: 400 }
-      )
+      return jsonNoStore({ ok: false, error: "用户 id 不合法" }, 400)
     }
 
     let body: { status?: string; role?: string; password?: string }
     try {
       body = (await request.json()) as { status?: string; role?: string; password?: string }
     } catch {
-      return NextResponse.json(
-        { ok: false, error: "请求格式错误" },
-        { status: 400 }
-      )
+      return jsonNoStore({ ok: false, error: "请求格式错误" }, 400)
     }
 
     const status = body?.status
     const role = body?.role
     const password = body?.password
     if (status === undefined && role === undefined && password === undefined) {
-      return NextResponse.json(
+      return jsonNoStore(
         { ok: false, error: "缺少要变更的字段（status / role / password）" },
-        { status: 400 }
+        400
       )
     }
     // 重置密码：至少 6 位（与老系统 / 注册口径一致）。
     if (password !== undefined && (typeof password !== "string" || password.length < 6)) {
-      return NextResponse.json(
-        { ok: false, error: "新密码至少 6 位" },
-        { status: 400 }
-      )
+      return jsonNoStore({ ok: false, error: "新密码至少 6 位" }, 400)
     }
     if (
       status !== undefined &&
       !["approved", "disabled", "pending"].includes(status)
     ) {
-      return NextResponse.json(
+      return jsonNoStore(
         { ok: false, error: "status 仅支持 approved / disabled / pending" },
-        { status: 400 }
+        400
       )
     }
     if (role !== undefined && !["admin", "viewer"].includes(role)) {
-      return NextResponse.json(
-        { ok: false, error: "role 仅支持 admin / viewer" },
-        { status: 400 }
-      )
+      return jsonNoStore({ ok: false, error: "role 仅支持 admin / viewer" }, 400)
     }
 
     // 防呆：不能对本人禁用或降级（避免把唯一管理员锁在门外）。
     if (id === actor.id) {
       if (status && status !== "approved") {
-        return NextResponse.json(
-          { ok: false, error: "不能禁用当前登录的账号" },
-          { status: 400 }
-        )
+        return jsonNoStore({ ok: false, error: "不能禁用当前登录的账号" }, 400)
       }
       if (role && role !== "admin") {
-        return NextResponse.json(
-          { ok: false, error: "不能调整自己的角色" },
-          { status: 400 }
-        )
+        return jsonNoStore({ ok: false, error: "不能调整自己的角色" }, 400)
       }
     }
 
     const user = await prisma.user.findUnique({ where: { id } })
     if (!user) {
-      return NextResponse.json(
-        { ok: false, error: "用户不存在" },
-        { status: 404 }
-      )
+      return jsonNoStore({ ok: false, error: "用户不存在" }, 404)
     }
 
     // 状态迁移约束：pending 只能被批准或删除，禁用无意义；disabled 重启用回 approved。
     if (status === "disabled" && user.status !== "approved") {
-      return NextResponse.json(
+      return jsonNoStore(
         {
           ok: false,
           error:
@@ -127,7 +110,7 @@ export async function PATCH(
               ? "待审批账号请直接批准或拒绝，无需禁用"
               : "账号已禁用",
         },
-        { status: 400 }
+        400
       )
     }
     if (
@@ -135,10 +118,7 @@ export async function PATCH(
       user.status !== "disabled" &&
       user.status !== "pending"
     ) {
-      return NextResponse.json(
-        { ok: false, error: "账号已是批准状态" },
-        { status: 400 }
-      )
+      return jsonNoStore({ ok: false, error: "账号已是批准状态" }, 400)
     }
 
     const data: { status?: string; role?: string; passwordHash?: string } = {}
@@ -202,13 +182,10 @@ export async function PATCH(
       await markResetRequestsHandled(id, actor.name || actor.username).catch(() => {})
     }
 
-    return NextResponse.json({ ok: true, user: updated })
+    return jsonNoStore({ ok: true, user: updated })
   } catch (error) {
     console.error("用户变更失败", error)
-    return NextResponse.json(
-      { ok: false, error: "变更失败，请稍后重试" },
-      { status: 500 }
-    )
+    return jsonNoStore({ ok: false, error: "变更失败，请稍后重试" }, 500)
   }
 }
 
@@ -221,38 +198,26 @@ export async function DELETE(
       tokenFromCookie(request.headers.get("cookie"))
     )
     if (!actor || actor.role !== "admin") {
-      return NextResponse.json(
-        { ok: false, error: "需要管理员权限" },
-        { status: 403 }
-      )
+      return jsonNoStore({ ok: false, error: "需要管理员权限" }, 403)
     }
     if (!writesEnabled()) {
-      return NextResponse.json(
+      return jsonNoStore(
         { ok: false, error: "用户管理功能尚未开启（需设置 ALLOW_USER_WRITES=1）" },
-        { status: 503 }
+        503
       )
     }
 
     const id = Number((await params).id)
     if (!Number.isInteger(id) || id <= 0) {
-      return NextResponse.json(
-        { ok: false, error: "用户 id 不合法" },
-        { status: 400 }
-      )
+      return jsonNoStore({ ok: false, error: "用户 id 不合法" }, 400)
     }
     if (id === actor.id) {
-      return NextResponse.json(
-        { ok: false, error: "不能删除当前登录的账号" },
-        { status: 400 }
-      )
+      return jsonNoStore({ ok: false, error: "不能删除当前登录的账号" }, 400)
     }
 
     const user = await prisma.user.findUnique({ where: { id } })
     if (!user) {
-      return NextResponse.json(
-        { ok: false, error: "用户不存在" },
-        { status: 404 }
-      )
+      return jsonNoStore({ ok: false, error: "用户不存在" }, 404)
     }
     // 防呆：最后一个 admin 不能删（否则系统无人可管理）。仅当目标是 admin 且已批准时才拦。
     if (user.role === "admin" && user.status === "approved") {
@@ -260,10 +225,7 @@ export async function DELETE(
         where: { role: "admin", status: "approved" },
       })
       if (adminCount <= 1) {
-        return NextResponse.json(
-          { ok: false, error: "不能删除最后一个管理员账号" },
-          { status: 400 }
-        )
+        return jsonNoStore({ ok: false, error: "不能删除最后一个管理员账号" }, 400)
       }
     }
 
@@ -299,12 +261,9 @@ export async function DELETE(
       tokens: deletedTokens,
     })
 
-    return NextResponse.json({ ok: true })
+    return jsonNoStore({ ok: true })
   } catch (error) {
     console.error("用户删除失败", error)
-    return NextResponse.json(
-      { ok: false, error: "删除失败，请稍后重试" },
-      { status: 500 }
-    )
+    return jsonNoStore({ ok: false, error: "删除失败，请稍后重试" }, 500)
   }
 }

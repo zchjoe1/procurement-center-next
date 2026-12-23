@@ -257,7 +257,6 @@ describe("供应星图固定布局与追加式展开", () => {
     const s2 = steps([], [CAT0], [CAT0, MAT0])
     const p2 = snapshot(s2.nodes)
     const s3 = steps([], [CAT0], [CAT0, MAT0], [CAT0, MAT0, SUP0])
-    const p3 = snapshot(s3.nodes)
 
     expectKept(initialPositions, s2.nodes)
     expectKept(p1, s2.nodes)

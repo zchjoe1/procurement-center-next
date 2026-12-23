@@ -3,6 +3,8 @@ import path from "node:path"
 
 import { NextResponse } from "next/server"
 
+import { requireSession } from "@/lib/require-session"
+
 /**
  * 考察报告现场照片：读本地数据卷 apps/web/data/uploads/ 下的
  * supplier_visit_photo.filename（形如「suppliers/XX公司/visits/xxx.jpeg」）。
@@ -26,6 +28,8 @@ const MIME: Record<string, string> = {
 }
 
 export async function GET(request: Request) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   const name = new URL(request.url).searchParams.get("file") || ""
   if (!name || !ALLOWED.test(name) || name.includes("..")) {
     return NextResponse.json({ error: "文件名不合法" }, { status: 400 })

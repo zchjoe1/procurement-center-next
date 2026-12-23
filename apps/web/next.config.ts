@@ -1,6 +1,8 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
+  // 关闭 X-Powered-By: Next.js 响应头，避免对外暴露框架指纹。
+  poweredByHeader: false,
   // Prisma 带原生查询引擎（.node 文件），不能进 webpack/turbopack 打包，
   // 必须让它在服务端按 Node 模块原样加载。
   serverExternalPackages: ["@prisma/client"],
