@@ -37,6 +37,9 @@ const STATUS: Record<
 
 const NUM = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 1 })
 const tons = (value: number) => `${NUM.format(value)} 吨`
+// 与桌面库存表同口径：真 0 及舍成 0 的极小值统一弱化「—」，不让满屏 0 抢视线。
+const shownZero = (value: number) => tons(value) === "0 吨"
+const valueText = (value: number) => (shownZero(value) ? "—" : tons(value))
 
 const valueColor = (status: InvFields["status"]) =>
   status === "out"
@@ -104,21 +107,43 @@ export function MobileInventoryCards({
               </CardAction>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
-              <div className="grid grid-cols-3 gap-2">
+              {/* 与供应商卡片同款的浅灰数据面板，承托三个库存数值。 */}
+              <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 px-3 py-2.5">
                 <div className="min-w-0">
                   <div className="text-xs text-muted-foreground">现存量</div>
-                  <div className={`font-medium tabular-nums ${valueColor(item.status)}`}>
-                    {tons(item.qty)}
+                  <div
+                    className={cn(
+                      "font-medium tabular-nums",
+                      shownZero(item.qty)
+                        ? "text-muted-foreground"
+                        : valueColor(item.status)
+                    )}
+                  >
+                    {valueText(item.qty)}
                   </div>
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs text-muted-foreground">安全库存</div>
-                  <div className="font-medium tabular-nums">{tons(item.safety)}</div>
+                  <div
+                    className={cn(
+                      "font-medium tabular-nums",
+                      shownZero(item.safety) && "text-muted-foreground"
+                    )}
+                  >
+                    {valueText(item.safety)}
+                  </div>
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs text-muted-foreground">缺口</div>
-                  <div className="font-medium tabular-nums text-destructive">
-                    {tons(item.gap)}
+                  <div
+                    className={cn(
+                      "font-medium tabular-nums",
+                      shownZero(item.gap)
+                        ? "text-muted-foreground"
+                        : "text-destructive"
+                    )}
+                  >
+                    {valueText(item.gap)}
                   </div>
                 </div>
               </div>
@@ -141,7 +166,7 @@ export function MobileInventoryCards({
                 </div>
                 <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
                   <span>现存 / 安全</span>
-                  <span>{pct}%</span>
+                  <span>{shownZero(item.safety) ? "—" : `${pct}%`}</span>
                 </div>
               </div>
             </CardContent>
