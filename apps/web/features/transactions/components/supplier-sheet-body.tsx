@@ -740,65 +740,69 @@ export function SupplierSheetBody({
                       {certs.map((cert) => (
                         <li
                           key={cert.id}
-                          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0"
+                          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-2.5 first:pt-0 last:pb-0 sm:flex sm:flex-wrap sm:gap-y-1"
                         >
-                          <span className="min-w-0 flex-1 text-sm break-words">
+                          <span className="col-start-1 row-start-1 min-w-0 text-sm break-words sm:flex-1">
                             {cert.name || cert.type || "资质"}
                           </span>
                           {cert.certNo ? (
-                            <span className="text-muted-foreground text-xs tabular-nums">
+                            <span className="text-muted-foreground hidden text-xs tabular-nums sm:inline">
                               {cert.certNo}
                             </span>
                           ) : null}
-                          <span className="text-muted-foreground text-xs tabular-nums">
+                          <span className="text-muted-foreground col-start-1 row-start-2 text-xs tabular-nums">
                             {cert.expiryDate ? `至 ${dayOf(cert.expiryDate)}` : "无到期日"}
                           </span>
-                          {cert.expired ? (
-                            <Badge variant="destructive-light">已过期</Badge>
-                          ) : cert.expiring ? (
-                            <Badge variant="warning-light">30 天内到期</Badge>
-                          ) : (
-                            <Badge variant="success-light">有效</Badge>
-                          )}
-                          {cert.filename ? (
-                            <>
-                              <a
-                                href={`/api/suppliers/${supplier.id}/docs/${cert.id}/file`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center border transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                                aria-label={`查看 ${cert.name || cert.type || "证件"} 原件`}
-                                title="查看原件"
+                          <div className="col-start-2 row-start-1 justify-self-end sm:contents">
+                            {cert.expired ? (
+                              <Badge variant="destructive-light">已过期</Badge>
+                            ) : cert.expiring ? (
+                              <Badge variant="warning-light">30 天内到期</Badge>
+                            ) : (
+                              <Badge variant="success-light">有效</Badge>
+                            )}
+                          </div>
+                          <div className="col-start-2 row-start-2 flex shrink-0 items-center justify-self-end gap-1.5 sm:contents">
+                            {cert.filename ? (
+                              <>
+                                <a
+                                  href={`/api/suppliers/${supplier.id}/docs/${cert.id}/file`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center border transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                                  aria-label={`查看 ${cert.name || cert.type || "证件"} 原件`}
+                                  title="查看原件"
+                                >
+                                  <FileText className="size-3.5" aria-hidden="true" />
+                                </a>
+                                <a
+                                  href={`/api/suppliers/${supplier.id}/docs/${cert.id}/file?download=1`}
+                                  className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center border transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                                  aria-label={`下载 ${cert.name || cert.type || "证件"}`}
+                                  title="下载原件"
+                                >
+                                  <Download className="size-3.5" aria-hidden="true" />
+                                </a>
+                              </>
+                            ) : null}
+                            {canEditSupplier ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="text-muted-foreground hover:text-destructive border-border size-7 border"
+                                aria-label={`删除 ${cert.name || cert.type || "证件"}`}
+                                onClick={() =>
+                                  setPendingDelete({
+                                    id: cert.id,
+                                    label: cert.name || cert.type || "证件",
+                                  })
+                                }
                               >
-                                <FileText className="size-3.5" aria-hidden="true" />
-                              </a>
-                              <a
-                                href={`/api/suppliers/${supplier.id}/docs/${cert.id}/file?download=1`}
-                                className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center border transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                                aria-label={`下载 ${cert.name || cert.type || "证件"}`}
-                                title="下载原件"
-                              >
-                                <Download className="size-3.5" aria-hidden="true" />
-                              </a>
-                            </>
-                          ) : null}
-                          {canEditSupplier ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="text-muted-foreground hover:text-destructive size-7"
-                              aria-label={`删除 ${cert.name || cert.type || "证件"}`}
-                              onClick={() =>
-                                setPendingDelete({
-                                  id: cert.id,
-                                  label: cert.name || cert.type || "证件",
-                                })
-                              }
-                            >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
-                            </Button>
-                          ) : null}
+                                <Trash2 className="size-3.5" aria-hidden="true" />
+                              </Button>
+                            ) : null}
+                          </div>
                         </li>
                       ))}
                     </ul>
