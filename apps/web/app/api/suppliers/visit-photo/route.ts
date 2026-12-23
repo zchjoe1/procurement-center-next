@@ -3,6 +3,8 @@ import path from "node:path"
 
 import { NextResponse } from "next/server"
 
+import { requireSession } from "@/lib/require-session"
+
 /**
  * 考察报告现场照片：读本地数据卷 apps/web/data/uploads/ 下的
  * supplier_visit_photo.filename（形如「suppliers/XX公司/visits/xxx.jpeg」）。
@@ -14,7 +16,7 @@ import { NextResponse } from "next/server"
  * 不会发这个请求；这里兜底给收藏夹/手拼 URL 的情况。
  */
 
-const ROOT = path.join(process.cwd(), "data", "uploads")
+const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads")
 const ALLOWED = /\.(jpe?g|png|webp|gif)$/i
 
 const MIME: Record<string, string> = {
@@ -26,6 +28,8 @@ const MIME: Record<string, string> = {
 }
 
 export async function GET(request: Request) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   const name = new URL(request.url).searchParams.get("file") || ""
   if (!name || !ALLOWED.test(name) || name.includes("..")) {
     return NextResponse.json({ error: "文件名不合法" }, { status: 400 })
@@ -33,7 +37,7 @@ export async function GET(request: Request) {
 
   const root = path.resolve(ROOT)
   const segments = name.split("/").filter(Boolean)
-  const file = path.resolve(root, ...segments)
+  const file = path.resolve(/* turbopackIgnore: true */ root, ...segments)
   if (!file.startsWith(root + path.sep)) {
     return NextResponse.json({ error: "文件名不合法" }, { status: 400 })
   }

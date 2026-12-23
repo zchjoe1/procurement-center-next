@@ -81,7 +81,8 @@ export async function loadSavedSalesPlan(
   const { jsonPath } = salesPlanPaths(root)
   let text: string
   try {
-    text = await readFile(jsonPath, "utf8")
+    // ⛔ turbopackIgnore：运行期数据卷文件，不纳入 build 文件追踪。
+    text = await readFile(/* turbopackIgnore: true */ jsonPath, "utf8")
   } catch (error) {
     const code = (error as NodeJS.ErrnoException)?.code
     if (code === "ENOENT") {

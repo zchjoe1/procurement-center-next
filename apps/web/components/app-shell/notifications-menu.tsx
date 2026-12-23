@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import {
   MessageSquareIcon,
@@ -220,14 +220,6 @@ type FeedActions = {
   unsettle: (notification: Notification) => void
   download: (notification: Notification) => void
 }
-
-const initialFeed = (items: Notification[]): Feed =>
-  Object.fromEntries(
-    items.map((notification) => [
-      notification.id,
-      { unread: Boolean(notification.unread), outcome: null },
-    ])
-  )
 
 /** 把已读/恢复未读写回服务端（静默失败，不打断交互）。 */
 function persistRead(ids: string[], unread = false) {
@@ -797,33 +789,34 @@ export function NotificationsMenu({
 } = {}) {
   const router = useRouter()
   const items = notifications
-  const [feedState, setFeedState] = useState<Feed>(() => initialFeed(items))
+  const [overrides, setOverrides] = useState<Feed>({})
   const [open, setOpen] = useState(false)
   const [allOpen, setAllOpen] = useState(false)
 
   // 服务端再次下发通知（切页/刷新）时并入新条目，保留已有的已读/处理状态。
-  useEffect(() => {
-    setFeedState((current) => {
-      const next: Feed = {}
-      for (const notification of items) {
-        next[notification.id] = current[notification.id] ?? {
-          unread: Boolean(notification.unread),
-          outcome: null,
-        }
+  const feedState = useMemo<Feed>(() => {
+    const next: Feed = {}
+    for (const notification of items) {
+      next[notification.id] = overrides[notification.id] ?? {
+        unread: Boolean(notification.unread),
+        outcome: null,
       }
-      return next
-    })
-  }, [items])
+    }
+    return next
+  }, [items, overrides])
 
   const unreadCount = Object.values(feedState).filter(
     (state) => state.unread
   ).length
 
   const patch = (id: string, next: Partial<ItemState>) =>
-    setFeedState((current) => ({
-      ...current,
-      [id]: { ...current[id], ...next },
-    }))
+    setOverrides((current) => {
+      const base = current[id] ?? feedState[id] ?? FALLBACK_STATE
+      return {
+        ...current,
+        [id]: { ...base, ...next },
+      }
+    })
 
   const feed: FeedActions = {
     follow: (notification) => {
@@ -880,14 +873,14 @@ export function NotificationsMenu({
     const unreadIds = Object.entries(prior)
       .filter(([, state]) => state.unread)
       .map(([id]) => id)
-    setFeedState((current) =>
-      Object.fromEntries(
-        Object.entries(current).map(([id, state]) => [
-          id,
-          { ...state, unread: false },
-        ])
-      )
-    )
+    setOverrides((current) => {
+      const next = { ...current }
+      for (const id of unreadIds) {
+        const base = current[id] ?? prior[id] ?? FALLBACK_STATE
+        next[id] = { ...base, unread: false }
+      }
+      return next
+    })
     persistRead(unreadIds)
     toast.success("All caught up", {
       description: `${count === 1 ? "1 notification" : `${count} notifications`} marked as read`,
@@ -896,7 +889,7 @@ export function NotificationsMenu({
       action: {
         label: "Undo",
         onClick: () => {
-          setFeedState(prior)
+          setOverrides((current) => ({ ...current, ...prior }))
           persistRead(unreadIds, true)
         },
       },

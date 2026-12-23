@@ -63,7 +63,7 @@ export function useProjectBudgetFlows({
       if (origin) originRef.current = origin
       overlays.set({ sheetState: state, sheetOpen: true })
     },
-    [overlays]
+    [overlays, originRef]
   )
 
   /** A sheet in the way of a dialog steps aside and comes back after. */
@@ -72,13 +72,13 @@ export function useProjectBudgetFlows({
     steppingAsideRef.current = true
     reopenSheetRef.current = true
     overlays.set({ sheetOpen: false })
-  }, [overlays])
+  }, [overlays, steppingAsideRef, reopenSheetRef])
 
   const comeBack = useCallback(() => {
     if (!reopenSheetRef.current) return
     reopenSheetRef.current = false
     overlays.set({ sheetOpen: true })
-  }, [overlays])
+  }, [overlays, reopenSheetRef])
 
   const removeLines = useCallback(
     (ids: string[], origin: HTMLElement | null) => {
@@ -119,7 +119,7 @@ export function useProjectBudgetFlows({
       stepAside()
       overlays.set({ pendingRemoval, removeOpen: true })
     },
-    [comeBack, stepAside, overlays]
+    [comeBack, stepAside, overlays, storeRef, setRowSelection, reopenSheetRef]
   )
 
   const budgetActions = useMemo<BudgetActions>(
@@ -163,7 +163,7 @@ export function useProjectBudgetFlows({
         )
       },
     }),
-    [forecast, schedule, openSheet, removeLines]
+    [inventory, forecast, schedule, openSheet, removeLines, storeRef]
   )
 
   const decide = (lineId: string, draft: DecisionDraft) => {

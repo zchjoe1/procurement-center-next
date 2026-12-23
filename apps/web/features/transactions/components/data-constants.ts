@@ -1,7 +1,6 @@
 import { type BadgeProps } from "@/components/reui/badge"
 import { type ChartConfig } from "@/components/ui/chart"
 import { USER } from "@/components/app-shell/data"
-import { type CurrencyCode } from "@/features/receivables/components/data"
 import {
   type Actor,
   type ActorId,
@@ -16,6 +15,18 @@ import {
   type Source,
   type TimeRange,
 } from "./data-types"
+
+export type CurrencyCode = "USD" | "EUR" | "GBP" | "CAD"
+
+export const CURRENCIES: Record<
+  CurrencyCode,
+  { label: string; symbol: string; flag: string; usdRate: number }
+> = {
+  USD: { label: "US dollar", symbol: "$", flag: "us", usdRate: 1 },
+  EUR: { label: "Euro", symbol: "€", flag: "eu", usdRate: 1.08 },
+  GBP: { label: "Pound sterling", symbol: "£", flag: "gb", usdRate: 1.27 },
+  CAD: { label: "Canadian dollar", symbol: "CA$", flag: "ca", usdRate: 0.73 },
+}
 
 /** Margin's demo clock: the same Nov 04, 2026 the Dashboard and Receivables
  *  read as today, early in the October close. */

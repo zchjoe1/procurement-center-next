@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentType,
   type Dispatch,
   type SetStateAction,
 } from "react"
@@ -108,7 +109,7 @@ import {
   SUPPLIER_VIEWS_MENU_LABELS,
 } from "./supplier-filters"
 import { SUPPLIER_DATA_GRID_I18N } from "./supplier-i18n"
-import { EventSheet } from "./event-sheet"
+import type { EventSheetProps } from "./supplier-event-sheet"
 import { exportEvents } from "./export-menu"
 import { UI_ICONS } from "./icons"
 import { DotSeparator, FIELD_LABEL_LINE } from "./value-faces"
@@ -222,6 +223,8 @@ type AuditGridViewProps = {
   canEditSupplier?: boolean
   /** 供应商保存成功后回写列表（抽屉与表格立即回显）。 */
   onSupplierSaved?: (updated: SupplierSaved) => void
+  /** 侧边抽屉组件：供应商页注入轻量 SupplierEventSheet，避免静态拖入 shiki。 */
+  SheetComponent: ComponentType<EventSheetProps>
   onNewEntry: () => void
   onEditEntry: (id: string) => void
   onSaveEntry: (draft: EntryDraft) => void
@@ -284,6 +287,7 @@ export function AuditGridView({
   showNewEntry = true,
   canEditSupplier = false,
   onSupplierSaved,
+  SheetComponent,
   onNewEntry,
   onEditEntry,
   onSaveEntry,
@@ -826,7 +830,7 @@ export function AuditGridView({
             allEvents.find((event) => event.id === retainedId) ?? null
           const sheetIndex = indexOf(retainedId)
           return (
-            <EventSheet
+            <SheetComponent
               event={sheetEvent}
               open={open && (sheetEvent !== null || form?.mode === "create")}
               onOpenChange={onSheetOpenChange}

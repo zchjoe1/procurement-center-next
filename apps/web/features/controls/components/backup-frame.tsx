@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/reui/badge"
@@ -64,29 +64,39 @@ function formatTime(mtimeMs: number) {
   })
 }
 
+async function fetchBackupListing(): Promise<{
+  listing: BackupListing
+  error?: string
+}> {
+  try {
+    const res = await fetch("/api/backup")
+    const data = (await res.json()) as BackupListing
+    if (data.ok) return { listing: data }
+    return {
+      listing: { files: [] },
+      error: data.error ?? "备份清单读取失败",
+    }
+  } catch {
+    return { listing: { files: [] }, error: "备份清单读取失败" }
+  }
+}
+
 export function BackupFrame() {
   const [listing, setListing] = useState<BackupListing | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [running, setRunning] = useState(false)
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch("/api/backup")
-      const data = (await res.json()) as BackupListing
-      if (data.ok) setListing(data)
-      else {
-        toast.error(data.error ?? "备份清单读取失败")
-        setListing({ files: [] })
-      }
-    } catch {
-      toast.error("备份清单读取失败")
-      setListing({ files: [] })
+  useEffect(() => {
+    let active = true
+    void fetchBackupListing().then(({ listing: next, error }) => {
+      if (!active) return
+      if (error) toast.error(error)
+      setListing(next)
+    })
+    return () => {
+      active = false
     }
   }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
 
   async function runBackup() {
     setRunning(true)
@@ -95,7 +105,9 @@ export function BackupFrame() {
       const data = (await res.json()) as { ok?: boolean; message?: string; error?: string }
       if (!data.ok) throw new Error(data.error ?? "备份失败")
       toast.success(data.message || "备份完成")
-      await load()
+      const { listing: next, error } = await fetchBackupListing()
+      if (error) toast.error(error)
+      setListing(next)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "备份失败")
     } finally {

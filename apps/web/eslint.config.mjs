@@ -44,8 +44,8 @@ const eslintConfig = defineConfig([
     // than exempted rule by rule: an exemption list drifts, an ignore does not.
     "components/ui/**",
     "components/reui/**",
-    // Staging for installed blocks awaiting relocation. Empty at ship.
-    "components/blocks/**",
+    // Staging examples (non-production). `components/blocks/**` holds active
+    // production components and is linted with the rest of the app.
     "components/examples/**",
     // Third-party minified artefacts copied into `public/` (pdfjs worker and
     // similar). They are generated upstream, never edited here, and scanning

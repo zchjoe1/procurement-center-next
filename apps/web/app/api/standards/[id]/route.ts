@@ -6,15 +6,16 @@ import { NextRequest, NextResponse } from "next/server"
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { requireAdmin } from "@/lib/require-admin"
+import { requireSession } from "@/lib/require-session"
 
 /** 标准原件目录，与 standards/upload、standards/file 同根。 */
-const DOC_ROOT = path.join(process.cwd(), "data", "uploads", "standards")
+const DOC_ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads", "standards")
 
 /** 删除原件路径围栏：拒绝绝对路径 / .. / 越界，必须在 DOC_ROOT 内。 */
 function safeDocFile(raw: string): string | null {
   if (!raw || raw.includes("\0") || path.isAbsolute(raw)) return null
   if (raw.split(/[\\/]+/).some((s) => s === "..")) return null
-  const abs = path.resolve(DOC_ROOT, raw)
+  const abs = path.resolve(/* turbopackIgnore: true */ DOC_ROOT, raw)
   if (!abs.startsWith(DOC_ROOT + path.sep)) return null
   return abs
 }
@@ -33,9 +34,11 @@ function writesEnabled(): boolean {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   const { id: raw } = await params
   const id = Number(raw)
 

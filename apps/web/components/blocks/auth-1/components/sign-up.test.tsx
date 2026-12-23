@@ -106,6 +106,29 @@ describe("注册表单", () => {
     expect(screen.queryByRole("status")).toBeNull()
   })
 
+  it("空库引导模式显示管理员提示，提交成功后提示直接前往登录", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        bootstrap: true,
+        message: "首位管理员账号创建成功，请前往登录",
+      })
+    )
+    const user = userEvent.setup()
+    render(<SignUp isBootstrap />)
+
+    expect(screen.getByText(/首个注册账号将自动成为管理员/)).toBeInTheDocument()
+    const submit = screen.getByRole("button", { name: "创建首个管理员账号" })
+
+    await fillValid(user)
+    await user.click(submit)
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "首位管理员账号创建成功，请前往登录"
+    )
+    expect(screen.getByRole("button", { name: "前往登录" })).toHaveAttribute("href", "/sign-in")
+  })
+
   it("水合前的服务端 HTML 用 POST 提交且按钮禁用，密码不会拼进 URL", () => {
     const html = renderToStaticMarkup(<SignUp />)
     expect(html).toContain('method="post"')

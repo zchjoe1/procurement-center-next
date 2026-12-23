@@ -21,7 +21,7 @@ beforeAll(async () => {
     data: {
       username,
       name: "邮箱测试",
-      passwordHash: hashPassword("x-pass-123"),
+      passwordHash: await hashPassword("x-pass-123"),
       role: "viewer",
       status: "approved",
     },
@@ -31,7 +31,7 @@ beforeAll(async () => {
     data: {
       username: `${username}_other`,
       name: "另一人",
-      passwordHash: hashPassword("x-pass-123"),
+      passwordHash: await hashPassword("x-pass-123"),
       role: "viewer",
       status: "approved",
     },
@@ -130,6 +130,36 @@ describe("mail-service 绑定与解绑", () => {
     await expect(
       saveAccount({ userId, provider: "gmail", username: "a@gmail.com", secret: "x" })
     ).rejects.toThrow("OAuth2")
+    await expect(
+      saveAccount({
+        userId,
+        provider: "imap-custom",
+        host: "127.0.0.1",
+        port: 993,
+        username: "a@qq.com",
+        secret: "x",
+      })
+    ).rejects.toThrow("禁止连接内网或回环地址")
+    await expect(
+      saveAccount({
+        userId,
+        provider: "imap-custom",
+        host: "192.168.1.5",
+        port: 993,
+        username: "a@qq.com",
+        secret: "x",
+      })
+    ).rejects.toThrow("禁止连接内网或回环地址")
+    await expect(
+      saveAccount({
+        userId,
+        provider: "imap-custom",
+        host: "imap.qq.com",
+        port: 18080,
+        username: "a@qq.com",
+        secret: "x",
+      })
+    ).rejects.toThrow("不支持的 IMAP 端口")
   })
 })
 

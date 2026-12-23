@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { PRIVATE_STEADY_CACHE } from "@/lib/http-cache"
 import { LIST_LIMITS } from "@/lib/query-limits"
+import { requireSession } from "@/lib/require-session"
 
 /**
  * 标准知识库清单。
@@ -14,7 +15,9 @@ import { LIST_LIMITS } from "@/lib/query-limits"
 // 标准会随维护更新，别让构建期把它固化成静态响应。
 export const dynamic = "force-dynamic"
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   try {
     const rows = await prisma.materialStandard.findMany({
       orderBy: [{ materialName: "asc" }, { standardNo: "asc" }, { id: "asc" }],

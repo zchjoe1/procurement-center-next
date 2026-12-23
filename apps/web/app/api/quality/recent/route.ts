@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { qualityRecentBatches } from "@/lib/quality-data"
+import { requireSession } from "@/lib/require-session"
 
 /** 同一物料的近期批次（明细页上下文），按批归并、剔除送样 S 批。 */
 export async function GET(request: NextRequest) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   const params = request.nextUrl.searchParams
   try {
     const payload = await qualityRecentBatches(

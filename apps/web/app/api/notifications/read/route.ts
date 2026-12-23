@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
+import { NO_STORE } from "@/lib/http-cache"
 import { markNotificationsRead } from "@/lib/notifications"
+
+const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
 
 /**
  * 标记通知已读：body { ids: string[], unread?: boolean }。
@@ -13,7 +16,10 @@ export async function POST(request: NextRequest) {
       tokenFromCookie(request.headers.get("cookie"))
     )
     if (!user) {
-      return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 })
+      return NextResponse.json(
+        { ok: false, error: "未登录" },
+        { status: 401, headers: NO_STORE_HEADERS }
+      )
     }
     const body = (await request.json().catch(() => ({}))) as {
       ids?: unknown
@@ -23,14 +29,14 @@ export async function POST(request: NextRequest) {
       ? body.ids.filter((id): id is string => typeof id === "string")
       : []
     if (ids.length === 0) {
-      return NextResponse.json({ ok: true })
+      return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS })
     }
     await markNotificationsRead(user.id, ids, body.unread === true)
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS })
   } catch {
     return NextResponse.json(
       { ok: false, error: "保存已读状态失败" },
-      { status: 503 }
+      { status: 503, headers: NO_STORE_HEADERS }
     )
   }
 }

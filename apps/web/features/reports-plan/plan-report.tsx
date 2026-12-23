@@ -619,25 +619,44 @@ export function PlanReport({
           <FramePanel>
             <Empty className="py-16">
               <EmptyHeader>
-                <EmptyTitle>暂无 {year} 年计划</EmptyTitle>
+                <EmptyTitle>
+                  {year === 2027 && !rebuild
+                    ? "暂无 2027 年计划数据"
+                    : `暂无 ${year} 年计划`}
+                </EmptyTitle>
                 <EmptyDescription>
-                  当前只有 2027 年重建方案，请切回 2027 年查看。
+                  {year === 2027 && !rebuild
+                    ? "当前未能获取计划数据（可能业务库为空或 NC 桥暂未连通），请确认数据源后刷新重试。"
+                    : "当前只有 2027 年重建方案，请切回 2027 年查看。"}
                 </EmptyDescription>
               </EmptyHeader>
               <div className="flex flex-wrap justify-center gap-2 pt-2">
-                {YEAR_OPTIONS.map((option) => (
+                {year === 2027 && !rebuild ? (
                   <Button
-                    key={option}
                     type="button"
                     size="sm"
-                    variant={option === year ? "default" : "outline"}
+                    variant="outline"
                     onClick={() => {
-                      setYear(option)
+                      window.location.reload()
                     }}
                   >
-                    {option} 年
+                    刷新重试
                   </Button>
-                ))}
+                ) : (
+                  YEAR_OPTIONS.map((option) => (
+                    <Button
+                      key={option}
+                      type="button"
+                      size="sm"
+                      variant={option === year ? "default" : "outline"}
+                      onClick={() => {
+                        setYear(option)
+                      }}
+                    >
+                      {option} 年
+                    </Button>
+                  ))
+                )}
               </div>
             </Empty>
           </FramePanel>

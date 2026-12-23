@@ -8,6 +8,9 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return
 
+  const { ensureSqlitePragmas } = await import("./lib/db")
+  await ensureSqlitePragmas()
+
   const { startScheduler } = await import("./lib/scheduler")
   startScheduler()
 }

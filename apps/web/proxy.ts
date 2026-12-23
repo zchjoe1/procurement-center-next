@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import {
+  getCachedSession,
+  invalidateSessionByCookie,
+  setCachedSession,
+} from "@/lib/proxy-session-cache"
+import {
   SESSION_NAME_HEADER,
   SESSION_ROLE_HEADER,
   SESSION_USERNAME_HEADER,
@@ -29,26 +34,14 @@ const STATIC_ASSET_RE =
   /\.(?:ico|png|jpe?g|gif|svg|webp|avif|css|js|mjs|map|txt|xml|woff2?|ttf|otf|eot|webmanifest)$/i
 
 /**
- * 会话校验结果短缓存：一次文档请求只做一次内部 fetch，连续导航/静态接口
- * 复用 15 秒内的结果，避免每次请求都多一跳 /api/auth/me。
- * 只缓存「已登录」结果；cookie 变化（重新登录/退出）自然换 key，换代最迟 15s。
- */
-const SESSION_CACHE_TTL_MS = 15_000
-const SESSION_CACHE_MAX = 500
-type SessionProfile = {
-  role?: string | null
-  name?: string
-  username?: string
-}
-type SessionCacheEntry = SessionProfile & { expiresAt: number }
-const sessionCache = new Map<string, SessionCacheEntry>()
-
-/**
  * 放行并把（已验过的）角色与账号显示信息写进下游请求头。
  * ⛔ 先删掉客户端自带的同名头，防伪造管理员角色/用户名骗过导航过滤与侧栏显示。
  * 姓名/账号可能含中文：HTTP 头只能放 ASCII，按 encodeURIComponent 编码。
  */
-function passThrough(request: NextRequest, profile?: SessionProfile) {
+function passThrough(
+  request: NextRequest,
+  profile?: { role?: string | null; name?: string; username?: string }
+) {
   const headers = new Headers(request.headers)
   for (const name of SESSION_HEADERS) headers.delete(name)
   if (profile?.role) headers.set(SESSION_ROLE_HEADER, profile.role)
@@ -65,31 +58,38 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   // 静态资源、favicon、Next 内部请求直接放行。
+  // ⛔ /api/* 绝不按静态后缀放行：避免带文件后缀的接口路径（如 /api/xxx/a.png）绕过登录守卫。
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/images/") ||
     pathname === "/favicon.ico" ||
-    STATIC_ASSET_RE.test(pathname)
+    (!pathname.startsWith("/api/") && STATIC_ASSET_RE.test(pathname))
   ) {
     return passThrough(request)
   }
   if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    // 登出请求立即使同会话的 15s proxy 缓存失效，防止旧 cookie 在 TTL 内继续放行。
+    if (pathname === "/api/auth/logout" && request.method === "POST") {
+      invalidateSessionByCookie(request.headers.get("cookie"))
+    }
     return passThrough(request)
   }
 
   try {
     const cookie = request.headers.get("cookie") ?? ""
     const now = Date.now()
-    const cached = cookie ? sessionCache.get(cookie) : undefined
+    const cached = cookie ? getCachedSession(cookie, now) : undefined
     let payload: {
       ok?: boolean
+      userId?: number
       role?: string | null
       name?: string
       username?: string
     }
-    if (cached && cached.expiresAt > now) {
+    if (cached) {
       payload = {
         ok: true,
+        userId: cached.userId,
         role: cached.role,
         name: cached.name,
         username: cached.username,
@@ -101,13 +101,18 @@ export async function proxy(request: NextRequest) {
       })
       payload = (await me.json()) as typeof payload
       if (payload.ok && cookie) {
-        if (sessionCache.size >= SESSION_CACHE_MAX) sessionCache.clear()
-        sessionCache.set(cookie, {
-          role: payload.role,
-          name: payload.name,
-          username: payload.username,
-          expiresAt: now + SESSION_CACHE_TTL_MS,
-        })
+        setCachedSession(
+          cookie,
+          {
+            userId: payload.userId,
+            role: payload.role,
+            name: payload.name,
+            username: payload.username,
+          },
+          now
+        )
+      } else if (cookie) {
+        invalidateSessionByCookie(cookie)
       }
     }
     if (payload.ok) {
@@ -138,7 +143,7 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json(
       { ok: false, error: "未登录" },
-      { status: 401 }
+      { status: 401, headers: { "Cache-Control": "no-store" } }
     )
   }
 

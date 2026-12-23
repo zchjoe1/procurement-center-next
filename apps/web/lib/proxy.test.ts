@@ -1,6 +1,11 @@
 import { NextRequest } from "next/server"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import {
+  invalidateSessionByToken,
+  invalidateSessionsForUser,
+  resetProxySessionCache,
+} from "./proxy-session-cache"
 import { proxy } from "../proxy"
 
 function mockMe(role: string | null) {
@@ -12,6 +17,7 @@ function mockMe(role: string | null) {
   )
 }
 
+beforeEach(() => resetProxySessionCache())
 afterEach(() => vi.unstubAllGlobals())
 
 function request(path: string) {
@@ -52,6 +58,28 @@ describe("proxy role gate", () => {
     expect(blocked.status).toBe(401)
     const asset = await proxy(request("/images/logo.png"))
     expect(asset.status).toBe(200)
+  })
+
+  it("/api/ 路径即使带静态资源后缀也绝不放行，防止附件/导出接口绕过登录守卫", async () => {
+    mockMe(null)
+    const apiPaths = [
+      "/api/standards/file/spec.png",
+      "/api/suppliers/visit-photo.jpg",
+      "/api/ledger/export.xml",
+      "/api/debug/log.txt",
+      "/api/script.js",
+      "/api/logo.svg",
+    ]
+    for (const p of apiPaths) {
+      const res = await proxy(request(p))
+      expect(res.status, `expected ${p} to return 401`).toBe(401)
+    }
+
+    // 非 /api/ 的真实静态资源依然放行
+    for (const p of ["/service-worker.js", "/manifest.webmanifest", "/favicon.ico"]) {
+      const res = await proxy(request(p))
+      expect(res.status, `expected ${p} to pass through`).toBe(200)
+    }
   })
 
   it("验过的角色通过内部请求头透传给下游，layout 不再查库", async () => {
@@ -142,5 +170,121 @@ describe("proxy role gate", () => {
     await proxy(req())
     await proxy(req())
     expect(calls).toHaveBeenCalledTimes(1)
+  })
+
+  it("登出（POST /api/auth/logout）后 15 秒缓存立即失效，旧 cookie 不可再放行", async () => {
+    let loggedIn = true
+    const calls = vi.fn(async () => ({
+      json: async () =>
+        loggedIn
+          ? { ok: true, userId: 7, role: "admin", name: "管理员", username: "admin" }
+          : { ok: false },
+    }))
+    vi.stubGlobal("fetch", calls)
+    const token = "logout-token-1"
+    const cookie = `sidebar_state=true; pc_sid=${token}`
+
+    // 首次访问命中 /api/auth/me 并写入缓存，第二次命中缓存不再 fetch。
+    const first = await proxy(
+      new NextRequest(new URL("/ledger/standards", "http://localhost:3000"), {
+        headers: { cookie },
+      })
+    )
+    expect(first.status).toBe(200)
+    await proxy(
+      new NextRequest(new URL("/ledger/standards", "http://localhost:3000"), {
+        headers: { cookie },
+      })
+    )
+    expect(calls).toHaveBeenCalledTimes(1)
+
+    // 发起登出请求，服务端同步失效会话。
+    loggedIn = false
+    await proxy(
+      new NextRequest(new URL("/api/auth/logout", "http://localhost:3000"), {
+        method: "POST",
+        headers: { cookie },
+      })
+    )
+
+    // 15 秒内重放同一旧 cookie 必须重新回源校验并被拦下。
+    const afterLogout = await proxy(
+      new NextRequest(new URL("/api/standards", "http://localhost:3000"), {
+        headers: { cookie: `pc_sid=${token}` },
+      })
+    )
+    expect(calls).toHaveBeenCalledTimes(2)
+    expect(afterLogout.status).toBe(401)
+  })
+
+  it("按 token 或用户失效缓存后，禁用/踢下线账号立即重验并被拒", async () => {
+    let active = true
+    const calls = vi.fn(async () => ({
+      json: async () =>
+        active
+          ? { ok: true, userId: 42, role: "admin", name: "禁用测试", username: "dis_user" }
+          : { ok: false },
+    }))
+    vi.stubGlobal("fetch", calls)
+    const cookieA = "pc_sid=user-sess-a"
+    const cookieB = "pc_sid=user-sess-b; theme=light"
+
+    expect(
+      (
+        await proxy(
+          new NextRequest(new URL("/admin/users", "http://localhost:3000"), {
+            headers: { cookie: cookieA },
+          })
+        )
+      ).status
+    ).toBe(200)
+    expect(
+      (
+        await proxy(
+          new NextRequest(new URL("/admin/users", "http://localhost:3000"), {
+            headers: { cookie: cookieB },
+          })
+        )
+      ).status
+    ).toBe(200)
+    expect(calls).toHaveBeenCalledTimes(2)
+
+    // 模拟禁用用户：按 userId/username 清空该用户所有缓存会话。
+    active = false
+    invalidateSessionsForUser({ userId: 42, username: "dis_user" })
+
+    const blockedA = await proxy(
+      new NextRequest(new URL("/admin/users", "http://localhost:3000"), {
+        headers: { cookie: cookieA },
+      })
+    )
+    const blockedB = await proxy(
+      new NextRequest(new URL("/api/admin/users", "http://localhost:3000"), {
+        headers: { cookie: cookieB },
+      })
+    )
+    expect(calls).toHaveBeenCalledTimes(4)
+    expect(new URL(blockedA.headers.get("location")!).pathname).toBe("/sign-in")
+    expect(blockedB.status).toBe(401)
+
+    // 单独按 token 失效也生效
+    active = true
+    expect(
+      (
+        await proxy(
+          new NextRequest(new URL("/ledger/standards", "http://localhost:3000"), {
+            headers: { cookie: cookieA },
+          })
+        )
+      ).status
+    ).toBe(200)
+    active = false
+    invalidateSessionByToken("user-sess-a")
+    const reblocked = await proxy(
+      new NextRequest(new URL("/api/standards", "http://localhost:3000"), {
+        headers: { cookie: cookieA },
+      })
+    )
+    expect(reblocked.status).toBe(401)
   })
 })

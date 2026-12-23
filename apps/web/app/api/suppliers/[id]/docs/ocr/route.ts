@@ -1,6 +1,12 @@
+import { randomUUID } from "node:crypto"
+
 import { NextRequest, NextResponse } from "next/server"
 
+import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { CERT_PROMPT, fieldsFromAnswer } from "@/lib/cert-ocr"
+import { NO_STORE } from "@/lib/http-cache"
+
+const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
 import { callTextLLM, callVisionLLM, llmKeyMissing } from "@/lib/llm"
 import { requireAdmin } from "@/lib/require-admin"
 
@@ -20,6 +26,8 @@ export const runtime = "nodejs"
 
 type OcrTask = {
   status: "running" | "done" | "error"
+  userId: number
+  supplierId: number
   startedAt: number
   finishedAt?: number
   fields?: ReturnType<typeof fieldsFromAnswer>
@@ -51,13 +59,13 @@ function prune() {
 
 function finish(taskId: string, patch: Partial<OcrTask>) {
   const prev = TASKS.get(taskId)
+  if (!prev) return
   TASKS.set(taskId, {
     ...prev,
-    status: patch.status || "done",
-    startedAt: prev?.startedAt || Date.now(),
-    finishedAt: Date.now(),
     ...patch,
-  } as OcrTask)
+    status: patch.status || "done",
+    finishedAt: Date.now(),
+  })
   prune()
 }
 
@@ -68,6 +76,10 @@ export async function POST(
   // 权限：未登录 401、非 admin 403（不让 viewer 白嫖模型额度）。
   const denied = await requireAdmin(request)
   if (denied) return denied
+  const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
+  if (!user) {
+    return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 })
+  }
 
   const id = Number((await params).id)
   if (!Number.isInteger(id) || id <= 0) {
@@ -106,8 +118,13 @@ export async function POST(
     }
   }
 
-  const taskId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
-  TASKS.set(taskId, { status: "running", startedAt: Date.now() })
+  const taskId = randomUUID()
+  TASKS.set(taskId, {
+    status: "running",
+    userId: user.id,
+    supplierId: id,
+    startedAt: Date.now(),
+  })
   prune()
 
   void (async () => {
@@ -140,25 +157,49 @@ export async function POST(
     }
   })()
 
-  return NextResponse.json({ ok: true, taskId })
+  return NextResponse.json({ ok: true, taskId }, { headers: NO_STORE_HEADERS })
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const denied = await requireAdmin(request)
   if (denied) return denied
+  const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
+  if (!user) {
+    return NextResponse.json(
+      { ok: false, error: "未登录" },
+      { status: 401, headers: NO_STORE_HEADERS }
+    )
+  }
+
+  const id = Number((await params).id)
+  if (!Number.isInteger(id) || id <= 0) {
+    return NextResponse.json(
+      { ok: false, error: "供应商 id 不合法" },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
+  }
 
   const taskId = request.nextUrl.searchParams.get("taskId") || ""
   const task = TASKS.get(taskId)
-  if (!task) {
-    return NextResponse.json({ ok: false, error: "任务不存在或已过期" }, { status: 404 })
+  if (!task || task.userId !== user.id || task.supplierId !== id) {
+    return NextResponse.json(
+      { ok: false, error: "任务不存在或已过期" },
+      { status: 404, headers: NO_STORE_HEADERS }
+    )
   }
-  return NextResponse.json({
-    ok: true,
-    status: task.status,
-    fields: task.fields,
-    raw: task.raw,
-    method: task.method,
-    code: task.code,
-    message: task.message,
-  })
+  return NextResponse.json(
+    {
+      ok: true,
+      status: task.status,
+      fields: task.fields,
+      raw: task.raw,
+      method: task.method,
+      code: task.code,
+      message: task.message,
+    },
+    { headers: NO_STORE_HEADERS }
+  )
 }

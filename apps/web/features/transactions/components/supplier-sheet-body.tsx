@@ -72,7 +72,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
-import { SHEET_BODY } from "@/features/pnl/components/line-sheet-shared"
+import { SHEET_BODY } from "@/components/sheet-chrome"
 import { KPI_TONE, type KpiTone } from "@/features/suppliers/supplier-kpi-tone"
 import { supplierMaterialList } from "@/features/suppliers/supplier-materials"
 import type { AuditEvent, SupplierSaved } from "./data-types"

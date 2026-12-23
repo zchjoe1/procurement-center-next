@@ -26,6 +26,7 @@ vi.mock("@/lib/mail-service", () => ({
 }))
 
 import { DELETE, GET, POST } from "./route"
+import { ImapHostGuardError } from "@/lib/mail-host-guard"
 
 const user = { id: 7, username: "u", name: "优", role: "viewer", status: "approved" }
 
@@ -109,6 +110,42 @@ describe("POST /api/account/mail", () => {
   it("非法 JSON 回 400", async () => {
     const res = await POST(req("POST", "/api/account/mail", "{bad"))
     expect(res.status).toBe(400)
+    expect(saveAccount).not.toHaveBeenCalled()
+  })
+
+  it("SSRF 拦截错误与非法端口类型回 400", async () => {
+    saveAccount.mockRejectedValue(new ImapHostGuardError("禁止连接内网或回环地址"))
+    const blocked = await POST(
+      req(
+        "POST",
+        "/api/account/mail",
+        JSON.stringify({
+          provider: "imap-custom",
+          host: "127.0.0.1",
+          port: 993,
+          username: "a@qq.com",
+          secret: "auth-code",
+        })
+      )
+    )
+    expect(blocked.status).toBe(400)
+    expect((await blocked.json()).error).toBe("禁止连接内网或回环地址")
+
+    saveAccount.mockReset()
+    const badPortType = await POST(
+      req(
+        "POST",
+        "/api/account/mail",
+        JSON.stringify({
+          provider: "imap-custom",
+          host: "imap.qq.com",
+          port: { bad: true },
+          username: "a@qq.com",
+          secret: "auth-code",
+        })
+      )
+    )
+    expect(badPortType.status).toBe(400)
     expect(saveAccount).not.toHaveBeenCalled()
   })
 })

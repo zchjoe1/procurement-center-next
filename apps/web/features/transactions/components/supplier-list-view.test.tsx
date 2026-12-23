@@ -4,8 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { supplierToEvent } from "@/lib/supplier-events"
 import type { SupplierRecord } from "@/lib/supplier-data"
-import { AuditLog } from "./audit-log"
-import { createSupplierColumns } from "./supplier-columns"
+import { SupplierAuditLog } from "./supplier-audit-log"
 
 const CREATED = "2026-12-07T06:17:17.345Z"
 
@@ -83,11 +82,8 @@ async function renderSupplier() {
   const user = userEvent.setup()
   await act(async () => {
     render(
-      <AuditLog
-        initialEvents={events}
-        columnFactory={createSupplierColumns}
-        supplierView
-        showNewEntry={false}
+      <SupplierAuditLog
+        events={events}
         signalModules={{ left: <div />, right: <div /> }}
       />
     )
@@ -146,11 +142,8 @@ describe("供应商列表：中文标签、列与数据", () => {
     const user = userEvent.setup()
     await act(async () => {
       render(
-        <AuditLog
-          initialEvents={twelve}
-          columnFactory={createSupplierColumns}
-          supplierView
-          showNewEntry={false}
+        <SupplierAuditLog
+          events={twelve}
           signalModules={{ left: <div />, right: <div /> }}
         />
       )

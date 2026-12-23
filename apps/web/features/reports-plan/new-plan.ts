@@ -6,8 +6,11 @@
  */
 import { getAnnualPlan } from "@/lib/annual-plan-store"
 import { prisma } from "@/lib/db"
+import {
+  fetchPlanBridgeJson,
+  PlanBridgeUnavailableError,
+} from "./plan-bridge"
 
-const BRIDGE = process.env.PLAN_BRIDGE || "http://127.0.0.1:18080"
 const CAT_CODE: Record<string, string> = {
   盘元: "1201", 药芯焊丝: "1202", 不锈钢丝: "1203",
   铁合金: "1401", 钛系列: "1501", 化工: "1801", 矿石: "1701",
@@ -150,25 +153,50 @@ export type NewPlan = {
     amount: number
   }
   rows: NewPlanRow[]
+  /** NC 桥未配置或不可达时的降级标记（使用本地草案与价格构建，接口返回 200）。 */
+  bridgeOffline?: boolean
+  /** 降级原因说明。 */
+  warning?: string
 }
 
 async function getJson(path: string) {
-  const res = await fetch(BRIDGE + path, { signal: AbortSignal.timeout(20000) })
-  if (!res.ok) throw new Error(`桥请求失败 ${path}: HTTP ${res.status}`)
-  return (await res.json()) as { rows?: unknown[][] }
+  return fetchPlanBridgeJson(path, 20000)
 }
 
 let cache: { at: number; data: NewPlan } | null = null
 
+export function invalidateNewPlanCache() {
+  cache = null
+}
+
 export async function buildNewPlan(force = false): Promise<NewPlan> {
   if (!force && cache && Date.now() - cache.at < 5 * 60 * 1000) return cache.data
 
-  const [outbound, rawmat] = await Promise.all([
-    getJson("/outbound?from=2026-01-01&to=2026-12-31&detail=true&maxLimit=5000"),
-    getJson("/rawmat?src=legacy&maxLimit=1000"),
-  ])
-  const outRows = outbound.rows ?? []
-  const rawRows = rawmat.rows ?? []
+  let outRows: unknown[][] = []
+  let rawRows: unknown[][] = []
+  let bridgeOffline = false
+  let warning: string | undefined
+
+  try {
+    const [outbound, rawmat] = await Promise.all([
+      getJson("/outbound?from=2026-01-01&to=2026-12-31&detail=true&maxLimit=5000"),
+      getJson("/rawmat?src=legacy&maxLimit=1000"),
+    ])
+    outRows = outbound.rows ?? []
+    rawRows = rawmat.rows ?? []
+  } catch (error) {
+    if (!(error instanceof PlanBridgeUnavailableError)) throw error
+    if (cache) {
+      console.warn("[plan-new] NC 桥不可用，回退旧缓存：", error.message)
+      return cache.data
+    }
+    bridgeOffline = true
+    warning =
+      error.reason === "unconfigured"
+        ? error.message
+        : `NC 桥暂不可达，已降级为本地草案数据（${error.message}）`
+    console.warn("[plan-new] NC 桥不可用，降级为本地草案：", error.message)
+  }
 
   // 桥出库：[0]分类 [2]物料名 [3]规格 [4]数量；同归一 key 只累加一次
   const demandIndex = new Map<string, { qty: number; names: Set<string> }>()
@@ -373,7 +401,10 @@ export async function buildNewPlan(force = false): Promise<NewPlan> {
       purchase: sum((r) => r.purchase), amount: sum((r) => r.amount),
     },
     rows,
+    ...(bridgeOffline ? { bridgeOffline: true, warning } : {}),
   }
-  cache = { at: Date.now(), data }
+  if (!bridgeOffline) {
+    cache = { at: Date.now(), data }
+  }
   return data
 }

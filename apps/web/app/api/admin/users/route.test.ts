@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { hashPassword, login, verifyPassword } from "@/lib/auth"
 import { prisma } from "@/lib/db"
+import { getCachedSession, setCachedSession } from "@/lib/proxy-session-cache"
 
 import { GET } from "./route"
 import { DELETE, PATCH } from "./[id]/route"
@@ -39,7 +40,7 @@ beforeAll(async () => {
     data: {
       username: "admin",
       name: "管理员",
-      passwordHash: hashPassword("ci-seed-admin"),
+      passwordHash: await hashPassword("ci-seed-admin"),
       role: "admin",
       status: "approved",
     },
@@ -96,7 +97,7 @@ describe("管理员批准 pending 账号", () => {
       data: {
         username,
         name: "审批测试",
-        passwordHash: hashPassword("approve123"),
+        passwordHash: await hashPassword("approve123"),
         status: "pending",
       },
     })
@@ -148,7 +149,7 @@ describe("管理员禁用/启用与角色调整", () => {
       data: {
         username: `${username}_dis`,
         name: "禁用测试",
-        passwordHash: hashPassword("disable123"),
+        passwordHash: await hashPassword("disable123"),
         status: "approved",
       },
     })
@@ -159,6 +160,11 @@ describe("管理员禁用/启用与角色调整", () => {
         userId: user.id,
         expiresAt: new Date(Date.now() + 60_000),
       },
+    })
+    setCachedSession(`pc_sid=${userSession}`, {
+      userId: user.id,
+      role: "viewer",
+      username: user.username,
     })
 
     const res = await PATCH(
@@ -174,10 +180,11 @@ describe("管理员禁用/启用与角色调整", () => {
       ok: true,
       user: expect.objectContaining({ id: user.id, status: "disabled" }),
     })
-    // 会话即时清空（踢下线）
+    // 会话即时清空（踢下线），且 15s proxy 缓存同步失效
     expect(
       await prisma.session.findFirst({ where: { token: userSession } })
     ).toBeNull()
+    expect(getCachedSession(`pc_sid=${userSession}`)).toBeUndefined()
 
     // 启用回 approved
     const re = await PATCH(
@@ -199,7 +206,7 @@ describe("管理员禁用/启用与角色调整", () => {
       data: {
         username: `${username}_role`,
         name: "角色测试",
-        passwordHash: hashPassword("role123"),
+        passwordHash: await hashPassword("role123"),
         status: "approved",
         role: "viewer",
       },
@@ -255,7 +262,7 @@ describe("管理员禁用/启用与角色调整", () => {
       data: {
         username: `${username}_pdis`,
         name: "待审批禁用",
-        passwordHash: hashPassword("pdis123"),
+        passwordHash: await hashPassword("pdis123"),
         status: "pending",
       },
     })
@@ -277,7 +284,7 @@ describe("拒绝注册申请（删除 pending 账号）", () => {  it("DELETE �
       data: {
         username: `${username}_del`,
         name: "待删除",
-        passwordHash: hashPassword("del123"),
+        passwordHash: await hashPassword("del123"),
         status: "pending",
       },
     })
@@ -296,7 +303,7 @@ describe("拒绝注册申请（删除 pending 账号）", () => {  it("DELETE �
       data: {
         username: `${username}_keep`,
         name: "正式账号",
-        passwordHash: hashPassword("keep123"),
+        passwordHash: await hashPassword("keep123"),
         status: "approved",
       },
     })
@@ -319,7 +326,7 @@ describe("禁用账号登录拦截", () => {
       data: {
         username: `${username}_login`,
         name: "登录拦截",
-        passwordHash: hashPassword(pwd),
+        passwordHash: await hashPassword(pwd),
         status: "approved",
       },
     })
@@ -372,7 +379,7 @@ describe("管理员重置密码（写操作第二试点）", () => {
       data: {
         username: `${username}_pwd`,
         name: "改密测试",
-        passwordHash: hashPassword("oldpass1"),
+        passwordHash: await hashPassword("oldpass1"),
         status: "approved",
       },
     })
@@ -388,8 +395,8 @@ describe("管理员重置密码（写操作第二试点）", () => {
 
     // 新密码 hash 入库（旧密码失效、新密码验真）
     const saved = await prisma.user.findUniqueOrThrow({ where: { id: target.id } })
-    expect(verifyPassword("brandnew9", saved.passwordHash)).toBe(true)
-    expect(verifyPassword("oldpass1", saved.passwordHash)).toBe(false)
+    expect(await verifyPassword("brandnew9", saved.passwordHash)).toBe(true)
+    expect(await verifyPassword("oldpass1", saved.passwordHash)).toBe(false)
     // 会话作废
     expect(await prisma.session.findFirst({ where: { token: targetSession } })).toBeNull()
     // 审计存在且不含明文
@@ -411,7 +418,7 @@ describe("管理员删除账号（放宽 + 防呆）", () => {
       data: {
         username: `${username}_del`,
         name: "删除测试",
-        passwordHash: hashPassword("delpass1"),
+        passwordHash: await hashPassword("delpass1"),
         status: "approved",
       },
     })

@@ -7,7 +7,7 @@ import {
 } from "@/components/app-shell/sidebar-state"
 import { readSessionProfile } from "@/lib/session-header"
 import { getSessionUser, SESSION_COOKIE } from "@/lib/auth"
-import { getNotificationsForUser } from "@/lib/notifications"
+import { getNotificationsSnapshotForUser } from "@/lib/notifications"
 import type { Notification } from "@/components/app-shell/notifications-data"
 
 // The shell mounts once, here, so the sidebar and its collapsed state survive
@@ -55,14 +55,18 @@ export default async function AppLayout({
 
   // 顶栏铃铛的真实通知（调度异常/资质到期/未绑工号）：服务端取一次，避免首屏后再闪出角标。
   let notifications: Notification[] = []
+  let notifNow: number | undefined
   try {
     if (sessionUser?.username) {
-      notifications = await getNotificationsForUser(sessionUser.username)
+      const snapshot = await getNotificationsSnapshotForUser(
+        sessionUser.username
+      )
+      notifications = snapshot.items
+      notifNow = snapshot.nowMs
     }
   } catch {
     notifications = []
   }
-  const notifNow = Date.now()
 
   return (
     <AppShell

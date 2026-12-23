@@ -12,7 +12,7 @@ export function docWritesEnabled(): boolean {
 }
 
 /** 原件目录：data/uploads/suppliers（与老项目 suppliers/ 子目录规范一致）。 */
-export const DOC_ROOT = path.join(process.cwd(), "data", "uploads", "suppliers")
+export const DOC_ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads", "suppliers")
 
 /** 仅 PDF / 常见图片（最简版不做 Office/CSV 识别，也收紧攻击面）。 */
 export const ALLOWED_DOC_EXT = new Set([".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp"])

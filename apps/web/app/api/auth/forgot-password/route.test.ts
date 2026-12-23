@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 
 import { hashPassword } from "@/lib/auth"
 import { prisma } from "@/lib/db"
@@ -29,6 +29,17 @@ function jsonRequest(url: string, method: string, body?: unknown, cookie?: strin
   })
 }
 
+const originalTrustProxy = process.env.AUTH_TRUST_PROXY
+
+beforeEach(() => {
+  delete process.env.AUTH_TRUST_PROXY
+})
+
+afterEach(() => {
+  if (originalTrustProxy === undefined) delete process.env.AUTH_TRUST_PROXY
+  else process.env.AUTH_TRUST_PROXY = originalTrustProxy
+})
+
 beforeAll(async () => {
   await ensurePasswordResetTable()
   process.env.ALLOW_USER_WRITES = "1"
@@ -36,7 +47,7 @@ beforeAll(async () => {
     data: {
       username,
       name: "忘密测试",
-      passwordHash: hashPassword("old-pass-1"),
+      passwordHash: await hashPassword("old-pass-1"),
       role: "viewer",
       status: "approved",
     },
@@ -46,7 +57,7 @@ beforeAll(async () => {
     data: {
       username: adminName,
       name: "忘密管理员",
-      passwordHash: hashPassword("admin-pass-1"),
+      passwordHash: await hashPassword("admin-pass-1"),
       role: "admin",
       status: "approved",
     },
@@ -131,7 +142,8 @@ describe("/api/auth/forgot-password", () => {
     expect(left).toHaveLength(0)
   })
 
-  it("同一 IP + 账号 1 分钟内超过 5 次申请返回 429", async () => {
+  it("可信反代下（AUTH_TRUST_PROXY=1）同一 IP + 账号 1 分钟内超过 5 次申请返回 429", async () => {
+    process.env.AUTH_TRUST_PROXY = "1"
     const spamName = `flood_${suffix}`
     const request = (ip: string) =>
       new NextRequest("http://localhost/api/auth/forgot-password", {
@@ -147,5 +159,23 @@ describe("/api/auth/forgot-password", () => {
     expect(blocked.headers.get("retry-after")).toBe("60")
     // 换 IP 不受另一 IP 的窗口影响（账号不存在也统一回 200）。
     expect((await forgot(request("203.0.113.10"))).status).toBe(200)
+  })
+
+  it("默认不信任转发头：伪造 X-Forwarded-For 绕不过限速", async () => {
+    const spamName = `spoof_${suffix}`
+    const request = (ip: string) =>
+      new NextRequest("http://localhost/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": ip },
+        body: JSON.stringify({ username: spamName }),
+      })
+    const spoofed = ["1.1.1.1", "2.2.2.2", "3.3.3.3", "4.4.4.4", "5.5.5.5"]
+    for (const ip of spoofed) {
+      expect((await forgot(request(ip))).status).toBe(200)
+    }
+    // 第 6 次换新 X-Forwarded-For 也照样被限速（key 用 direct，不采信转发头）
+    const blocked = await forgot(request("6.6.6.6"))
+    expect(blocked.status).toBe(429)
+    expect(blocked.headers.get("retry-after")).toBe("60")
   })
 })

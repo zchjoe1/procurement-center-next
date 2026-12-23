@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { getQualityBatches } from "@/lib/quality-data"
+import { requireSession } from "@/lib/require-session"
 
 /**
  * 质量分析明细的翻页/筛选口。
  * 与首屏共用 lib/quality-data.ts 的本地快照口径（prisma 直查，stale_at IS NULL）。
  */
 export async function GET(request: NextRequest) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   const params = request.nextUrl.searchParams
   const status = params.get("status")
   const verdict = params.get("verdict")

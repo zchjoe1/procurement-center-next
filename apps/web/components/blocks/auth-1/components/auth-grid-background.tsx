@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ComponentPropsWithoutRef,
@@ -63,7 +64,7 @@ export function AnimatedGridPattern({
   const id = useId()
   const containerRef = useRef<SVGSVGElement | null>(null)
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 })
-  const [squares, setSquares] = useState<Array<Square>>([])
+  const [iterations, setIterations] = useState<Record<number, number>>({})
   const [exclude, setExclude] = useState<CellBox | null>(null)
 
   const getPos = useCallback(
@@ -96,44 +97,26 @@ export function AnimatedGridPattern({
     [dimensions.height, dimensions.width, height, width, exclude]
   )
 
-  const generateSquares = useCallback(
-    (count: number) => {
-      return Array.from({ length: count }, (_, index) => ({
+  const squares = useMemo<Array<Square>>(() => {
+    if (!dimensions.width || !dimensions.height) return []
+    return Array.from({ length: numSquares }, (_, index) => {
+      const iteration = iterations[index] ?? 0
+      const seed =
+        iteration === 0 ? index + 1 : (index + 1) * 97 + iteration * 13
+      return {
         id: index,
-        pos: getPos(index + 1),
-        iteration: 0,
-      }))
-    },
-    [getPos]
-  )
+        pos: getPos(seed),
+        iteration,
+      }
+    })
+  }, [dimensions.height, dimensions.width, getPos, iterations, numSquares])
 
-  const updateSquarePosition = useCallback(
-    (squareId: number) => {
-      setSquares((currentSquares) => {
-        const current = currentSquares[squareId]
-        if (!current || current.id !== squareId) {
-          return currentSquares
-        }
-
-        const nextSquares = currentSquares.slice()
-        const nextIteration = current.iteration + 1
-        nextSquares[squareId] = {
-          ...current,
-          pos: getPos((squareId + 1) * 97 + nextIteration * 13),
-          iteration: nextIteration,
-        }
-
-        return nextSquares
-      })
-    },
-    [getPos]
-  )
-
-  useEffect(() => {
-    if (dimensions.width && dimensions.height) {
-      setSquares(generateSquares(numSquares))
-    }
-  }, [dimensions.width, dimensions.height, generateSquares, numSquares])
+  const updateSquarePosition = useCallback((squareId: number) => {
+    setIterations((prev) => ({
+      ...prev,
+      [squareId]: (prev[squareId] ?? 0) + 1,
+    }))
+  }, [])
 
   useEffect(() => {
     const element = containerRef.current

@@ -3,8 +3,6 @@ import { describe, expect, it } from "vitest"
 import { figuresOf } from "@/features/budgets/components/budget-math"
 import { LINES as BUDGET_LINES } from "@/features/budgets/components/data"
 import { periodsOf, tableOf } from "@/features/cash-flow/components/cashflow"
-import { LINES as PNL_LINES, OWNERS } from "@/features/pnl/components/data"
-import { CUSTOMERS, INVOICES } from "@/features/receivables/components/data"
 import {
   ACTORS,
   EVENTS,
@@ -65,27 +63,6 @@ describe("the notification feed, on Margin's records", () => {
     expect(approval.at.slice(0, 10)).toBe(event.at.slice(0, 10))
     expect(approval.body).toContain("us-payment-releaser on US Inc")
     expect(approval.body).toContain("second approver from Finance")
-  })
-
-  it("tells of Summit Outdoor's payment on INV-8140, today, in full", () => {
-    const payment = byId("payment")
-    const invoice = INVOICES.find((item) => item.id === payment.opens?.id)!
-    expect(CUSTOMERS[invoice.customerId].name).toBe("Summit Outdoor")
-    expect(invoice.payments).toEqual([
-      expect.objectContaining({ day: "2026-11-04", amount: invoice.amount }),
-    ])
-    expect(payment.badge).toBe(`$${invoice.amount.toLocaleString("en-US")}.00`)
-    expect(payment.body).toBe("Summit Outdoor paid invoice INV-8140.")
-  })
-
-  it("mentions the P&L's Paid Search, Leo's line, under his face", () => {
-    const mention = byId("mention")
-    const line = PNL_LINES.find((item) => item.id === mention.opens?.id)!
-    expect(line.label).toBe(mention.link)
-    expect(line.section).toBe("marketing")
-    const leo = OWNERS.find((owner) => owner.id === line.ownerId)!
-    expect(mention.username).toBe(`@${leo.id}`)
-    expect(mention.avatar?.src).toBe(leo.avatar)
   })
 
   it("quotes the Budgets project's forecast against its budget", () => {

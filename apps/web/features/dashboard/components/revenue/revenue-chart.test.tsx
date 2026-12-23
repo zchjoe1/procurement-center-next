@@ -289,6 +289,31 @@ describe("RevenueChart", () => {
     expect(screen.queryByText("较去年同月")).not.toBeInTheDocument()
   })
 
+  it("空库数据（months/plans 为空、point 为 undefined）时正常降级不报错", () => {
+    const emptyData: ChartDataPayload = {
+      year: 0,
+      granularity: "year",
+      months: [],
+      plans: [],
+      revenue: {},
+      prev: {},
+      openMonth: null,
+      defaultMonth: "",
+      bookedThrough: "",
+      syncedAt: "刚刚",
+      fetchedAt: "2026-12-23T00:00:00.000Z",
+    }
+    render(<RevenueChart data={emptyData} />)
+
+    expect(screen.getByText("采购趋势")).toBeInTheDocument()
+    expect(screen.getByText("年度采购额")).toBeInTheDocument()
+    expect(screen.getByText("主力品类")).toBeInTheDocument()
+    expect(screen.getByText("年均采购额")).toBeInTheDocument()
+    expect(screen.getByText("年均增长")).toBeInTheDocument()
+    expect(screen.getAllByText("暂无数据").length).toBeGreaterThanOrEqual(3)
+    expect(screen.getByText("n/a")).toBeInTheDocument()
+  })
+
   it("无 data 时 demo 路径与 ReUI 原版完全一致", () => {
     render(<RevenueChart />)
 

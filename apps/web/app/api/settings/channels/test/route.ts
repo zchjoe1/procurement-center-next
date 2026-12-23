@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { getChannelValue, setLastTest } from "@/lib/channel-config"
+import { validateChannelBaseUrl } from "@/lib/channel-url-guard"
 
 /**
  * 外部通道探活（系统设置页「测试连通」按钮）。仅管理员。
@@ -22,10 +23,14 @@ async function probeBridge(): Promise<{ ok: boolean; message: string }> {
   if (!base) {
     return { ok: false, message: "未配置桥地址（环境变量 NC_BRIDGE_URL 也未设置）" }
   }
+  const checked = validateChannelBaseUrl(base, "桥地址")
+  if (!checked.ok) {
+    return { ok: false, message: checked.error }
+  }
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
   try {
-    const res = await fetch(base, { signal: controller.signal, cache: "no-store" })
+    const res = await fetch(checked.normalized, { signal: controller.signal, cache: "no-store" })
     return { ok: true, message: `可达（HTTP ${res.status}）` }
   } catch (error) {
     const err = error as Error
@@ -42,7 +47,12 @@ async function probeBridge(): Promise<{ ok: boolean; message: string }> {
 }
 
 async function probeLlm(): Promise<{ ok: boolean; message: string }> {
-  const base = (await getChannelValue("llm.baseUrl")).replace(/\/+$/, "")
+  const rawBase = await getChannelValue("llm.baseUrl")
+  const checked = validateChannelBaseUrl(rawBase, "大模型网关地址")
+  if (!checked.ok) {
+    return { ok: false, message: checked.error }
+  }
+  const base = checked.normalized
   const apiKey = await getChannelValue("llm.apiKey")
   if (!apiKey) {
     return { ok: false, message: "未配置网关 Key（系统设置 → 外部通道 → 大模型网关）" }

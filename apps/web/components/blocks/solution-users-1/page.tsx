@@ -1,13 +1,17 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useSyncExternalStore } from "react"
 
 import { MembersGrid } from "./components/members-grid"
 
-export function Page() {
-  const [isReady, setIsReady] = useState(false)
+const emptySubscribe = () => () => {}
 
-  useEffect(() => setIsReady(true), [])
+export function Page() {
+  const isReady = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  )
 
   return (
     <div className="@container mx-auto flex w-full max-w-7xl flex-col items-start">

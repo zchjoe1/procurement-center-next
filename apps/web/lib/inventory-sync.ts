@@ -1,4 +1,5 @@
 import { prisma } from "./db"
+import { invalidateHomeInventoryCaches } from "./home-cache"
 import {
   assertNotTruncated,
   bridgeGet,
@@ -312,6 +313,7 @@ export async function syncInventory(kind: InventoryKind): Promise<SyncResult> {
     if (!items.length) throw new Error("解析后 0 行，拒绝清空本地库存表")
     await replace(kind, items)
     await saveDayTotal(kind, items, "nc-sync")
+    invalidateHomeInventoryCaches()
     // 单品日快照（日报「库存速览」的昨日来源）：只写日报品种，失败不中断主同步。
     if (kind === "raw") {
       try {

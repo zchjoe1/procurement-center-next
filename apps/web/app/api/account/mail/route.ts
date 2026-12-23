@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
+import { ImapHostGuardError } from "@/lib/mail-host-guard"
 import {
   getMailOverview,
   removeAccount,
@@ -56,12 +57,24 @@ export async function POST(request: NextRequest) {
     return jsonFail("请求格式不正确", 400)
   }
 
+  if (
+    body.port !== undefined &&
+    body.port !== null &&
+    typeof body.port !== "number" &&
+    typeof body.port !== "string"
+  ) {
+    return jsonFail("IMAP 端口无效（须为 1–65535 的整数）", 400)
+  }
+
   try {
     const id = await saveAccount({
       userId: user.id,
       provider: typeof body.provider === "string" ? body.provider : undefined,
       host: typeof body.host === "string" ? body.host : undefined,
-      port: typeof body.port === "number" ? body.port : undefined,
+      port:
+        typeof body.port === "number" || typeof body.port === "string"
+          ? body.port
+          : undefined,
       username: typeof body.username === "string" ? body.username : undefined,
       secret: typeof body.secret === "string" ? body.secret : undefined,
     })
@@ -70,7 +83,12 @@ export async function POST(request: NextRequest) {
     return jsonOk({ id })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    if (/缺少|暂不支持|OAuth2/.test(message)) return jsonFail(message, 400)
+    if (
+      error instanceof ImapHostGuardError ||
+      /缺少|暂不支持|OAuth2|禁止连接|IMAP 主机|IMAP 端口/.test(message)
+    ) {
+      return jsonFail(message, 400)
+    }
     console.error("绑定邮箱失败", error)
     return jsonFail("绑定邮箱失败，请稍后重试", 502)
   }

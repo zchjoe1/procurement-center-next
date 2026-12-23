@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { prisma } from "@/lib/db"
+import { getCachedSession, setCachedSession } from "@/lib/proxy-session-cache"
 
 import {
   SESSION_COOKIE,
@@ -23,7 +24,7 @@ async function makeUser(tag: string, status: string, name = "") {
   const user = await prisma.user.create({
     data: {
       username: `${USERNAME}_${tag}`,
-      passwordHash: hashPassword(PASSWORD),
+      passwordHash: await hashPassword(PASSWORD),
       name,
       role: "viewer",
       status,
@@ -43,23 +44,23 @@ afterAll(async () => {
 })
 
 describe("hashPassword / verifyPassword", () => {
-  it("产出 salt:hash 格式，同一口令两次 hash 不同", () => {
-    const a = hashPassword("same-pass")
-    const b = hashPassword("same-pass")
+  it("产出 salt:hash 格式，同一口令两次 hash 不同", async () => {
+    const a = await hashPassword("same-pass")
+    const b = await hashPassword("same-pass")
     expect(a).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/)
     expect(a).not.toBe(b)
-    expect(verifyPassword("same-pass", a)).toBe(true)
-    expect(verifyPassword("same-pass", b)).toBe(true)
+    expect(await verifyPassword("same-pass", a)).toBe(true)
+    expect(await verifyPassword("same-pass", b)).toBe(true)
   })
 
-  it("口令错误返回 false", () => {
-    expect(verifyPassword("wrong-pass", hashPassword("same-pass"))).toBe(false)
+  it("口令错误返回 false", async () => {
+    expect(await verifyPassword("wrong-pass", await hashPassword("same-pass"))).toBe(false)
   })
 
-  it("格式异常或 hash 长度不对返回 false，不抛错", () => {
-    expect(verifyPassword("x", "")).toBe(false)
-    expect(verifyPassword("x", "no-colon")).toBe(false)
-    expect(verifyPassword("x", "salt:short")).toBe(false)
+  it("格式异常或 hash 长度不对返回 false，不抛错", async () => {
+    expect(await verifyPassword("x", "")).toBe(false)
+    expect(await verifyPassword("x", "no-colon")).toBe(false)
+    expect(await verifyPassword("x", "salt:short")).toBe(false)
   })
 })
 
@@ -136,9 +137,22 @@ describe("logout / getSessionUser / checkSession / getSessionRole", () => {
     expect(first.ok && second.ok).toBe(true)
     if (!first.ok || !second.ok) return
 
+    setCachedSession(`${SESSION_COOKIE}=${first.token}`, {
+      userId: user.id,
+      role: "viewer",
+      username: user.username,
+    })
+    setCachedSession(`${SESSION_COOKIE}=${second.token}`, {
+      userId: user.id,
+      role: "viewer",
+      username: user.username,
+    })
+
     await logout(first.token)
     expect(await prisma.session.findUnique({ where: { token: first.token } })).toBeNull()
     expect(await prisma.session.findUnique({ where: { token: second.token } })).not.toBeNull()
+    expect(getCachedSession(`${SESSION_COOKIE}=${first.token}`)).toBeUndefined()
+    expect(getCachedSession(`${SESSION_COOKIE}=${second.token}`)).toBeDefined()
 
     await logout(undefined)
     await logout("not-a-token")
@@ -180,6 +194,16 @@ describe("logout / getSessionUser / checkSession / getSessionRole", () => {
     })
     await expect(getSessionUser(token)).resolves.toBeNull()
     expect(await prisma.session.findUnique({ where: { token } })).toBeNull()
+  })
+
+  it("非 approved 账号即使库内仍有会话也返回 null", async () => {
+    const user = await makeUser("sess_dis", "disabled")
+    const token = `disabled-sess-${suffix}`
+    await prisma.session.create({
+      data: { token, userId: user.id, expiresAt: new Date(Date.now() + 60_000) },
+    })
+    await expect(getSessionUser(token)).resolves.toBeNull()
+    await prisma.session.deleteMany({ where: { token } })
   })
 })
 

@@ -38,7 +38,7 @@ describe("登录失败限速", () => {
     await prisma.user.create({
       data: {
         username,
-        passwordHash: hashPassword(password),
+        passwordHash: await hashPassword(password),
         name: username,
         role: "viewer",
         status: "approved",

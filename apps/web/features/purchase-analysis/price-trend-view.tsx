@@ -81,7 +81,7 @@ import {
   SHEET_BODY,
   SHEET_FOOTER,
   SHEET_SHELL,
-} from "@/features/pnl/components/line-sheet-shared"
+} from "@/components/sheet-chrome"
 
 import type {
   PriceCandidate,

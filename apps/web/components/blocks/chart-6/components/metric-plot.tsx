@@ -462,14 +462,18 @@ function Annotations() {
   // Labels go left to right, each clear of the one before; one that cannot
   // fit is left out, while its line or band still draws.
   let edge = plot.x
-  const labels = marks.map(({ item, left, width }) => {
+  const labels: (number | null)[] = []
+  for (const { item, left, width } of marks) {
     const half = (item.label.length * LABEL_CHAR_PX) / 2
     const wanted = Math.max(left + width / 2, plot.x + half)
     const x = Math.max(wanted, edge + LABEL_GAP + half)
-    if (x + half > plot.x + plot.width) return null
-    edge = x + half
-    return x
-  })
+    if (x + half > plot.x + plot.width) {
+      labels.push(null)
+    } else {
+      edge = x + half
+      labels.push(x)
+    }
+  }
   return (
     <g
       aria-hidden="true"

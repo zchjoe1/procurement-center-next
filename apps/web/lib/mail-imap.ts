@@ -1,4 +1,7 @@
+import net from "node:net"
 import tls from "node:tls"
+
+import { resolveSafeImapTarget } from "@/lib/mail-host-guard"
 
 /**
  * 极简 IMAP 客户端（零依赖，Node tls 之上手写）——从老系统 lib/imap.js 平移。
@@ -128,14 +131,16 @@ export class MiniImap {
     return `a${this.tagN}`
   }
 
-  connect(): Promise<void> {
+  async connect(): Promise<void> {
+    const resolved = await resolveSafeImapTarget(this.host, this.port)
     return new Promise((resolve, reject) => {
       const sock = tls.connect(
         {
-          host: this.host,
-          port: this.port,
-          servername: this.host,
-          rejectUnauthorized: false,
+          host: resolved.address,
+          port: resolved.port,
+          // RFC 6066：SNI 只能传域名，不能传 IP 字面量；直连已校验的 IP 防止 DNS Rebinding。
+          ...(net.isIP(resolved.host) ? {} : { servername: resolved.host }),
+          rejectUnauthorized: true,
         },
         () => {}
       )

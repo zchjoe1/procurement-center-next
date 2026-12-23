@@ -291,6 +291,7 @@ export function PrismChart({
         "var(--foreground)")
 
   function select(index: number) {
+    if (!months.length) return
     const month = months[Math.max(0, Math.min(months.length - 1, index))]
     onSelect(month)
     document
@@ -376,7 +377,7 @@ export function PrismChart({
             // there before its column is; at rest the two lay out alike.
             className="relative grid h-full min-w-0 gap-2 @lg:gap-4"
             style={{
-              gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))`,
+              gridTemplateColumns: `repeat(${Math.max(series.length, 1)}, minmax(0, 1fr))`,
             }}
           >
             {series.map((point, index) => {

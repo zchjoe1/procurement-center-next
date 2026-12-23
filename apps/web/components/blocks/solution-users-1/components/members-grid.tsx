@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import {
   DataGrid,
   dataGridFeatures,
@@ -241,7 +242,37 @@ function createDefaultMemberFilters(): FilterQuery {
 
 // ── Main ──
 
+async function fetchUsersPayload() {
+  const [usersRes, meRes, resetsRes] = await Promise.all([
+    fetch("/api/admin/users", { cache: "no-store" }),
+    fetch("/api/auth/profile", { cache: "no-store" }),
+    fetch("/api/admin/password-resets", { cache: "no-store" }).catch(() => null),
+  ])
+  const usersPayload = (await usersRes.json()) as {
+    ok?: boolean
+    users?: ApiUser[]
+    error?: string
+  }
+  if (!usersRes.ok || !usersPayload.ok) {
+    throw new Error(usersPayload.error ?? "加载用户失败")
+  }
+  const mePayload = (await meRes.json()) as {
+    user?: { id?: number }
+  }
+  const me = mePayload.user?.id ?? 0
+  const members = (usersPayload.users ?? []).map((u) => mapApiUser(u, me))
+  let resets: { id: number; userId: number; username: string; createdAt: string }[] = []
+  if (resetsRes?.ok) {
+    const resetPayload = (await resetsRes.json().catch(() => null)) as
+      | { requests?: { id: number; userId: number; username: string; createdAt: string }[] }
+      | null
+    resets = resetPayload?.requests ?? []
+  }
+  return { me, members, resets }
+}
+
 export function MembersGrid() {
+  const router = useRouter()
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
@@ -266,62 +297,48 @@ export function MembersGrid() {
 
   const [isLoading, setIsLoading] = useState(false)
   const [rawData, setRawData] = useState<IMember[]>(MEMBERS)
-  const [filteredData, setFilteredData] = useState<IMember[]>(MEMBERS)
-  const [loadError, setLoadError] = useState("")
+  const [appliedFilters, setAppliedFilters] = useState<FilterCondition[]>(
+    () => flattenFilterConditions(createDefaultMemberFilters())
+  )
   const [currentId, setCurrentId] = useState(0)
   const [resetRequests, setResetRequests] = useState<
     { id: number; userId: number; username: string; createdAt: string }[]
   >([])
-  const isInitialLoad = useRef(true)
 
-  // 过滤条件用 ref 镜像，避免 loadUsers 依赖 filters 造成重复注册
-  const filtersRef = useRef(filters)
-  filtersRef.current = filters
+  const filteredData = useMemo(
+    () => applyFiltersToData(rawData, appliedFilters),
+    [rawData, appliedFilters]
+  )
 
   // 真实数据：/api/admin/users + /api/auth/profile（识别当前登录账号）
   const loadUsers = useCallback(async () => {
     setIsLoading(true)
-    setLoadError("")
     try {
-      const [usersRes, meRes, resetsRes] = await Promise.all([
-        fetch("/api/admin/users", { cache: "no-store" }),
-        fetch("/api/auth/profile", { cache: "no-store" }),
-        fetch("/api/admin/password-resets", { cache: "no-store" }).catch(() => null),
-      ])
-      const usersPayload = (await usersRes.json()) as {
-        ok?: boolean
-        users?: ApiUser[]
-        error?: string
-      }
-      if (!usersRes.ok || !usersPayload.ok) {
-        throw new Error(usersPayload.error ?? "加载用户失败")
-      }
-      const mePayload = (await meRes.json()) as {
-        user?: { id?: number }
-      }
-      const me = mePayload.user?.id ?? 0
+      const { me, members, resets } = await fetchUsersPayload()
       setCurrentId(me)
-      const members = (usersPayload.users ?? []).map((u) => mapApiUser(u, me))
       setRawData(members)
-      setFilteredData(applyFiltersToData(members, filtersRef.current))
-      if (resetsRes?.ok) {
-        const resetPayload = (await resetsRes.json().catch(() => null)) as
-          | { requests?: { id: number; userId: number; username: string; createdAt: string }[] }
-          | null
-        setResetRequests(resetPayload?.requests ?? [])
-      } else {
-        setResetRequests([])
-      }
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "加载用户失败")
+      setResetRequests(resets)
+    } catch {
+      // 保留当前列表，不阻断交互
     } finally {
       setIsLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    void loadUsers()
-  }, [loadUsers])
+    let cancelled = false
+    fetchUsersPayload()
+      .then(({ me, members, resets }) => {
+        if (cancelled) return
+        setCurrentId(me)
+        setRawData(members)
+        setResetRequests(resets)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
   const lastAppliedActiveKey = useRef<string>(
     serializeActiveFiltersKey(
       getActiveFilters(flattenFilterConditions(createDefaultMemberFilters()))
@@ -375,21 +392,14 @@ export function MembersGrid() {
     []
   )
 
-  const applyFilters = useCallback(
-    (newFilters: FilterCondition[]) => {
-      return applyFiltersToData(rawData, newFilters)
-    },
-    [rawData]
-  )
-
   const simulateAsyncFiltering = useCallback(
     async (newFilters: FilterCondition[]) => {
       setIsLoading(true)
       await new Promise((resolve) => setTimeout(resolve, 400))
-      setFilteredData(applyFilters(newFilters))
+      setAppliedFilters(newFilters)
       setIsLoading(false)
     },
-    [applyFilters]
+    []
   )
 
   const handleFiltersChange = useCallback(
@@ -403,18 +413,10 @@ export function MembersGrid() {
       lastAppliedActiveKey.current = nextKey
       setPagination((prev) => ({ ...prev, pageIndex: 0 }))
       setRowSelection({})
-      simulateAsyncFiltering(newFilters)
+      void simulateAsyncFiltering(newFilters)
     },
     [simulateAsyncFiltering]
   )
-
-  useEffect(() => {
-    if (isInitialLoad.current) {
-      isInitialLoad.current = false
-      return
-    }
-    setFilteredData(applyFilters(filters))
-  }, [filters, applyFilters])
 
   const handleView = useCallback((member: IMember) => {
     setActiveMember(member)
@@ -722,7 +724,7 @@ export function MembersGrid() {
               type="button"
               size="default"
               onClick={() => {
-                window.location.href = "/sign-up"
+                router.push("/sign-up")
               }}
             >
               <UserPlusIcon aria-hidden="true" />

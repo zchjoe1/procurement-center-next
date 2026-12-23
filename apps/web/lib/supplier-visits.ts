@@ -18,7 +18,7 @@ import { prisma } from "@/lib/db"
  *   exists 渲染占位，不要伪造图片。
  */
 
-export const VISIT_UPLOAD_ROOT = path.join(process.cwd(), "data", "uploads")
+export const VISIT_UPLOAD_ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads")
 
 export interface VisitListRow {
   id: number

@@ -14,11 +14,20 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic"
 
 export default async function ReportsPlanPage() {
+  // 空库且 NC 桥不可用时允许降级为空态（不抛 500），与库存页一致。
   const [rebuild, cookieStore] = await Promise.all([
-    buildRebuildPlanData(),
+    buildRebuildPlanData().catch((error) => {
+      console.warn(
+        "[reports/plan] 加载重建计划失败，降级为空态：",
+        error instanceof Error ? error.message : String(error)
+      )
+      return null
+    }),
     cookies(),
   ])
-  const user = await getSessionUser(cookieStore.get(SESSION_COOKIE)?.value)
+  const user = await getSessionUser(cookieStore.get(SESSION_COOKIE)?.value).catch(
+    () => null
+  )
   const canUpload = user?.role === "admin"
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col items-start gap-4">

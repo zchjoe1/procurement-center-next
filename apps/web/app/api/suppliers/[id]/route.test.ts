@@ -42,7 +42,7 @@ async function makeUser(username: string, role: "admin" | "viewer") {
   await prisma.user.create({
     data: {
       username,
-      passwordHash: hashPassword("supplier-write-9"),
+      passwordHash: await hashPassword("supplier-write-9"),
       name: username,
       role,
       status: "approved",

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { PRIVATE_SHORT_CACHE } from "@/lib/http-cache"
+import { requireSession } from "@/lib/require-session"
 
 import { prisma } from "@/lib/db"
 import type { TrendMonth, TrendPayload } from "@/features/dashboard/trend-types"
@@ -22,17 +23,19 @@ const TTL_MS = 10 * 60 * 1000
 
 let store: { at: number; rows: { ym: string; amount: number }[] } | null = null
 
-const toWan = (cents: bigint) => Math.round(Number(cents) / 100 / 10000)
+const toWan = (cents: bigint | number | null) =>
+  Math.round(Number(cents ?? 0) / 100 / 10000)
 
 async function fetchRows(): Promise<{ ym: string; amount: number }[]> {
-  const rows = await prisma.$queryRawUnsafe<{ ym: string; cents: bigint }[]>(`
+  const rows = await prisma.$queryRawUnsafe<
+    { ym: string; cents: bigint | number | null }[]
+  >(`
     SELECT ym, SUM(total_amount_cents) AS cents
     FROM purchase_invoice
     WHERE ym <> ''
       AND (COALESCE(src,'') <> 'nc' OR COALESCE(nc_status,'') IN ('2','3'))
     GROUP BY ym
   `)
-  if (!rows.length) throw new Error("本地发票表无月度数据")
   return rows.map((r) => ({ ym: r.ym, amount: toWan(r.cents) }))
 }
 
@@ -107,16 +110,22 @@ function buildPayload(
 }
 
 export async function GET(request: Request) {
+  const denied = await requireSession(request)
+  if (denied) return denied
   const url = new URL(request.url)
   const yearParam = Number(url.searchParams.get("year"))
   const requestedYear =
     Number.isFinite(yearParam) && yearParam > 1900 ? yearParam : undefined
 
   try {
-    if (!store || Date.now() - store.at > TTL_MS) {
-      store = { at: Date.now(), rows: await fetchRows() }
+    let rows: { ym: string; amount: number }[]
+    if (store && Date.now() - store.at <= TTL_MS) {
+      rows = store.rows
+    } else {
+      rows = await fetchRows()
+      store = rows.length > 0 ? { at: Date.now(), rows } : null
     }
-    return NextResponse.json(buildPayload(store.rows, requestedYear), {
+    return NextResponse.json(buildPayload(rows, requestedYear), {
       headers: { "Cache-Control": PRIVATE_SHORT_CACHE },
     })
   } catch (error) {

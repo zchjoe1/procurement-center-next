@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { SESSION_COOKIE, login } from "@/lib/auth"
+import { clientIp } from "@/lib/client-ip"
+import { NO_STORE } from "@/lib/http-cache"
 import {
   clearFailures,
   lockedSeconds,
@@ -8,14 +10,7 @@ import {
   throttleKey,
 } from "@/lib/login-throttle"
 
-/** 客户端 IP：仅当部署在可信反代之后（AUTH_TRUST_PROXY=1）才采信转发头。 */
-function clientIp(request: NextRequest): string {
-  if (String(process.env.AUTH_TRUST_PROXY ?? "").trim() !== "1") return "direct"
-  const xff = (request.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim()
-  if (xff) return xff
-  const real = request.headers.get("x-real-ip")?.trim()
-  return real || "direct"
-}
+const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
 
 /** 账号密码登录：验口令 + 写会话 + 下发 HttpOnly cookie，全在本进程内完成。 */
 export async function POST(request: NextRequest) {
@@ -23,13 +18,19 @@ export async function POST(request: NextRequest) {
   try {
     body = (await request.json()) as { username?: string; password?: string }
   } catch {
-    return NextResponse.json({ error: "请求格式错误" }, { status: 400 })
+    return NextResponse.json(
+      { error: "请求格式错误" },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
   const username = String(body?.username ?? "").trim()
   const password = String(body?.password ?? "")
   if (!username || !password) {
-    return NextResponse.json({ ok: false, error: "请输入用户名和密码" })
+    return NextResponse.json(
+      { ok: false, error: "请输入用户名和密码" },
+      { headers: NO_STORE_HEADERS }
+    )
   }
 
   // 限速：同一 (用户名, IP) 连错 5 次锁 5 分钟，之后翻倍；锁定期间 429。
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
   if (wait > 0) {
     return NextResponse.json(
       { ok: false, error: "尝试次数过多，请稍后再试", retryAfter: wait },
-      { status: 429, headers: { "Retry-After": String(wait) } }
+      { status: 429, headers: { "Retry-After": String(wait), "Cache-Control": NO_STORE } }
     )
   }
 
@@ -51,11 +52,15 @@ export async function POST(request: NextRequest) {
       recordFailure(key)
       return NextResponse.json(result, {
         status: result.reason === "pending" || result.reason === "disabled" ? 403 : 200,
+        headers: NO_STORE_HEADERS,
       })
     }
 
     clearFailures(key)
-    const res = NextResponse.json({ ok: true, name: result.name })
+    const res = NextResponse.json(
+      { ok: true, name: result.name },
+      { headers: NO_STORE_HEADERS }
+    )
     res.cookies.set({
       name: SESSION_COOKIE,
       value: result.token,
@@ -71,7 +76,7 @@ export async function POST(request: NextRequest) {
     console.error("登录异常", error)
     return NextResponse.json(
       { ok: false, error: "登录失败，请稍后重试" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     )
   }
 }

@@ -538,6 +538,16 @@ export function ChannelsFrame() {
                   </label>
                 )
               })}
+              {edit.row.id === "llm-gateway" &&
+              edit.row.fields.some((f) => f.key === "llm.apiKey" && f.masked) &&
+              (edit.values["llm.baseUrl"] ?? "").trim().replace(/\/+$/, "") !==
+                (edit.row.fields.find((f) => f.key === "llm.baseUrl")?.value ?? "")
+                  .trim()
+                  .replace(/\/+$/, "") ? (
+                <p className="text-muted-foreground text-xs">
+                  修改网关地址时，请同时重新填写网关 Key，以防已存 Key 外发至新地址。
+                </p>
+              ) : null}
               {edit.row.id === "llm-models" && models.status === "loading" ? (
                 <p className="text-muted-foreground text-xs">正在读取网关模型列表…</p>
               ) : null}

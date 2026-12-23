@@ -7,9 +7,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
  * 单材料下钻查询接口：参数校验 / 口径透传 / 404·500 映射。
  * 取数 mock（route 只做编排），真实聚合由 lib/price-trend.test.ts 覆盖。
  */
-const mocks = vi.hoisted(() => ({ getPriceDrill: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  getPriceDrill: vi.fn(),
+  requireSession: vi.fn().mockResolvedValue(null),
+}))
 
 vi.mock("@/lib/price-trend", () => ({ getPriceDrill: mocks.getPriceDrill }))
+vi.mock("@/lib/require-session", () => ({ requireSession: mocks.requireSession }))
 
 import { GET } from "./route"
 
@@ -19,6 +23,7 @@ const req = (qs: string) =>
 describe("/api/price-trend/material", () => {
   beforeEach(() => {
     mocks.getPriceDrill.mockReset()
+    mocks.requireSession.mockResolvedValue(null)
   })
 
   it("缺材料名 / 空白 / 超长 → 400，不查库", async () => {

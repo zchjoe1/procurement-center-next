@@ -1,4 +1,7 @@
 import { prisma } from "./db"
+import { cachedHomeQuery, invalidateHomeStockTrend } from "./home-cache"
+
+export { invalidateHomeStockTrend }
 
 /**
  * 首页 chart-36「库存趋势」的真实取数（服务端首屏用）。
@@ -53,8 +56,12 @@ export interface HomeStockTrendPayload {
   fetchedAt: string
 }
 
-/** 按年月取每月最后一次快照的时点库存（吨）。 */
+/** 按年月取每月最后一次快照的时点库存（吨，带 5 分钟进程内缓存）。 */
 export async function getHomeStockTrend(): Promise<HomeStockTrendPayload> {
+  return cachedHomeQuery("home-stock-trend", computeHomeStockTrend)
+}
+
+async function computeHomeStockTrend(): Promise<HomeStockTrendPayload> {
   const rows = await prisma.inventoryDayTotal.findMany({
     orderBy: [{ snapDate: "asc" }],
     select: { kind: true, snapDate: true, qtyTotalKg: true },

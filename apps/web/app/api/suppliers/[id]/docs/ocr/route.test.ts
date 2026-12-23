@@ -18,9 +18,11 @@ import { GET, POST } from "./route"
 
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
 const adminName = `ocr_admin_${suffix}`
+const admin2Name = `ocr_admin2_${suffix}`
 const viewerName = `ocr_viewer_${suffix}`
 
 let adminCookie = ""
+let admin2Cookie = ""
 let viewerCookie = ""
 
 async function makeUser(username: string, role: "admin" | "viewer") {
@@ -28,7 +30,7 @@ async function makeUser(username: string, role: "admin" | "viewer") {
   await prisma.user.create({
     data: {
       username,
-      passwordHash: hashPassword("ocr-test-9"),
+      passwordHash: await hashPassword("ocr-test-9"),
       name: username,
       role,
       status: "approved",
@@ -41,35 +43,40 @@ async function makeUser(username: string, role: "admin" | "viewer") {
 
 beforeAll(async () => {
   adminCookie = await makeUser(adminName, "admin")
+  admin2Cookie = await makeUser(admin2Name, "admin")
   viewerCookie = await makeUser(viewerName, "viewer")
 })
 
 afterAll(async () => {
   const { prisma } = await import("@/lib/db")
   await prisma.session.deleteMany({
-    where: { user: { username: { in: [adminName, viewerName] } } },
+    where: { user: { username: { in: [adminName, admin2Name, viewerName] } } },
   })
   await prisma.user.deleteMany({
-    where: { username: { in: [adminName, viewerName] } },
+    where: { username: { in: [adminName, admin2Name, viewerName] } },
   })
 })
 
-function post(body: unknown, cookie?: string) {
+function post(body: unknown, cookie?: string, supplierId = 1) {
   return POST(
-    new NextRequest("http://localhost/api/suppliers/1/docs/ocr", {
+    new NextRequest(`http://localhost/api/suppliers/${supplierId}/docs/ocr`, {
       method: "POST",
       headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
       body: JSON.stringify(body),
     }),
-    { params: Promise.resolve({ id: "1" }) }
+    { params: Promise.resolve({ id: String(supplierId) }) }
   )
 }
 
-function get(taskId: string, cookie?: string) {
+function get(taskId: string, cookie?: string, supplierId = 1) {
   return GET(
-    new NextRequest(`http://localhost/api/suppliers/1/docs/ocr?taskId=${taskId}`, {
-      headers: cookie ? { cookie } : {},
-    })
+    new NextRequest(
+      `http://localhost/api/suppliers/${supplierId}/docs/ocr?taskId=${encodeURIComponent(taskId)}`,
+      {
+        headers: cookie ? { cookie } : {},
+      }
+    ),
+    { params: Promise.resolve({ id: String(supplierId) }) }
   )
 }
 
@@ -102,7 +109,13 @@ describe("资质 OCR 接口（mock 模型，不真调）", () => {
     expect(res.status).toBe(200)
     const body = (await res.json()) as { ok: boolean; taskId: string }
     expect(body.ok).toBe(true)
-    expect(body.taskId).toBeTruthy()
+    expect(body.taskId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    )
+
+    // 另一管理员或切换 supplierId 均不能窃取该任务结果（返回 404）
+    expect((await get(body.taskId, admin2Cookie, 1)).status).toBe(404)
+    expect((await get(body.taskId, adminCookie, 2)).status).toBe(404)
 
     // 异步任务完成：轮询几次直到 done。
     let done: Record<string, unknown> | null = null

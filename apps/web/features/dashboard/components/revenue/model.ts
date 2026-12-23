@@ -98,11 +98,12 @@ export function seriesOf(
 
 export function mixOf(month: ChartMonth, source: ChartSource = DEMO_SOURCE): MixRow[] {
   const index = monthIndex(month, source)
+  if (index < 0) return []
   const total = valueOf("all", index, source)
   return source.plans
     .map((plan) => {
       const value = source.revenue[plan.id]?.[index] ?? 0
-      return { plan, value, share: value / total }
+      return { plan, value, share: total > 0 ? value / total : 0 }
     })
     .sort((a, b) => b.value - a.value)
 }
@@ -119,8 +120,10 @@ export function cagrOf(series: MonthPoint[]) {
 /** A 1, 2, 2.5 or 5 step that splits the tallest column into four ticks. */
 export function scaleOf(series: MonthPoint[]) {
   const peak = Math.max(
+    0,
     ...series.map((point) => Math.max(point.value, point.forecast ?? 0))
   )
+  if (peak <= 0) return { max: 1, ticks: [0] }
   const rough = peak / 4
   const magnitude = 10 ** Math.floor(Math.log10(rough))
   const step =
@@ -254,6 +257,7 @@ export function summaryOf(
   }
   const closed = series.filter((point) => point.forecast === undefined)
   const latest = closed[closed.length - 1]
+  if (!latest) return subject
   const open = series.find((point) => point.forecast !== undefined)
   const outlook = open?.forecast
     ? ` ${formatMonth(open.month)} is forecast at ${formatMoney(open.forecast)}.`

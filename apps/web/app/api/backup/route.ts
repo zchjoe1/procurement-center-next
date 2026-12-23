@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { listBackupListing, runDbBackup } from "@/lib/db-backup"
+import { NO_STORE } from "@/lib/http-cache"
 import { requireAdmin } from "@/lib/require-admin"
 
 /**
@@ -11,12 +12,14 @@ import { requireAdmin } from "@/lib/require-admin"
  */
 export const dynamic = "force-dynamic"
 
+const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
+
 export async function GET(request: NextRequest) {
   const denied = await requireAdmin(request)
   if (denied) return denied
 
   const listing = listBackupListing()
-  return NextResponse.json({ ok: true, ...listing })
+  return NextResponse.json({ ok: true, ...listing }, { headers: NO_STORE_HEADERS })
 }
 
 export async function POST(request: NextRequest) {
@@ -33,6 +36,6 @@ export async function POST(request: NextRequest) {
       count: result.count ?? 0,
       ...(result.ok ? {} : { error: result.message }),
     },
-    { status: result.ok ? 200 : 500 }
+    { status: result.ok ? 200 : 500, headers: NO_STORE_HEADERS }
   )
 }

@@ -43,7 +43,7 @@ beforeAll(async () => {
     data: {
       username,
       name: "改密测试",
-      passwordHash: hashPassword("old-pass-1"),
+      passwordHash: await hashPassword("old-pass-1"),
       role: "viewer",
       status: "approved",
     },
@@ -90,7 +90,7 @@ describe("POST /api/auth/change-password", () => {
     expect(same.status).toBe(400)
 
     const user = await prisma.user.findUnique({ where: { id: userId } })
-    expect(verifyPassword("old-pass-1", user!.passwordHash)).toBe(true)
+    expect(await verifyPassword("old-pass-1", user!.passwordHash)).toBe(true)
   })
 
   it("成功：新密码可登录、旧密码失效、其它会话作废当前保留、留审计", async () => {
@@ -104,8 +104,8 @@ describe("POST /api/auth/change-password", () => {
     expect((await res.json()).ok).toBe(true)
 
     const user = await prisma.user.findUnique({ where: { id: userId } })
-    expect(verifyPassword("new-pass-2", user!.passwordHash)).toBe(true)
-    expect(verifyPassword("old-pass-1", user!.passwordHash)).toBe(false)
+    expect(await verifyPassword("new-pass-2", user!.passwordHash)).toBe(true)
+    expect(await verifyPassword("old-pass-1", user!.passwordHash)).toBe(false)
 
     // 其他会话被作废，当前会话仍有效
     expect(await getSessionUser(tokenB)).toBeNull()

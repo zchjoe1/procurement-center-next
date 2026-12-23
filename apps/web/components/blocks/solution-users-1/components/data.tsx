@@ -92,7 +92,6 @@ function formatActivity(iso: string | null): string {
   if (!iso) return "—"
   const d = new Date(iso)
   if (!Number.isFinite(d.getTime())) return "—"
-  const pad = (n: number) => String(n).padStart(2, "0")
   const fmt = new Intl.DateTimeFormat("zh-CN", {
     timeZone: "Asia/Shanghai",
     month: "2-digit",

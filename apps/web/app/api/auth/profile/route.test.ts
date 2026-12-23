@@ -33,7 +33,7 @@ beforeAll(async () => {
     data: {
       username,
       name: "资料测试",
-      passwordHash: hashPassword("pass-12345"),
+      passwordHash: await hashPassword("pass-12345"),
       role: "viewer",
       status: "approved",
     },
@@ -78,7 +78,7 @@ describe("/api/auth/profile", () => {
       data: {
         username: `other_${suffix}`,
         name: otherName,
-        passwordHash: hashPassword("pass-12345"),
+        passwordHash: await hashPassword("pass-12345"),
         role: "viewer",
         status: "approved",
         ncPerson: takenCode,

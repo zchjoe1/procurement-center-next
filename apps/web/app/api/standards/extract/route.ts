@@ -1,7 +1,13 @@
+import { randomUUID } from "node:crypto"
+
 import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
+import { NO_STORE } from "@/lib/http-cache"
 import { callTextLLM, callVisionLLM, llmKeyMissing } from "@/lib/llm"
+
+const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
+import { requireAdmin } from "@/lib/require-admin"
 import { finalizeStandardFields, parseVisionStandard, VISION_STANDARD_PROMPT, visionStructValid } from "@/lib/std-extract"
 
 /**
@@ -20,7 +26,7 @@ export const runtime = "nodejs"
 
 type ExtractTask = {
   status: "running" | "done" | "error"
-  userId?: number
+  userId: number
   startedAt: number
   finishedAt?: number
   fields?: Record<string, string>
@@ -49,7 +55,13 @@ function prune() {
 
 function finish(taskId: string, patch: Partial<ExtractTask>) {
   const prev = TASKS.get(taskId)
-  TASKS.set(taskId, { ...prev, status: patch.status || "done", startedAt: prev?.startedAt || Date.now(), finishedAt: Date.now(), ...patch })
+  if (!prev) return
+  TASKS.set(taskId, {
+    ...prev,
+    ...patch,
+    status: patch.status || "done",
+    finishedAt: Date.now(),
+  })
   prune()
 }
 
@@ -57,6 +69,8 @@ const MAX_TEXT = 200_000
 const MAX_DATAURL = 14 * 1024 * 1024 // ≈10MB 原图 base64 后的量级
 
 export async function POST(request: NextRequest) {
+  const denied = await requireAdmin(request)
+  if (denied) return denied
   const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
   if (!user) {
     return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 })
@@ -90,7 +104,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const taskId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+  const taskId = randomUUID()
   TASKS.set(taskId, { status: "running", userId: user.id, startedAt: Date.now() })
   prune()
 
@@ -124,28 +138,39 @@ export async function POST(request: NextRequest) {
     }
   })()
 
-  return NextResponse.json({ ok: true, taskId })
+  return NextResponse.json({ ok: true, taskId }, { headers: NO_STORE_HEADERS })
 }
 
 export async function GET(request: NextRequest) {
+  const denied = await requireAdmin(request)
+  if (denied) return denied
   const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
   if (!user) {
-    return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 })
+    return NextResponse.json(
+      { ok: false, error: "未登录" },
+      { status: 401, headers: NO_STORE_HEADERS }
+    )
   }
   const taskId = request.nextUrl.searchParams.get("taskId") || ""
   const task = TASKS.get(taskId)
-  if (!task || (task.userId != null && task.userId !== user.id)) {
-    return NextResponse.json({ ok: false, error: "任务不存在或已过期" }, { status: 404 })
+  if (!task || task.userId !== user.id) {
+    return NextResponse.json(
+      { ok: false, error: "任务不存在或已过期" },
+      { status: 404, headers: NO_STORE_HEADERS }
+    )
   }
-  return NextResponse.json({
-    ok: true,
-    status: task.status,
-    fields: task.fields,
-    raw: task.raw,
-    method: task.method,
-    code: task.code,
-    message: task.message,
-  })
+  return NextResponse.json(
+    {
+      ok: true,
+      status: task.status,
+      fields: task.fields,
+      raw: task.raw,
+      method: task.method,
+      code: task.code,
+      message: task.message,
+    },
+    { headers: NO_STORE_HEADERS }
+  )
 }
 
 /** PDF 全文解析提示词：JSON 字段定义与视觉提示词一致（共用 parseVisionStandard）。 */

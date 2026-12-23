@@ -122,9 +122,12 @@ export function RevenueChart({ data }: { data?: ChartDataPayload | null }) {
   const subject = plan?.name ?? (zh ? "全部品类" : "All plans")
   const first = months[0]
   const last = months[months.length - 1]
-  const span = zh
-    ? `${formatMonth(first, source)} 至 ${formatMonth(last, source)}`
-    : `${formatMonth(first)} to ${formatMonth(last)}`
+  const span =
+    first && last
+      ? zh
+        ? `${formatMonth(first, source)} 至 ${formatMonth(last, source)}`
+        : `${formatMonth(first)} to ${formatMonth(last)}`
+      : ""
 
   const actions: ChartActions = {
     refresh: () => {
