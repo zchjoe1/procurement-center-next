@@ -119,3 +119,6 @@ todos.json
 
 # 本地开发库（生产库在 data/app.db volume）
 apps/web/prisma/dev.db
+
+# 本地缓存（npm / pnpm store / XDG）统一放项目内，见 AGENTS.md §1.1
+.cache/

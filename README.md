@@ -38,6 +38,8 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
 
 ⛔ 只在**仓库根** `pnpm install`。子目录里不要出现 `pnpm-workspace.yaml` 或 `pnpm-lock.yaml`，pnpm 不支持嵌套工作区。
 
+本地依赖与缓存约定（缓存与 pnpm store 全放项目内 `.cache/`、不往宿主或 `$HOME` 全局装包、删项目目录即全清）见 [`AGENTS.md`](AGENTS.md) §1.1。
+
 ## 数据从哪来
 
 - **本库（`apps/web/data/app.db`）**：台账、标准知识库、质量三表、用户与会话。
