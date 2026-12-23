@@ -8,12 +8,19 @@ export const dynamic = "force-dynamic"
 export async function GET(request: Request) {
   try {
     const force = new URL(request.url).searchParams.get("refresh") === "1"
-    return NextResponse.json(await buildNewPlan(force))
+    const data = await buildNewPlan(force)
+    return NextResponse.json(
+      data,
+      data.bridgeOffline ? { headers: { "Cache-Control": "no-store" } } : undefined
+    )
   } catch (error) {
-    console.error("计划数据生成失败", error)
+    console.error(
+      "[api/plan-new] 计划数据生成失败：",
+      error instanceof Error ? error.message : String(error)
+    )
     return NextResponse.json(
       { error: "计划数据生成失败，请稍后重试" },
-      { status: 502 }
+      { status: 503, headers: { "Cache-Control": "no-store" } }
     )
   }
 }

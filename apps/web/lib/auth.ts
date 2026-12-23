@@ -1,6 +1,7 @@
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto"
+import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto"
 
 import { prisma } from "@/lib/db"
+import { invalidateSessionByToken } from "@/lib/proxy-session-cache"
 import { ensureUserColumns } from "@/lib/user-columns"
 
 /**
@@ -20,20 +21,31 @@ export type LoginResult =
   | { ok: true; token: string; expiresAt: Date; name: string }
   | { ok: false; error: string; reason?: "pending" | "disabled" }
 
-/** 注册与登录共用同一套 scrypt 格式（`salt:hash`），与老库迁移来的 hash 兼容。 */
-export function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString("hex")
-  return `${salt}:${scryptSync(password, salt, 64).toString("hex")}`
+function scryptAsync(password: string, salt: string, keylen: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scryptCb(password, salt, keylen, (err, derivedKey) => {
+      if (err) reject(err)
+      else resolve(derivedKey)
+    })
+  })
 }
 
-export function verifyPassword(password: string, stored: string): boolean {
+/** 注册与登录共用同一套 scrypt 格式（`salt:hash`），与老库迁移来的 hash 兼容；异步执行避免阻塞事件循环。 */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString("hex")
+  const derived = await scryptAsync(password, salt, 64)
+  return `${salt}:${derived.toString("hex")}`
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   if (!stored || stored.indexOf(":") < 0) return false
   const idx = stored.indexOf(":")
   const salt = stored.slice(0, idx)
   const hash = stored.slice(idx + 1)
-  const calculated = scryptSync(password, salt, 64).toString("hex")
+  if (!salt || hash.length !== 128 || !/^[0-9a-f]+$/i.test(hash)) return false
+  const calculated = await scryptAsync(password, salt, 64)
   try {
-    return timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(calculated, "hex"))
+    return timingSafeEqual(Buffer.from(hash, "hex"), calculated)
   } catch {
     return false
   }
@@ -47,7 +59,7 @@ export async function login(
   await ensureUserColumns()
   const user = await prisma.user.findUnique({ where: { username } })
   // 不区分「用户不存在」和「密码错」，避免账号枚举。
-  if (!user || !verifyPassword(password, user.passwordHash)) {
+  if (!user || !(await verifyPassword(password, user.passwordHash))) {
     return { ok: false, error: "用户名或密码错误" }
   }
   // 密码正确后才区分状态：只告诉本人，不向密码错误者泄露账号状态。
@@ -72,6 +84,7 @@ export async function login(
 
 export async function logout(token: string | undefined): Promise<void> {
   if (!token) return
+  invalidateSessionByToken(token)
   await prisma.session.deleteMany({ where: { token } })
 }
 
@@ -104,6 +117,9 @@ export async function getSessionUser(
     return null
   }
   const { id, username, name, role, status, ncPerson, email } = session.user
+  if (status !== "approved") {
+    return null
+  }
   return { id, username, name, role, status, ncPerson, email }
 }
 

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getSessionUser, hashPassword, tokenFromCookie } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { markResetRequestsHandled } from "@/lib/password-reset"
+import { invalidateSessionsForUser } from "@/lib/proxy-session-cache"
 
 /**
  * 管理员用户变更（写操作，默认关）：
@@ -143,8 +144,12 @@ export async function PATCH(
     const data: { status?: string; role?: string; passwordHash?: string } = {}
     if (status !== undefined) data.status = status
     if (role !== undefined) data.role = role
-    if (password !== undefined) data.passwordHash = hashPassword(password)
+    if (password !== undefined) data.passwordHash = await hashPassword(password)
     const resetsPassword = password !== undefined
+
+    const shouldRevokeSessions =
+      status === "disabled" || resetsPassword || role !== undefined
+    let revokedTokens: string[] = []
 
     const updated = await prisma.$transaction(async (tx) => {
       const row = await tx.user.update({
@@ -160,6 +165,11 @@ export async function PATCH(
       })
       // 禁用 / 重置密码即时踢下线：清空该账号全部会话，旧 token 立即失效。
       if (status === "disabled" || resetsPassword) {
+        const rows = await tx.session.findMany({
+          where: { userId: id },
+          select: { token: true },
+        })
+        revokedTokens = rows.map((r) => r.token)
         await tx.session.deleteMany({ where: { userId: id } })
       }
       // ⛔ 审计不记密码明文：password_reset 只在 after 标记「已重置」。
@@ -178,6 +188,14 @@ export async function PATCH(
       }
       return row
     })
+
+    if (shouldRevokeSessions) {
+      invalidateSessionsForUser({
+        userId: id,
+        username: updated.username,
+        tokens: revokedTokens,
+      })
+    }
 
     if (resetsPassword) {
       // 忘记密码申请在该账号密码重置后自动销账（失败不影响改密结果）。
@@ -249,7 +267,13 @@ export async function DELETE(
       }
     }
 
+    let deletedTokens: string[] = []
     await prisma.$transaction(async (tx) => {
+      const rows = await tx.session.findMany({
+        where: { userId: id },
+        select: { token: true },
+      })
+      deletedTokens = rows.map((r) => r.token)
       await tx.session.deleteMany({ where: { userId: id } })
       await tx.user.delete({ where: { id } })
       await tx.auditLog.create({
@@ -268,6 +292,11 @@ export async function DELETE(
           after: "{}",
         },
       })
+    })
+    invalidateSessionsForUser({
+      userId: id,
+      username: user.username,
+      tokens: deletedTokens,
     })
 
     return NextResponse.json({ ok: true })

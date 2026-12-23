@@ -1,21 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { SESSION_COOKIE, login } from "@/lib/auth"
+import { clientIp } from "@/lib/client-ip"
 import {
   clearFailures,
   lockedSeconds,
   recordFailure,
   throttleKey,
 } from "@/lib/login-throttle"
-
-/** 客户端 IP：仅当部署在可信反代之后（AUTH_TRUST_PROXY=1）才采信转发头。 */
-function clientIp(request: NextRequest): string {
-  if (String(process.env.AUTH_TRUST_PROXY ?? "").trim() !== "1") return "direct"
-  const xff = (request.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim()
-  if (xff) return xff
-  const real = request.headers.get("x-real-ip")?.trim()
-  return real || "direct"
-}
 
 /** 账号密码登录：验口令 + 写会话 + 下发 HttpOnly cookie，全在本进程内完成。 */
 export async function POST(request: NextRequest) {

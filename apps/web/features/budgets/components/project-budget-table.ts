@@ -40,6 +40,23 @@ export type ProjectBudgetTableInput = {
   material: boolean
 }
 
+// 库存模式：搜索覆盖名称/编码/规格/分类。
+// 财务 demo 保持原来的预算口径，一行不动。
+function invMatch(line: Line, query: string) {
+  if (!query) return true
+  const inv =
+    "inv" in line
+      ? (line as Line & { inv: { code: string; spec: string; category: string } })
+          .inv
+      : null
+  return [
+    line.name,
+    inv?.code ?? "",
+    inv?.spec ?? "",
+    inv?.category ?? "",
+  ].some((text) => text.toLowerCase().includes(query))
+}
+
 /** Filtering, grouping, the tanstack table and the first-paint sizing. */
 export function useProjectBudgetTable({
   state,
@@ -80,19 +97,6 @@ export function useProjectBudgetTable({
   const query = searchQuery.trim().toLowerCase()
   const narrowed = query !== "" || view !== null
 
-  // 库存模式：视图按 inv.status 分档，搜索覆盖名称/编码/规格/分类。
-  // 财务 demo 保持原来的预算口径，一行不动。
-  const invMatch = (line: Line) => {
-    if (!query) return true
-    const inv = "inv" in line ? (line as Line & { inv: { code: string; spec: string; category: string } }).inv : null
-    return [
-      line.name,
-      inv?.code ?? "",
-      inv?.spec ?? "",
-      inv?.category ?? "",
-    ].some((text) => text.toLowerCase().includes(query))
-  }
-
   const shownLines = useMemo(
     () =>
       lines.filter((line) => {
@@ -105,7 +109,7 @@ export function useProjectBudgetTable({
             return false
           if (view === "na" && status !== "na") return false
           if (invCategory && inv?.category !== invCategory) return false
-          return invMatch(line)
+          return invMatch(line, query)
         }
         if (view === "over" && overUnderOf(line) >= 0) return false
         if (view === "under" && overUnderOf(line) <= 0) return false
@@ -144,7 +148,7 @@ export function useProjectBudgetTable({
         }))
       } else setExpanded(updater)
     },
-    [narrowed]
+    [narrowed, setExpanded]
   )
 
   // ── Table ──
@@ -230,7 +234,7 @@ export function useProjectBudgetTable({
     if (hasSelection || !restoreFocusRef.current) return
     restoreFocusRef.current = false
     searchRef.current?.focus()
-  }, [hasSelection])
+  }, [hasSelection, restoreFocusRef, searchRef])
 
   const afterBulk = () => {
     restoreFocusRef.current = true

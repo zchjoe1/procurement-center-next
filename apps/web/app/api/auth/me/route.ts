@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ ok: false })
     return NextResponse.json({
       ok: true,
+      userId: user.id,
       role: user.role,
       name: user.name,
       username: user.username,

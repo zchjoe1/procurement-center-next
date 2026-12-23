@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { clientIp } from "@/lib/client-ip"
 import { createResetRequest } from "@/lib/password-reset"
 
 /**
@@ -11,11 +12,6 @@ const WINDOW_MS = 60_000
 const MAX_PER_WINDOW = 5
 const MAX_KEYS = 500
 const attempts = new Map<string, number[]>()
-
-function clientIp(request: NextRequest): string {
-  const forwarded = request.headers.get("x-forwarded-for") || ""
-  return forwarded.split(",")[0].trim() || request.headers.get("x-real-ip") || "local"
-}
 
 /** 返回 true 表示本分钟已超过窗口上限。 */
 function overLimit(key: string, now = Date.now()): boolean {

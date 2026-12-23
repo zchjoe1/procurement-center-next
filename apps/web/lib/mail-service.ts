@@ -1,4 +1,8 @@
 import { prisma } from "@/lib/db"
+import {
+  ImapHostGuardError,
+  resolveSafeImapTarget,
+} from "@/lib/mail-host-guard"
 import { fetchNewMessages, MiniImap } from "@/lib/mail-imap"
 import {
   extractInvoiceFields,
@@ -55,7 +59,7 @@ export interface SaveAccountInput {
   userId: number
   provider?: string
   host?: string
-  port?: number
+  port?: number | string
   username?: string
   secret?: string
   sinceDays?: number
@@ -160,16 +164,21 @@ export async function saveAccount(input: SaveAccountInput): Promise<number> {
   await ensureMailTables()
   const provider = String(input.provider || "imap-custom").trim() || "imap-custom"
   const p = providerOf(provider)
-  const host = String(input.host || p.host).trim()
+  const rawHost = String(input.host || p.host).trim()
   const username = String(input.username || "").trim()
   const secret = String(input.secret || "")
-  if (!host) throw new Error("缺少 IMAP 主机")
+  if (!rawHost) throw new Error("缺少 IMAP 主机")
   if (!username) throw new Error("缺少邮箱账号")
   if (!secret) throw new Error("缺少授权码 / 客户端专用密码")
   if (p.auth !== "app-password") {
     throw new Error(`该邮箱需 OAuth2，暂不支持：${p.name}`)
   }
-  const port = Number(input.port) > 0 ? Number(input.port) : p.port || 993
+  const safeTarget = await resolveSafeImapTarget(rawHost, input.port, {
+    defaultPort: p.port || 993,
+    allowUnresolved: true,
+  })
+  const host = safeTarget.host
+  const port = safeTarget.port
   const sinceDays = Number(input.sinceDays) > 0 ? Math.min(1095, Number(input.sinceDays)) : 400
   const secretEnc = encryptSecret(secret)
 
@@ -235,20 +244,31 @@ export async function removeAccount(
 /** 绑定前的「测试连接」：真连一次（只读 EXAMINE + LOGOUT），返回可读结论，不回显凭据。 */
 export async function testAccount(creds: {
   host?: string
-  port?: number
+  port?: number | string
   username?: string
   secret?: string
   timeout?: number
 }): Promise<MailTestResult> {
-  const host = String(creds.host || "").trim()
+  const rawHost = String(creds.host || "").trim()
   const username = String(creds.username || "").trim()
   const secret = String(creds.secret || "")
-  if (!host) return { ok: false, message: "缺少 IMAP 主机" }
+  if (!rawHost) return { ok: false, message: "缺少 IMAP 主机" }
   if (!username) return { ok: false, message: "缺少邮箱账号" }
   if (!secret) return { ok: false, message: "缺少授权码 / 客户端专用密码" }
+  let safeTarget: { host: string; port: number }
+  try {
+    safeTarget = await resolveSafeImapTarget(rawHost, creds.port, { defaultPort: 993 })
+  } catch (error) {
+    if (error instanceof ImapHostGuardError) {
+      throw error
+    }
+    const message = String(error instanceof Error ? error.message : error).slice(0, 160)
+    const hint = /ENOTFOUND|EAI_AGAIN/i.test(message) ? "（主机名解析失败）" : ""
+    return { ok: false, message: message + hint }
+  }
   const client = new MiniImap({
-    host,
-    port: creds.port || 993,
+    host: safeTarget.host,
+    port: safeTarget.port,
     timeout: creds.timeout || 15_000,
   })
   try {
@@ -257,6 +277,7 @@ export async function testAccount(creds: {
     await client.examine("INBOX")
     return { ok: true, message: "连接成功（已只读打开 INBOX）" }
   } catch (error) {
+    if (error instanceof ImapHostGuardError) throw error
     const message = String(error instanceof Error ? error.message : error).slice(0, 160)
     const hint = /登录失败|LOGIN/i.test(message)
       ? "（检查账号或授权码；QQ / 163 需先在网页端开启 IMAP 并生成授权码）"

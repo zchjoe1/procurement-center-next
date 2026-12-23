@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, hashPassword, tokenFromCookie, verifyPassword } from "@/lib/auth"
 import { prisma } from "@/lib/db"
+import { invalidateSessionsForUser } from "@/lib/proxy-session-cache"
 
 /**
  * 个人修改密码：登录用户凭「当前密码」换新密码。
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
     }
 
     const user = await prisma.user.findUnique({ where: { id: actor.id } })
-    if (!user || !verifyPassword(currentPassword, user.passwordHash)) {
+    if (!user || !(await verifyPassword(currentPassword, user.passwordHash))) {
       return NextResponse.json({ ok: false, error: "当前密码不正确" }, { status: 400 })
     }
     if (user.status !== "approved") {
@@ -56,13 +57,19 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const passwordHash = await hashPassword(newPassword)
     await prisma.$transaction([
       prisma.user.update({
         where: { id: actor.id },
-        data: { passwordHash: hashPassword(newPassword) },
+        data: { passwordHash },
       }),
       prisma.session.deleteMany({ where: { userId: actor.id, token: { not: token } } }),
     ])
+    invalidateSessionsForUser({
+      userId: actor.id,
+      username: actor.username,
+      exceptToken: token,
+    })
     // 审计旁路：留痕失败只告警，不应让已生效的改密返回失败（表缺失/库锁定）。
     try {
       await prisma.auditLog.create({

@@ -27,7 +27,7 @@ beforeAll(async () => {
     data: {
       username,
       name: "搜索测试",
-      passwordHash: hashPassword("pass-12345"),
+      passwordHash: await hashPassword("pass-12345"),
       role: "viewer",
       status: "approved",
     },

@@ -22,7 +22,7 @@ import { checkFileSignature } from "@/lib/file-signature"
 export type LedgerAttachKind = "contract" | "invoice"
 
 /** 附件根目录（rel_path 相对它存储，如 ledger/contracts/2026/10/xxx.pdf）。 */
-export const LEDGER_ATTACH_ROOT = path.join(process.cwd(), "data", "uploads")
+export const LEDGER_ATTACH_ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads")
 export const LEDGER_ATTACH_MAX_BYTES = 30 * 1024 * 1024
 
 export const LEDGER_ATTACH_EXTS = [
@@ -386,6 +386,6 @@ export async function resolveLedgerAttachment(
     fileName: row.fileName || path.basename(abs),
     ext,
     mime: EXT_MIME[ext] || "application/octet-stream",
-    exists: existsSync(abs),
+    exists: existsSync(/* turbopackIgnore: true */ abs),
   }
 }

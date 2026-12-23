@@ -2,9 +2,10 @@
 
 import { useCallback, type ReactNode } from "react"
 
-import { AuditLog } from "./audit-log"
+import { AuditLogBase } from "./audit-log-base"
 import { createSupplierColumns } from "./supplier-columns"
 import { type AuditEvent } from "./data"
+import { SupplierEventSheet } from "./supplier-event-sheet"
 
 /**
  * 供应商管理页的 AuditLog 包装：把原生块的数据源换成真供应商事件，
@@ -48,7 +49,7 @@ export function SupplierAuditLog({
   )
 
   return (
-    <AuditLog
+    <AuditLogBase
       initialEvents={events}
       columnFactory={columnFactory}
       outcomeLabels={{ success: "定点", denied: "非定点", failed: "待完善" }}
@@ -59,6 +60,7 @@ export function SupplierAuditLog({
       showNewEntry={false}
       canEditSupplier={canEditSupplier}
       resolveEventDetail={resolveEventDetail}
+      SheetComponent={SupplierEventSheet}
     />
   )
 }

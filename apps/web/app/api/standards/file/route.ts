@@ -14,7 +14,7 @@ import { NextResponse } from "next/server"
  * 文件名来自 standard_doc.filename（形如「焊条/xxx.pdf」），只允许指向 uploads/standards/ 下。
  */
 
-const ROOT = path.join(process.cwd(), "data", "uploads", "standards")
+const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads", "standards")
 const ALLOWED = /\.(pdf|jpe?g|png)$/i
 
 const MIME: Record<string, string> = {
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   try {
     // 逐段拼，防绝对路径与 .. 穿越；扩展名白名单已在上面挡住。
     const segments = name.split("/").filter(Boolean)
-    const file = path.join(ROOT, ...segments)
+    const file = path.join(/* turbopackIgnore: true */ ROOT, ...segments)
     if (!file.startsWith(ROOT + path.sep)) {
       return NextResponse.json({ error: "文件名不合法" }, { status: 400 })
     }

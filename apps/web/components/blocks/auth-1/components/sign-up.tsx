@@ -23,12 +23,15 @@ import { validateSignUp } from "./sign-up-validation"
 type FormSubmitHandler = NonNullable<ComponentProps<"form">["onSubmit"]>
 type FormSubmitEvent = Parameters<FormSubmitHandler>[0]
 
-/** 注册与登录共用左表单右预览的 Auth 版式；提交后停在原地等审批。 */
-export function SignUp() {
+/** 注册与登录共用左表单右预览的 Auth 版式；空库时引导创建首个管理员，非空库提交后停在原地等审批。 */
+export function SignUp({ isBootstrap = false }: { isBootstrap?: boolean }) {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
-  const [submitted, setSubmitted] = useState(false)
+  const [submitted, setSubmitted] = useState<{
+    bootstrap: boolean
+    message: string
+  } | null>(null)
   // 水合前按钮禁用 + method="post" 兜底：原生 GET 会把密码拼进 URL。
   const mounted = useMounted()
 
@@ -62,6 +65,7 @@ export function SignUp() {
       })
       const payload = (await res.json()) as {
         ok?: boolean
+        bootstrap?: boolean
         message?: string
         error?: string
       }
@@ -69,7 +73,14 @@ export function SignUp() {
         setError(payload.message ?? payload.error ?? "注册失败，请稍后重试")
         return
       }
-      setSubmitted(true)
+      setSubmitted({
+        bootstrap: Boolean(payload.bootstrap),
+        message:
+          payload.message ??
+          (payload.bootstrap
+            ? "首位管理员账号创建成功，请前往登录"
+            : "注册成功，请等待管理员批准"),
+      })
     } catch {
       setError("网络错误，请稍后重试")
     } finally {
@@ -92,7 +103,9 @@ export function SignUp() {
                   注册物资采购中心账号
                 </h1>
                 <p className="text-muted-foreground text-sm">
-                  提交申请后，由管理员批准即可登录。
+                  {isBootstrap
+                    ? "系统尚未初始化，首个注册账号将自动成为管理员并立即可登录。"
+                    : "提交申请后，由管理员批准即可登录。"}
                 </p>
               </div>
             </div>
@@ -102,9 +115,11 @@ export function SignUp() {
                 role="status"
                 className="border-border bg-card flex flex-col items-center gap-3 rounded-lg border p-6 text-center"
               >
-                <p className="text-sm font-medium">注册成功，请等待管理员批准</p>
+                <p className="text-sm font-medium">{submitted.message}</p>
                 <p className="text-muted-foreground text-xs">
-                  批准后可返回登录页使用该账号。
+                  {submitted.bootstrap
+                    ? "该账号已自动启用管理员权限，可直接前往登录页使用。"
+                    : "批准后可返回登录页使用该账号。"}
                 </p>
                 <Button
                   nativeButton={false}
@@ -112,7 +127,7 @@ export function SignUp() {
                   className="h-auto p-0"
                   render={<Link href="/sign-in" />}
                 >
-                  返回登录
+                  {submitted.bootstrap ? "前往登录" : "返回登录"}
                 </Button>
               </div>
             ) : (
@@ -193,14 +208,20 @@ export function SignUp() {
                 ) : null}
 
                 <Button type="submit" className="w-full" disabled={submitting || !mounted}>
-                  {submitting ? "提交中…" : "提交注册申请"}
+                  {submitting
+                    ? "提交中…"
+                    : isBootstrap
+                      ? "创建首个管理员账号"
+                      : "提交注册申请"}
                 </Button>
               </form>
             )}
 
             <div className="flex items-center gap-3">
               <Separator className="flex-1" />
-              <span className="text-muted-foreground text-xs">账号由管理员审批</span>
+              <span className="text-muted-foreground text-xs">
+                {isBootstrap ? "首次部署管理员引导" : "账号由管理员审批"}
+              </span>
               <Separator className="flex-1" />
             </div>
 

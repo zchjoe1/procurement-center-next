@@ -29,7 +29,7 @@ export function useManagerDialogs(core: Core) {
       if (origin) originRef.current = origin
       overlays.set({ sheetState: state, sheetOpen: true })
     },
-    [overlays]
+    [overlays, originRef]
   )
 
   // A notification that names an invoice opens its sheet here, as its row
@@ -52,13 +52,13 @@ export function useManagerDialogs(core: Core) {
     steppingAsideRef.current = true
     reopenSheetRef.current = true
     overlays.set({ sheetOpen: false })
-  }, [overlays])
+  }, [overlays, steppingAsideRef, reopenSheetRef])
 
   const comeBack = useCallback(() => {
     if (!reopenSheetRef.current) return
     reopenSheetRef.current = false
     overlays.set({ sheetOpen: true })
-  }, [overlays])
+  }, [overlays, reopenSheetRef])
 
   const askConfirm = useCallback(
     (pending: PendingConfirm, keepSheet = true) => {
@@ -66,7 +66,7 @@ export function useManagerDialogs(core: Core) {
       if (!keepSheet) reopenSheetRef.current = false
       overlays.set({ pendingConfirm: pending, confirmOpen: true })
     },
-    [stepAside, overlays]
+    [stepAside, overlays, reopenSheetRef]
   )
 
   const find = (id: string) => storeRef.current.byId.get(id) ?? null
@@ -85,7 +85,7 @@ export function useManagerDialogs(core: Core) {
       if (!after) return
       notify(title, description(before, after), undo)
     },
-    []
+    [storeRef]
   )
 
   const requestVoid = useCallback(
@@ -111,7 +111,7 @@ export function useManagerDialogs(core: Core) {
         },
       })
     },
-    [askConfirm, write, overlays]
+    [askConfirm, write, overlays, storeRef, reopenSheetRef]
   )
 
   const requestWriteOff = useCallback(
@@ -143,7 +143,7 @@ export function useManagerDialogs(core: Core) {
         },
       })
     },
-    [askConfirm, write, overlays]
+    [askConfirm, write, overlays, storeRef, reopenSheetRef]
   )
 
   const requestCollections = useCallback(
@@ -176,7 +176,7 @@ export function useManagerDialogs(core: Core) {
         },
       })
     },
-    [askConfirm, write, overlays]
+    [askConfirm, write, overlays, storeRef, reopenSheetRef]
   )
 
   const requestDelete = useCallback(
@@ -208,7 +208,7 @@ export function useManagerDialogs(core: Core) {
         false
       )
     },
-    [askConfirm, overlays]
+    [askConfirm, overlays, storeRef, setRowSelection]
   )
 
   // A modal sheet keeps clicks from the toast, so a write from it closes it

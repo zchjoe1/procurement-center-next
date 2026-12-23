@@ -1,4 +1,7 @@
 import { prisma } from "./db"
+import { cachedHomeQuery, invalidateHomeKpiTrend } from "./home-cache"
+
+export { invalidateHomeKpiTrend }
 
 /**
  * 首页 KPI 卡迷你趋势图的真数据（服务端首屏用）。
@@ -28,6 +31,10 @@ const BASE_FILTER =
 const WAN = 100 * 10000
 
 export async function getHomeKpiTrend(): Promise<HomeKpiTrendPayload> {
+  return cachedHomeQuery("home-kpi-trend", computeHomeKpiTrend)
+}
+
+async function computeHomeKpiTrend(): Promise<HomeKpiTrendPayload> {
   const [stock, purchase, alerts] = await Promise.all([
     prisma.inventoryDayTotal.findMany({
       where: { kind: "raw" },

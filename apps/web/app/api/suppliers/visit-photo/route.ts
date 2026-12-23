@@ -14,7 +14,7 @@ import { NextResponse } from "next/server"
  * 不会发这个请求；这里兜底给收藏夹/手拼 URL 的情况。
  */
 
-const ROOT = path.join(process.cwd(), "data", "uploads")
+const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads")
 const ALLOWED = /\.(jpe?g|png|webp|gif)$/i
 
 const MIME: Record<string, string> = {
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
 
   const root = path.resolve(ROOT)
   const segments = name.split("/").filter(Boolean)
-  const file = path.resolve(root, ...segments)
+  const file = path.resolve(/* turbopackIgnore: true */ root, ...segments)
   if (!file.startsWith(root + path.sep)) {
     return NextResponse.json({ error: "文件名不合法" }, { status: 400 })
   }

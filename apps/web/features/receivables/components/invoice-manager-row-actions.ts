@@ -81,31 +81,37 @@ export function useManagerRowActions(core: Core, dialogs: Dialogs) {
       `A copy of ${labelOf(source)}, ${formatMoney(invoice.amount, invoice.currency)}.`,
       undo
     )
-  }, [])
+  }, [storeRef, setRevealId])
 
-  const exportOne = useCallback((id: string) => {
-    const invoice = storeRef.current.byId.get(id)
-    if (!invoice) return
-    downloadInvoicesCsv([invoice], storeRef.current.invoices)
-    notify("Invoice exported", `${labelOf(invoice)} saved as CSV.`)
-  }, [])
+  const exportOne = useCallback(
+    (id: string) => {
+      const invoice = storeRef.current.byId.get(id)
+      if (!invoice) return
+      downloadInvoicesCsv([invoice], storeRef.current.invoices)
+      notify("Invoice exported", `${labelOf(invoice)} saved as CSV.`)
+    },
+    [storeRef]
+  )
 
-  const sendDraftNow = useCallback((id: string) => {
-    const invoice = storeRef.current.byId.get(id)
-    if (!invoice || invoice.number !== null) return
-    const number = storeRef.current.takeNumber()
-    const { changed, undo } = storeRef.current.update([id], (current) =>
-      sendDraft(current, number)
-    )
-    const sent = changed[0]
-    if (!sent) return
-    setRevealId(id)
-    notify(
-      "Invoice sent",
-      `${labelOf(sent)} to ${contactOf(sent).name}, due ${formatDay(dueOf(sent))}.`,
-      undo
-    )
-  }, [])
+  const sendDraftNow = useCallback(
+    (id: string) => {
+      const invoice = storeRef.current.byId.get(id)
+      if (!invoice || invoice.number !== null) return
+      const number = storeRef.current.takeNumber()
+      const { changed, undo } = storeRef.current.update([id], (current) =>
+        sendDraft(current, number)
+      )
+      const sent = changed[0]
+      if (!sent) return
+      setRevealId(id)
+      notify(
+        "Invoice sent",
+        `${labelOf(sent)} to ${contactOf(sent).name}, due ${formatDay(dueOf(sent))}.`,
+        undo
+      )
+    },
+    [storeRef, setRevealId]
+  )
 
   const runStep = useCallback(
     (id: string, origin: HTMLElement | null) => {
@@ -117,7 +123,7 @@ export function useManagerRowActions(core: Core, dialogs: Dialogs) {
       else if (step.action === "collections") requestCollections(id, origin)
       else openSheet({ mode: "view", id }, origin)
     },
-    [openSheet, resendTo, requestCollections]
+    [openSheet, resendTo, requestCollections, storeRef]
   )
 
   // Stable for the session, so the row context never re-renders a cell.

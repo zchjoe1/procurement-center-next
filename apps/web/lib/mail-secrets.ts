@@ -29,14 +29,14 @@ function dataDir(): string {
     const raw = match[1]
     const abs = raw.startsWith("/")
       ? raw
-      : path.resolve(process.cwd(), "prisma", raw)
+      : path.resolve(/* turbopackIgnore: true */ process.cwd(), "prisma", raw)
     return path.dirname(abs)
   }
-  return path.join(process.cwd(), "data")
+  return path.join(/* turbopackIgnore: true */ process.cwd(), "data")
 }
 
 function keyFilePath(): string {
-  return path.join(dataDir(), ".enc_key")
+  return path.join(/* turbopackIgnore: true */ dataDir(), ".enc_key")
 }
 
 function getMasterKey(): Buffer {
@@ -54,8 +54,12 @@ function getMasterKey(): Buffer {
   }
   const file = keyFilePath()
   try {
-    if (fs.existsSync(file)) {
-      const key = Buffer.from(fs.readFileSync(file, "utf8").trim(), "hex")
+    // ⛔ turbopackIgnore：.enc_key 是运行期数据卷里的密钥文件，绝不纳入 build 文件追踪。
+    if (fs.existsSync(/* turbopackIgnore: true */ file)) {
+      const key = Buffer.from(
+        fs.readFileSync(/* turbopackIgnore: true */ file, "utf8").trim(),
+        "hex"
+      )
       if (key.length === 32) {
         cachedKey = key
         return key
@@ -66,8 +70,8 @@ function getMasterKey(): Buffer {
   }
   const key = randomBytes(32)
   try {
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, key.toString("hex"), { mode: 0o600 })
+    fs.mkdirSync(/* turbopackIgnore: true */ path.dirname(file), { recursive: true })
+    fs.writeFileSync(/* turbopackIgnore: true */ file, key.toString("hex"), { mode: 0o600 })
   } catch (error) {
     console.warn(
       `[mail-secrets] 主密钥文件写入失败（仅本次进程有效）: ${

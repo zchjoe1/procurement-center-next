@@ -48,7 +48,7 @@ export function useManagerSelection(core: Core) {
     if (hasSelection || !restoreFocusRef.current) return
     restoreFocusRef.current = false
     searchRef.current?.focus()
-  }, [hasSelection])
+  }, [hasSelection, restoreFocusRef, searchRef])
 
   const afterBulk = () => {
     restoreFocusRef.current = true

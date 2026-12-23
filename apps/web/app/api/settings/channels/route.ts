@@ -13,6 +13,10 @@ import {
   SECRET_KEYS,
   setChannelValue,
 } from "@/lib/channel-config"
+import {
+  normalizeComparableBaseUrl,
+  validateChannelBaseUrl,
+} from "@/lib/channel-url-guard"
 
 /**
  * 外部通道配置（系统设置页「外部通道」板块）。
@@ -35,6 +39,8 @@ interface FieldDef {
 
 interface RowDef {
   id: string
+  /** 探活结果持久化键前缀（对应 /api/settings/channels/test 写入的 `${testId}.lastTest`）。 */
+  testId: string
   name: string
   description: string
   fields: FieldDef[]
@@ -45,6 +51,7 @@ interface RowDef {
 const ROW_DEFS: RowDef[] = [
   {
     id: "bridge",
+    testId: "bridge",
     name: "NC/LIMS 数据桥",
     description: "现存量、合同发票、质量检测三类同步共用的只读桥地址。",
     fields: [
@@ -58,6 +65,7 @@ const ROW_DEFS: RowDef[] = [
   },
   {
     id: "llm-gateway",
+    testId: "llm",
     name: "大模型网关",
     description: "标准识别走 New API 网关（OpenAI 兼容），地址与 Key 在此配置。",
     fields: [
@@ -68,6 +76,7 @@ const ROW_DEFS: RowDef[] = [
   },
   {
     id: "llm-models",
+    testId: "llm",
     name: "识别模型",
     description: "图片与文本共用同一个识别模型，须支持图片输入；模型 id 须与网关 /v1/models 返回一致。",
     fields: [
@@ -108,11 +117,18 @@ export async function GET(request: NextRequest) {
           }
         }),
         configured: def.required.every((key) => (values.get(key)?.value ?? "") !== ""),
-        lastTest: await getLastTest(def.id),
+        lastTest: await getLastTest(def.testId),
       }))
     ),
   })
 }
+
+const URL_LABELS: Partial<Record<ChannelKey, string>> = {
+  "bridge.baseUrl": "桥地址",
+  "llm.baseUrl": "大模型网关地址",
+}
+
+const DEFAULT_LLM_BASE_URL = "http://127.0.0.1:3002/v1"
 
 export async function PUT(request: NextRequest) {
   const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
@@ -131,8 +147,7 @@ export async function PUT(request: NextRequest) {
   }
 
   const updates = Array.isArray(body.updates) ? body.updates : []
-  const saved: string[] = []
-  const cleared: string[] = []
+  const validated: { key: ChannelKey; value: string }[] = []
   for (const item of updates) {
     const key = CHANNEL_KEYS.find((candidate) => candidate === item.key)
     if (!key) {
@@ -145,6 +160,53 @@ export async function PUT(request: NextRequest) {
         { status: 400 }
       )
     }
+    const urlLabel = URL_LABELS[key]
+    if (urlLabel && value.trim()) {
+      const checked = validateChannelBaseUrl(value, urlLabel)
+      if (!checked.ok) {
+        return NextResponse.json({ ok: false, error: checked.error }, { status: 400 })
+      }
+    }
+    validated.push({ key, value })
+  }
+
+  // 防 Key 外发：修改 llm.baseUrl 时，若存在已配置的 llm.apiKey（含库内覆盖与环境变量），
+  // 必须同时提交新的 llm.apiKey，防止把原有 Key 随探活/模型请求发往新地址。
+  const llmBaseUpdates = validated.filter((item) => item.key === "llm.baseUrl")
+  if (llmBaseUpdates.length > 0) {
+    const nextRawBaseUrl = llmBaseUpdates[llmBaseUpdates.length - 1].value.trim()
+    const currentBaseUrl = (await getChannel("llm.baseUrl")).value
+    const nextEffectiveBaseUrl =
+      nextRawBaseUrl || (process.env.LLM_BASE_URL ?? "").trim() || DEFAULT_LLM_BASE_URL
+    const baseUrlChanged =
+      normalizeComparableBaseUrl(nextEffectiveBaseUrl) !==
+      normalizeComparableBaseUrl(currentBaseUrl)
+
+    if (baseUrlChanged) {
+      const apiKeyUpdates = validated.filter((item) => item.key === "llm.apiKey")
+      const lastApiKeyUpdate = apiKeyUpdates[apiKeyUpdates.length - 1]
+      const hasNewApiKey = Boolean(lastApiKeyUpdate && lastApiKeyUpdate.value.trim() !== "")
+      if (!hasNewApiKey) {
+        const remainingKey =
+          lastApiKeyUpdate !== undefined
+            ? (process.env.LLM_API_KEY ?? "").trim()
+            : (await getChannel("llm.apiKey")).value
+        if (remainingKey) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: "修改大模型网关地址时，为防止已存 Key 外发至新地址，请同时重新填写网关 Key",
+            },
+            { status: 400 }
+          )
+        }
+      }
+    }
+  }
+
+  const saved: string[] = []
+  const cleared: string[] = []
+  for (const { key, value } of validated) {
     await setChannelValue(key, value)
     if (value.trim()) saved.push(key)
     else cleared.push(key)
@@ -177,6 +239,11 @@ export async function DELETE(request: NextRequest) {
   if (allowed.length === 0) {
     return NextResponse.json({ ok: false, error: "未指定要恢复的配置项" }, { status: 400 })
   }
-  await clearChannelKeys(allowed)
-  return NextResponse.json({ ok: true, cleared: allowed })
+  // 恢复 llm.baseUrl 默认时连带清除库内 llm.apiKey，避免自定义地址的 Key 发往回退地址。
+  const toClear: (ChannelKey | `${string}.lastTest`)[] =
+    allowed.includes("llm.baseUrl") && !allowed.includes("llm.apiKey")
+      ? [...allowed, "llm.apiKey"]
+      : allowed
+  await clearChannelKeys(toClear)
+  return NextResponse.json({ ok: true, cleared: toClear })
 }

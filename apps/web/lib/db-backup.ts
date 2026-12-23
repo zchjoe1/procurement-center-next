@@ -74,13 +74,13 @@ export function resolveDbPath(
   cwd: string = process.cwd()
 ): string {
   const raw = (env.DATABASE_URL || "").replace(/^file:/, "").split("?")[0]
-  if (!raw) return path.resolve(cwd, "prisma", "../data/app.db")
+  if (!raw) return path.resolve(/* turbopackIgnore: true */ cwd, "prisma", "../data/app.db")
   if (path.isAbsolute(raw)) return raw
   // 相对路径按 prisma/ 目录解析（Prisma SQLite 的规则）；cwd 是仓库根时兼容 apps/web。
-  const viaPrisma = path.resolve(cwd, "prisma", raw)
-  if (!fs.existsSync(viaPrisma)) {
-    const viaRoot = path.resolve(cwd, "apps/web/prisma", raw)
-    if (fs.existsSync(viaRoot)) return viaRoot
+  const viaPrisma = path.resolve(/* turbopackIgnore: true */ cwd, "prisma", raw)
+  if (!fs.existsSync(/* turbopackIgnore: true */ viaPrisma)) {
+    const viaRoot = path.resolve(/* turbopackIgnore: true */ cwd, "apps/web/prisma", raw)
+    if (fs.existsSync(/* turbopackIgnore: true */ viaRoot)) return viaRoot
   }
   return viaPrisma
 }
@@ -107,7 +107,7 @@ export function resolveBackupDir(
   env: Record<string, string | undefined> = process.env,
   dbPath: string = resolveDbPath(env)
 ): string {
-  return env.BACKUP_DIR ?? path.join(path.dirname(dbPath), "db-backups")
+  return env.BACKUP_DIR ?? path.join(/* turbopackIgnore: true */ path.dirname(dbPath), "db-backups")
 }
 
 /** 保留天数：env BACKUP_KEEP_DAYS 优先，默认 3，下限 MIN_KEEP。 */
@@ -134,7 +134,9 @@ export function listBackupListing(
   const files: DbBackupFile[] = []
   for (const name of listBackups(dir)) {
     try {
-      const stat = fs.statSync(path.join(dir, name))
+      const stat = fs.statSync(
+        /* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir, name)
+      )
       files.push({ name, size: stat.size, mtimeMs: stat.mtimeMs })
     } catch {
       // 列目录与 stat 之间被清理掉的文件直接跳过
@@ -160,7 +162,7 @@ export type DbBackupResult = {
 function listBackups(dir: string): string[] {
   try {
     return fs
-      .readdirSync(dir)
+      .readdirSync(/* turbopackIgnore: true */ dir)
       .filter((name) => BACKUP_RE.test(name))
       .sort()
   } catch {
@@ -173,7 +175,10 @@ function prune(dir: string, keepDays: number): void {
   if (all.length <= keepDays) return
   for (const name of all.slice(0, all.length - keepDays)) {
     try {
-      fs.rmSync(path.join(dir, name), { force: true })
+      fs.rmSync(
+        /* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir, name),
+        { force: true }
+      )
     } catch {
       // 清理失败不影响本次备份结果
     }
@@ -200,13 +205,14 @@ async function vacuumInto(dbPath: string, target: string): Promise<void> {
 export async function runDbBackup(options: DbBackupOptions = {}): Promise<DbBackupResult> {
   const now = options.now ?? new Date()
   const dbPath = options.dbPath ?? resolveDbPath()
-  if (!fs.existsSync(dbPath)) {
+  // ⛔ turbopackIgnore：dbPath 与 backupDir 均为运行期数据卷路径，不纳入 build 文件追踪。
+  if (!fs.existsSync(/* turbopackIgnore: true */ dbPath)) {
     return { ok: false, message: `数据库不存在：${dbPath}` }
   }
   const keepDays = Math.max(MIN_KEEP, Math.floor(options.keepDays ?? resolveKeepDays()))
   const backupDir = options.backupDir ?? resolveBackupDir(process.env, dbPath)
   const name = `app-${backupStamp(now)}.db`
-  const target = path.join(backupDir, name)
+  const target = path.join(/* turbopackIgnore: true */ backupDir, name)
 
   let DatabaseSync: DatabaseSyncCtor
   try {
@@ -219,21 +225,24 @@ export async function runDbBackup(options: DbBackupOptions = {}): Promise<DbBack
   }
 
   try {
-    fs.mkdirSync(backupDir, { recursive: true })
-    if (fs.existsSync(target) && fs.statSync(target).size > 0) {
+    fs.mkdirSync(/* turbopackIgnore: true */ backupDir, { recursive: true })
+    if (
+      fs.existsSync(/* turbopackIgnore: true */ target) &&
+      fs.statSync(/* turbopackIgnore: true */ target).size > 0
+    ) {
       prune(backupDir, keepDays)
       return {
         ok: true,
         skipped: true,
         file: target,
         count: listBackups(backupDir).length,
-        message: `今日已备份 ${name}（${humanSize(fs.statSync(target).size)}）`,
+        message: `今日已备份 ${name}（${humanSize(fs.statSync(/* turbopackIgnore: true */ target).size)}）`,
       }
     }
-    fs.rmSync(target, { force: true })
+    fs.rmSync(/* turbopackIgnore: true */ target, { force: true })
 
-    const tmp = path.join(backupDir, `.${name}.tmp-${process.pid}`)
-    fs.rmSync(tmp, { force: true })
+    const tmp = path.join(/* turbopackIgnore: true */ backupDir, `.${name}.tmp-${process.pid}`)
+    fs.rmSync(/* turbopackIgnore: true */ tmp, { force: true })
     await vacuumInto(dbPath, tmp)
 
     // 完整性校验：坏快照不算备份成功，删掉临时文件留痕失败。
@@ -248,13 +257,13 @@ export async function runDbBackup(options: DbBackupOptions = {}): Promise<DbBack
       check.close()
     }
     if (verdict !== "ok") {
-      fs.rmSync(tmp, { force: true })
+      fs.rmSync(/* turbopackIgnore: true */ tmp, { force: true })
       return { ok: false, message: `备份完整性校验失败：${verdict || "无结果"}` }
     }
 
-    fs.renameSync(tmp, target)
+    fs.renameSync(/* turbopackIgnore: true */ tmp, target)
     prune(backupDir, keepDays)
-    const size = fs.statSync(target).size
+    const size = fs.statSync(/* turbopackIgnore: true */ target).size
     return {
       ok: true,
       file: target,

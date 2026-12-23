@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   DownloadIcon,
   EyeIcon,
@@ -54,6 +54,24 @@ export type AttachmentTarget = {
   billcode: string
 }
 
+async function fetchLedgerAttachments(
+  kind: "contract" | "invoice",
+  billcode: string,
+  signal?: AbortSignal
+): Promise<LedgerAttachmentRow[]> {
+  const query = new URLSearchParams({ kind, billcode })
+  const res = await fetch(`/api/ledger/attachments?${query.toString()}`, {
+    cache: "no-store",
+    signal,
+  })
+  const data = (await res.json().catch(() => ({}))) as {
+    rows?: LedgerAttachmentRow[]
+    error?: string
+  }
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+  return data.rows ?? []
+}
+
 /**
  * 单据附件弹窗：列表 / 上传 / 预览（新窗口打开原件）/ 下载 / 删除。
  * 入口是台账表格「归档」列（已归档 N / 未归档 都可点）。
@@ -68,8 +86,9 @@ export function LedgerAttachmentsDialog({
   onChanged?: () => void
 }) {
   const open = Boolean(target)
+  const [loadedKey, setLoadedKey] = useState("")
   const [rows, setRows] = useState<LedgerAttachmentRow[]>([])
-  const [loading, setLoading] = useState(false)
+  const [reloading, setReloading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [confirmId, setConfirmId] = useState<number | null>(null)
@@ -78,37 +97,58 @@ export function LedgerAttachmentsDialog({
 
   const kind = target?.kind ?? "contract"
   const billcode = target?.billcode ?? ""
+  const currentKey = target ? `${target.kind}:${target.billcode}` : ""
+  const isCurrent = Boolean(currentKey) && loadedKey === currentKey
 
-  const load = useCallback(async () => {
-    if (!kind || !billcode) return
-    setLoading(true)
+  const visibleRows = isCurrent ? rows : []
+  const visibleError = isCurrent ? error : ""
+  const visibleConfirmId = isCurrent ? confirmId : null
+  const visibleDeletingId = isCurrent ? deletingId : null
+  const loading = open && (!isCurrent || reloading)
+
+  const reload = async (
+    nextKind: "contract" | "invoice",
+    nextBillcode: string
+  ) => {
+    if (!nextBillcode) return
+    const key = `${nextKind}:${nextBillcode}`
+    setReloading(true)
     setError("")
     try {
-      const query = new URLSearchParams({ kind, billcode })
-      const res = await fetch(`/api/ledger/attachments?${query.toString()}`, {
-        cache: "no-store",
-      })
-      const data = (await res.json().catch(() => ({}))) as {
-        rows?: LedgerAttachmentRow[]
-        error?: string
-      }
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
-      setRows(data.rows ?? [])
+      const nextRows = await fetchLedgerAttachments(nextKind, nextBillcode)
+      setRows(nextRows)
+      setLoadedKey(key)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
+      setLoadedKey(key)
     } finally {
-      setLoading(false)
+      setReloading(false)
     }
-  }, [kind, billcode])
+  }
 
   useEffect(() => {
-    if (!open) return
-    setRows([])
-    setError("")
-    setConfirmId(null)
-    setDeletingId(null)
-    void load()
-  }, [open, load])
+    if (!open || !billcode) return
+    const controller = new AbortController()
+    const key = `${kind}:${billcode}`
+    void fetchLedgerAttachments(kind, billcode, controller.signal)
+      .then((nextRows) => {
+        if (controller.signal.aborted) return
+        setRows(nextRows)
+        setError("")
+        setConfirmId(null)
+        setDeletingId(null)
+        setLoadedKey(key)
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return
+        setRows([])
+        setError(err instanceof Error ? err.message : String(err))
+        setConfirmId(null)
+        setDeletingId(null)
+        setLoadedKey(key)
+      })
+    return () => controller.abort()
+  }, [open, kind, billcode])
 
   const onPickFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -144,7 +184,7 @@ export function LedgerAttachmentsDialog({
       } else {
         toast.success("附件已上传")
       }
-      await load()
+      await reload(target.kind, target.billcode)
       onChanged?.()
     } catch {
       setError("网络异常，上传失败")
@@ -172,7 +212,7 @@ export function LedgerAttachmentsDialog({
       }
       toast.success("附件已删除")
       setConfirmId(null)
-      await load()
+      await reload(kind, billcode)
       onChanged?.()
     } catch {
       setError("网络异常，删除失败")
@@ -181,8 +221,14 @@ export function LedgerAttachmentsDialog({
     }
   }
 
+  const handleOpenChange = (next: boolean) => {
+    if (uploading) return
+    if (!next) setLoadedKey("")
+    onOpenChange(next)
+  }
+
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!uploading) onOpenChange(next) }}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>附件归档</DialogTitle>
@@ -203,30 +249,30 @@ export function LedgerAttachmentsDialog({
           aria-label="选择要上传的附件"
         />
 
-        <div className={`flex flex-col gap-2 ${rows.length ? "" : "min-h-40"}`}>
-          {error ? (
+        <div className={`flex flex-col gap-2 ${visibleRows.length ? "" : "min-h-40"}`}>
+          {visibleError ? (
             <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>{visibleError}</AlertDescription>
             </Alert>
           ) : null}
 
-          {loading && !rows.length ? (
+          {loading && !visibleRows.length ? (
             <div className="text-muted-foreground flex flex-1 items-center justify-center gap-2 py-8 text-xs">
               <Spinner className="size-4" />
               读取附件…
             </div>
           ) : null}
 
-          {!loading && !rows.length && !error ? (
+          {!loading && !visibleRows.length && !visibleError ? (
             <div className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-1 py-8 text-xs">
               <FileTextIcon aria-hidden="true" className="size-5 opacity-50" />
               <span>还没有上传附件</span>
             </div>
           ) : null}
 
-          {rows.length ? (
+          {visibleRows.length ? (
             <ul className="flex max-h-72 flex-col gap-1.5 overflow-y-auto pr-0.5">
-              {rows.map((row) => (
+              {visibleRows.map((row) => (
                 <li
                   key={row.id}
                   className="border-border flex items-center gap-2.5 rounded-md border px-2.5 py-2"
@@ -259,22 +305,22 @@ export function LedgerAttachmentsDialog({
                     </div>
                   </div>
 
-                  {confirmId === row.id ? (
+                  {visibleConfirmId === row.id ? (
                     <div className="flex shrink-0 items-center gap-1">
                       <Button
                         type="button"
                         size="xs"
                         variant="destructive"
-                        disabled={deletingId === row.id}
+                        disabled={visibleDeletingId === row.id}
                         onClick={() => void onDelete(row.id)}
                       >
-                        {deletingId === row.id ? "删除中…" : "确认删除"}
+                        {visibleDeletingId === row.id ? "删除中…" : "确认删除"}
                       </Button>
                       <Button
                         type="button"
                         size="xs"
                         variant="ghost"
-                        disabled={deletingId === row.id}
+                        disabled={visibleDeletingId === row.id}
                         onClick={() => setConfirmId(null)}
                       >
                         取消
@@ -324,7 +370,7 @@ export function LedgerAttachmentsDialog({
             type="button"
             variant="outline"
             disabled={uploading}
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleOpenChange(false)}
           >
             关闭
           </Button>

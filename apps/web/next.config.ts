@@ -10,6 +10,17 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/**": ["./node_modules/.prisma/**/*", "./prisma/**/*"],
   },
+  // ⛔ 排除运行期数据目录 apps/web/data（含 app.db、.enc_key、db-backups、上传附件等）
+  //    以及业务源码/测试文件（防止动态路径构造漏加 turbopackIgnore 时整仓泄进 standalone）。
+  outputFileTracingExcludes: {
+    "*": [
+      "./data/**",
+      "./features/**",
+      "./components/**",
+      "./**/*.test.*",
+      "./**/*.spec.*",
+    ],
+  },
   // 生产镜像用：把 server 运行时依赖抽到 .next/standalone，容器里不用装
   // 整个 node_modules（monorepo 下产出在 apps/web/.next/standalone/apps/web）。
   output: "standalone",

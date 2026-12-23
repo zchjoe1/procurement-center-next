@@ -4,7 +4,10 @@ import {
 } from "@/features/dashboard/components/revenue/data"
 
 import { prisma } from "./db"
+import { cachedHomeQuery, invalidateHomeProcurementTrend } from "./home-cache"
 import { categoryNameOf } from "./purchase-analysis"
+
+export { invalidateHomeProcurementTrend }
 
 /**
  * 首页 chart-9「采购趋势」的真实取数（服务端首屏用，按年口径）。
@@ -48,6 +51,10 @@ function monthEnd(y: string, mm: number): string {
 }
 
 export async function getHomeProcurementTrend(): Promise<ChartDataPayload> {
+  return cachedHomeQuery("home-procurement-trend", computeHomeProcurementTrend)
+}
+
+async function computeHomeProcurementTrend(): Promise<ChartDataPayload> {
   // 一次拿全时段「年 × 品类 × 月」三维度：年序列、Top4 排名、最新年覆盖月份、
   // 上年同期都从这里长出来，不在 JS 里拿年度合计去分摊编造。
   const rows = await prisma.$queryRawUnsafe<YearCell[]>(

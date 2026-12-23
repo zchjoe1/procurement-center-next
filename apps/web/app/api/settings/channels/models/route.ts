@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { validateChannelBaseUrl } from "@/lib/channel-url-guard"
 import { llmConfig } from "@/lib/llm"
 import { requireAdmin } from "@/lib/require-admin"
 
@@ -26,6 +27,10 @@ export async function GET(request: NextRequest) {
       { status: 400 }
     )
   }
+  const checked = validateChannelBaseUrl(baseUrl, "大模型网关地址")
+  if (!checked.ok) {
+    return NextResponse.json({ ok: false, error: checked.error }, { status: 400 })
+  }
   if (!apiKey) {
     return NextResponse.json(
       { ok: false, error: "未配置大模型网关 Key（系统设置 → 外部通道 → 大模型网关）" },
@@ -36,7 +41,7 @@ export async function GET(request: NextRequest) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), MODELS_TIMEOUT_MS)
   try {
-    const res = await fetch(`${baseUrl}/models`, {
+    const res = await fetch(`${checked.normalized}/models`, {
       headers: {
         Authorization: "Bearer " + apiKey,
         Accept: "application/json",

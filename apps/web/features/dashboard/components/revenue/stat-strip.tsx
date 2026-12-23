@@ -49,7 +49,7 @@ export function StatStrip({
   source = DEMO_SOURCE,
 }: {
   series: MonthPoint[]
-  point: MonthPoint
+  point: MonthPoint | undefined
   prior: MonthPoint | undefined
   filter: PlanFilter
   source?: ChartSource
@@ -58,8 +58,9 @@ export function StatStrip({
   const yearMode = source.granularity === "year"
   const open = series.find((item) => item.month === source.openMonth)
   const cagr = cagrOf(series)
-  const mix = mixOf(point.month, source)
+  const mix = point ? mixOf(point.month, source) : []
   const lead = mix.find((row) => row.plan.id === filter) ?? mix[0]
+  const firstPoint = series[0]
   // 年模式没有「预计月」概念：demo 的第 3 卡（预计）在真数据下本就隐藏，
   // 用当前视图年份的真实年均值补回，凑齐与原版一致的 4 张卡。
   const yearAvg = series.length
@@ -69,17 +70,25 @@ export function StatStrip({
     <dl className="grid grid-cols-2 gap-x-6 gap-y-5 @[41rem]:-my-(--frame-panel-py) @[41rem]:grid-cols-4 @[41rem]:gap-0">
       <Stat
         label={
-          zh
-            ? point.month === source.openMonth
-              ? `${formatMonth(point.month, source)} 至今`
-              : `${formatMonth(point.month, source)}采购额`
-            : point.month === source.openMonth
-              ? `${formatMonth(point.month)} to Date`
-              : `${formatMonth(point.month)} Revenue`
+          !point
+            ? zh
+              ? yearMode
+                ? "年度采购额"
+                : "采购额"
+              : "Revenue"
+            : zh
+              ? point.month === source.openMonth
+                ? `${formatMonth(point.month, source)} 至今`
+                : `${formatMonth(point.month, source)}采购额`
+              : point.month === source.openMonth
+                ? `${formatMonth(point.month)} to Date`
+                : `${formatMonth(point.month)} Revenue`
         }
-        value={formatMoney(point.value, source)}
+        value={point ? formatMoney(point.value, source) : "—"}
         meta={
-          zh && point.yoy !== undefined ? (
+          !point ? (
+            <span className="truncate">{zh ? "暂无数据" : "No data"}</span>
+          ) : zh && point.yoy !== undefined ? (
             <>
               <GrowthBadge growth={point.yoy} />
               <span className="truncate">{yearMode ? "较上年" : "较去年同月"}</span>
@@ -110,21 +119,31 @@ export function StatStrip({
             ? zh ? "主力品类" : "Top Plan"
             : zh ? "品类占比" : "Plan Share"
         }
-        value={formatPercent(lead.share)}
+        value={lead ? formatPercent(lead.share) : "—"}
         meta={
-          <>
-            <PlanLogo plan={lead.plan} />
-            <span className="truncate">{lead.plan.name}</span>
-          </>
+          lead ? (
+            <>
+              <PlanLogo plan={lead.plan} />
+              <span className="truncate">{lead.plan.name}</span>
+            </>
+          ) : (
+            <span className="truncate">{zh ? "暂无数据" : "No data"}</span>
+          )
         }
       />
       {yearMode ? (
         <Stat
           label={zh ? "年均采购额" : "Yearly Average"}
-          value={formatMoney(yearAvg, source)}
+          value={series.length ? formatMoney(yearAvg, source) : "—"}
           meta={
             <span className="truncate">
-              {zh ? `近 ${series.length} 年均值` : `Avg over ${series.length} years`}
+              {series.length
+                ? zh
+                  ? `近 ${series.length} 年均值`
+                  : `Avg over ${series.length} years`
+                : zh
+                  ? "暂无数据"
+                  : "No data"}
             </span>
           }
         />
@@ -152,9 +171,13 @@ export function StatStrip({
         value={cagr === undefined ? "n/a" : formatPercent(cagr, true)}
         meta={
           <span className="truncate">
-            {zh
-              ? `自 ${formatMonth(series[0].month, source)} 起复合增长`
-              : `Compound since ${formatMonth(series[0].month)}`}
+            {firstPoint
+              ? zh
+                ? `自 ${formatMonth(firstPoint.month, source)} 起复合增长`
+                : `Compound since ${formatMonth(firstPoint.month)}`
+              : zh
+                ? "暂无数据"
+                : "No data"}
           </span>
         }
       />

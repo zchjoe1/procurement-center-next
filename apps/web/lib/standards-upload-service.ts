@@ -22,7 +22,7 @@ import { prisma } from "./db"
 import { hasUncertainCells } from "./std-extract"
 import { classifyCategory, conflictLevel, matchSubcategory, normNo } from "./standards-upload"
 
-const ROOT = path.join(process.cwd(), "data", "uploads", "standards")
+const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads", "standards")
 const ALLOWED_EXT = new Set([".pdf", ".jpg", ".jpeg", ".png", ".gif"])
 const MAX_BYTES = 20 * 1024 * 1024
 
@@ -87,7 +87,7 @@ export function safeCategoryDir(raw: string): { dir: string; rel: string } | nul
   const rel = String(raw ?? "").trim() || "未分类"
   if (rel.includes("\0") || path.isAbsolute(rel)) return null
   if (rel.split(/[\\/]+/).some((segment) => segment === "..")) return null
-  const dir = path.resolve(ROOT, rel)
+  const dir = path.resolve(/* turbopackIgnore: true */ ROOT, rel)
   if (!dir.startsWith(ROOT + path.sep)) return null
   return { dir, rel: rel.replace(/\\/g, "/") }
 }
@@ -219,7 +219,7 @@ export async function uploadStandard(
     if (!safeDir) throw new Error("品类名称不合法")
     await mkdir(safeDir.dir, { recursive: true })
     const filename = `${Date.now()}-${randomUUID().slice(0, 8)}${fileExt}`
-    const target = path.join(safeDir.dir, filename)
+    const target = path.join(/* turbopackIgnore: true */ safeDir.dir, filename)
     await writeFile(target, fileBuffer)
     try {
       const created = await prisma.standardDoc.create({

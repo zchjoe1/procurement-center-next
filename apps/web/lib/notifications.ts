@@ -134,6 +134,14 @@ export async function getNotificationsForUser(
     .map((item) => ({ ...item, unread: !readIds.has(item.id) }))
 }
 
+/** 服务端预取通知与同一时刻的基准毫秒，供 SSR/首帧相对时间一致。 */
+export async function getNotificationsSnapshotForUser(
+  username: string
+): Promise<{ items: Notification[]; nowMs: number }> {
+  const items = username ? await getNotificationsForUser(username) : []
+  return { items, nowMs: Date.now() }
+}
+
 /**
  * 标记通知已读/恢复未读（upsert 到 app_setting）。
  * unread=true 用于「全部已读」后的撤回（Undo），把 ids 从已读集合里移除。

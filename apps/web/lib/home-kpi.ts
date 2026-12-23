@@ -1,5 +1,8 @@
 import { prisma } from "./db"
+import { cachedHomeQuery, invalidateHomeKpi } from "./home-cache"
 import type { HomeKpiPayload } from "@/features/dashboard/components/kpi/home-kpi-types"
+
+export { invalidateHomeKpi }
 
 /**
  * 首页四卡汇总：全部从本地表算，不再代理老采购中心。
@@ -28,8 +31,12 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10
 }
 
-/** 从本地表算四卡，返回与旧接口完全相同的契约。 */
+/** 从本地表算四卡，返回与旧接口完全相同的契约（带 5 分钟进程内缓存）。 */
 export async function getHomeKpi(): Promise<HomeKpiPayload> {
+  return cachedHomeQuery("home-kpi", computeHomeKpi)
+}
+
+async function computeHomeKpi(): Promise<HomeKpiPayload> {
   // 原材料六档 + 现存量，一次查全量（约 500 行）。
   const rows = await prisma.inventoryItem.findMany({
     where: { kind: "raw" },

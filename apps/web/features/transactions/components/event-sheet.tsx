@@ -66,7 +66,7 @@ const isSheetTab = (value: unknown): value is SheetTab =>
 
 const TAB_TRIGGER = "h-full flex-none px-0 py-2 after:-bottom-px!"
 
-type EventSheetProps = {
+export type EventSheetProps = {
   event: AuditEvent | null
   open: boolean
   onOpenChange: (open: boolean) => void

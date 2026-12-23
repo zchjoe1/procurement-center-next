@@ -1,5 +1,6 @@
 import { prisma } from "./db"
 import { bridgeGet } from "./nc-bridge"
+import { invalidateHomeInvoiceCaches } from "./home-cache"
 import { invalidatePurchaseAnalysis } from "./purchase-analysis"
 import { invalidateStarMap } from "./star-map"
 
@@ -371,10 +372,11 @@ export async function syncInvoices(months: string[]): Promise<InvoiceSyncResult>
       }
     }
   }
-  // 发票落库后清采购分析缓存：否则 5min TTL 内页面仍显示旧报表（改了数据不刷新）。
+  // 发票落库后清采购分析与首页聚合缓存：否则 5min TTL 内页面仍显示旧报表（改了数据不刷新）。
   if (inserted > 0) {
     invalidatePurchaseAnalysis()
     invalidateStarMap()
+    invalidateHomeInvoiceCaches()
   }
   return {
     ok: true,

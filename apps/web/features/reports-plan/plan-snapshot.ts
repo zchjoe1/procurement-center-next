@@ -96,7 +96,8 @@ export async function loadPlanSnapshot(
   const file = planSnapshotPath(root)
   let text: string
   try {
-    text = await readFile(file, "utf8")
+    // ⛔ turbopackIgnore：运行期数据卷快照，不纳入 build 文件追踪。
+    text = await readFile(/* turbopackIgnore: true */ file, "utf8")
   } catch (error) {
     const code = (error as NodeJS.ErrnoException)?.code
     if (code !== "ENOENT") {

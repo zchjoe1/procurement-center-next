@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
+import { ImapHostGuardError } from "@/lib/mail-host-guard"
 import { providerOf } from "@/lib/mail-parse"
 import { testAccount, testStoredAccount } from "@/lib/mail-service"
 
@@ -47,15 +48,37 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(stored, { headers: NO_STORE })
     }
 
+    if (
+      body.port !== undefined &&
+      body.port !== null &&
+      typeof body.port !== "number" &&
+      typeof body.port !== "string"
+    ) {
+      const message = "IMAP 端口无效（须为 1–65535 的整数）"
+      return NextResponse.json(
+        { ok: false, error: message, message },
+        { status: 400, headers: NO_STORE }
+      )
+    }
+
     const provider = providerOf(typeof body.provider === "string" ? body.provider : "")
     const result = await testAccount({
       host: typeof body.host === "string" && body.host.trim() ? body.host : provider.host,
-      port: typeof body.port === "number" ? body.port : provider.port,
+      port:
+        typeof body.port === "number" || typeof body.port === "string"
+          ? body.port
+          : provider.port,
       username: typeof body.username === "string" ? body.username : "",
       secret: typeof body.secret === "string" ? body.secret : "",
     })
     return NextResponse.json(result, { headers: NO_STORE })
   } catch (error) {
+    if (error instanceof ImapHostGuardError) {
+      return NextResponse.json(
+        { ok: false, error: error.message, message: error.message },
+        { status: 400, headers: NO_STORE }
+      )
+    }
     console.error("邮箱测试连接失败", error)
     return NextResponse.json(
       { ok: false, error: "测试连接失败，请稍后重试" },

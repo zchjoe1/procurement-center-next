@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db"
 import { categoryNameOf } from "@/lib/purchase-analysis"
 import { PLAN_SPEC_2026 } from "./data/plan-spec-2026"
 import { applyNeedOverrides } from "./need-overrides"
+import { fetchPlanBridgeJson } from "./plan-bridge"
 import { applySalesPlanNeeds } from "./sales-plan-2027-needs"
 import { loadSavedSalesPlan } from "./sales-plan-storage"
 import { loadPlanSnapshot, savePlanSnapshot } from "./plan-snapshot"
@@ -24,7 +25,6 @@ import {
   type YearValues,
 } from "./rebuild-plan"
 
-const BRIDGE = process.env.PLAN_BRIDGE || "http://127.0.0.1:18080"
 const YEARS = [2024, 2025, 2026] as const
 // 用户在导出 Excel 里逐行核对后要求删掉的行：5 个标黄 + 10 个标蓝（有色金属）。
 // 只排除名字，不碰分类规则/公式；标蓝里的「铝合金杆SAI4047」在数据里是大写 I（U+49），
@@ -127,14 +127,45 @@ export type RebuildPlanData = {
   invoiceRows: number
   /** 当前生效 2027 销售计划的封面分组汇总（可选：旧快照没有该字段时导出回退默认值） */
   salesPlanSummary?: SalesPlanCoverSummary
+  /** NC 桥未配置或不可达时的降级标记（API 返回 200 而非 502）。 */
+  bridgeOffline?: boolean
+  /** 降级原因说明。 */
+  warning?: string
+}
+
+/** 构造空库/无桥时的合法降级结构，避免 /api/plan-rebuild 返回 502。 */
+export function createDegradedRebuildPlanData(warning: string): RebuildPlanData {
+  return {
+    year: 2027,
+    generatedAt: new Date().toISOString(),
+    rows: [],
+    categories: CATEGORY_ORDER.map((name) => ({
+      name,
+      qty: 0,
+      amount: 0,
+      rows: 0,
+      color: COLORS[name] ?? "zinc",
+      monthlyQty: 0,
+      monthlyAmount: 0,
+      quarterlyQty: 0,
+      quarterlyAmount: 0,
+    })),
+    total: 0,
+    detailTotal: 0,
+    bTotal: 0,
+    bridgeRows: 0,
+    rawmatRows: 0,
+    invoiceRows: 0,
+    salesPlanSummary: salesPlanCoverSummary(DEFAULT_SALES_PLAN_CATEGORIES),
+    bridgeOffline: true,
+    warning,
+  }
 }
 
 async function getJson(path: string) {
   // 桥冷查 outbound 约 10–12 秒、rawmat 约 4.7 秒，20 秒边界容易刚好超时；
   // 放宽到 30 秒，并配合下面的旧缓存兜底，不再让整页卡在 20 秒报错。
-  const res = await fetch(BRIDGE + path, { signal: AbortSignal.timeout(30000) })
-  if (!res.ok) throw new Error(`桥请求失败 ${path}: HTTP ${res.status}`)
-  return (await res.json()) as { rows?: unknown[][] }
+  return fetchPlanBridgeJson(path, 30000)
 }
 
 const CACHE_TTL_MS = 5 * 60 * 1000
