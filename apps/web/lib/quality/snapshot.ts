@@ -253,18 +253,26 @@ async function buildYearAggregate(
   const yearRows = all.filter((row) => row.month.startsWith(year))
   const kpi = summarize(groupVerdicts(yearRows), yearRows.length)
 
-  // 一次按月份分桶（原实现每月重复 filter 全量 yearRows，O(月数×N)）。
-  const byMonth = new Map<string, SnapshotRow[]>()
-  for (const row of yearRows) {
-    const bucket = byMonth.get(row.month) ?? []
-    bucket.push(row)
-    byMonth.set(row.month, bucket)
+  // 批次聚合只算一次：月度趋势、表格行、类别构成都从同一批批次出发。
+  // ⛔ 不能按单月行桶各自 groupVerdicts：跨月批次（同 batchKey 分布两个月）会被
+  //    重复计入，导致 months 合计 > kpi.batches（2026 多计 152 批）。
+  //    按批次归属月（最晚检验日期所在月，与 batch-list 的 test_date 一致）分桶，
+  //    使 months 的 batches/pass/fail 合计严格等于全年 kpi。
+  const batchAggs = aggregateBatches(yearRows)
+  const byMonth = new Map<string, Map<string, Verdict[]>>()
+  const samplesByMonth = new Map<string, number>()
+  for (const agg of batchAggs) {
+    const key = agg.testDate.slice(0, 7)
+    if (!key) continue
+    const groups = byMonth.get(key) ?? new Map<string, Verdict[]>()
+    groups.set(agg.entrustNo, agg.verdicts)
+    byMonth.set(key, groups)
+    samplesByMonth.set(key, (samplesByMonth.get(key) ?? 0) + agg.samples)
   }
   const months: QualityMonth[] = [...byMonth.keys()]
     .sort()
     .map((key) => {
-      const bucket = byMonth.get(key) ?? []
-      const counts = summarize(groupVerdicts(bucket), bucket.length)
+      const counts = summarize(byMonth.get(key) ?? new Map(), samplesByMonth.get(key) ?? 0)
       return {
         key,
         batches: counts.batches,
@@ -273,11 +281,6 @@ async function buildYearAggregate(
         rate: counts.rate,
       }
     })
-
-  // 批次聚合只算一次：表格行、KPI、类别构成都从同一批批次出发。
-  // ⛔ 类别构成绝不能按样品行数统计——UI 标的是「批次数」，行数会把一批多个样品
-  //    重复计入（2026 行数 1.36 万 vs 批次 2428）。
-  const batchAggs = aggregateBatches(yearRows)
   const judgedList: QualityBatchRow[] = batchAggs.map((group) => {
     const verdict: QualityBatchRow["verdict"] = group.verdicts.includes("fail")
       ? "不合格"

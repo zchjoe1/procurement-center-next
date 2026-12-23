@@ -26,14 +26,16 @@ const metricToneStyles: Record<
   },
 }
 
-function Sparkline({
+export function Sparkline({
   values,
   color,
   label,
+  className,
 }: {
   values: readonly number[]
   color: string
   label: string
+  className?: string
 }) {
   const min = Math.min(...values)
   const max = Math.max(...values)
@@ -49,7 +51,7 @@ function Sparkline({
   return (
     <svg
       viewBox="0 0 72 32"
-      className="h-9 w-24 shrink-0 self-end opacity-95 xl:self-auto"
+      className={className ?? "h-9 w-24 shrink-0 self-end opacity-95 xl:self-auto"}
       role="img"
       aria-label={label}
     >
