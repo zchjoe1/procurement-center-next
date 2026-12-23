@@ -76,11 +76,11 @@ export function MobileInventoryCards({
   emptyMessage?: ReactNode
 }) {
   if (lines.length === 0) {
-    return <div className="px-(--frame-panel-header-px) py-4">{emptyMessage}</div>
+    return <div className="py-4">{emptyMessage}</div>
   }
 
   return (
-    <div className="flex flex-col gap-3 px-(--frame-panel-header-px) py-3">
+    <div className="flex flex-col gap-3 py-3">
       {lines.map((line) => {
         const item = asInventoryLine(line)
         const status = STATUS[item.status]

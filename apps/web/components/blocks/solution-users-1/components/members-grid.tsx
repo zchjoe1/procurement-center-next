@@ -41,6 +41,7 @@ import {
 } from "@tanstack/react-table"
 import { toast } from "sonner"
 
+import { useIsMobile } from "@/hooks/use-mobile"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -60,6 +61,7 @@ import {
 } from "./data"
 import { MemberDetailSheet } from "./member-detail-sheet"
 import { MembersOverview } from "./members-overview"
+import { MobileMemberCards } from "./mobile-member-cards"
 import { UserIcon, ShieldCheckIcon, CircleDotIcon, UserPlusIcon, FilterIcon, FunnelXIcon, Settings2Icon, KeyRoundIcon } from "lucide-react"
 
 // ── Helpers ──
@@ -273,6 +275,7 @@ async function fetchUsersPayload() {
 
 export function MembersGrid() {
   const router = useRouter()
+  const isMobile = useIsMobile(640)
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
@@ -828,7 +831,7 @@ export function MembersGrid() {
               </div>
             </div>
             <Separator />
-            {selectedCount > 0 ? (
+            {!isMobile && selectedCount > 0 ? (
               <>
                 <BulkActionBar
                   selectedCount={selectedCount}
@@ -842,9 +845,21 @@ export function MembersGrid() {
                 <Separator />
               </>
             ) : null}
-            <DataGridScrollArea>
-              <DataGridTable />
-            </DataGridScrollArea>
+            {isMobile ? (
+              <MobileMemberCards
+                members={table.getRowModel().rows.map((row) => row.original)}
+                onApprove={handleApprove}
+                onDisable={handleDisable}
+                onEditRole={handleEditRole}
+                onView={handleView}
+                currentId={currentId}
+                emptyMessage="没有符合条件的用户，请调整筛选条件。"
+              />
+            ) : (
+              <DataGridScrollArea>
+                <DataGridTable />
+              </DataGridScrollArea>
+            )}
             <Separator />
             <FrameFooter>
               <DataGridPagination sizes={[10, 20, 30]} />

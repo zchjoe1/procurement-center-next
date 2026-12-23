@@ -28,11 +28,11 @@ export function MobileMethodCards({
   rootMatches: Map<string, boolean>
 }) {
   if (lines.length === 0) {
-    return <div className="px-(--frame-panel-header-px) py-4 text-center text-sm text-muted-foreground">暂无数据</div>
+    return <div className="py-4 text-center text-sm text-muted-foreground">暂无数据</div>
   }
 
   return (
-    <div className="flex flex-col gap-3 px-(--frame-panel-header-px) py-3">
+    <div className="flex flex-col gap-3 py-3">
       {lines.map((line) => {
         const point = line.values[SUMMARY_KEY]
         const hasChildren = (line.children?.length ?? 0) > 0
