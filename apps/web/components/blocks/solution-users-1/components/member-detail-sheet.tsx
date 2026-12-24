@@ -59,7 +59,7 @@ export function MemberDetailSheet({
       <SheetContent
         side="right"
         showCloseButton={false}
-        className="left-auto max-w-none overflow-hidden rounded-xl p-0 outline-none data-[side=right]:top-[calc(1rem+env(safe-area-inset-top))] data-[side=right]:bottom-[calc(1rem+env(safe-area-inset-bottom))] data-[side=right]:right-[calc(1rem+env(safe-area-inset-right))] data-[side=right]:h-[calc(100vh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] data-[side=right]:w-[min(30rem,calc(100vw-2rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] data-[side=right]:sm:max-w-none"
+        className="left-auto max-w-none overflow-hidden rounded-xl p-0 outline-none data-[side=right]:top-[calc(1rem+env(safe-area-inset-top))] data-[side=right]:bottom-[calc(1rem+env(safe-area-inset-bottom))] data-[side=right]:right-[calc(1rem+env(safe-area-inset-right))] data-[side=right]:!h-[calc(100vh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] data-[side=right]:w-[min(30rem,calc(100vw-2rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] data-[side=right]:sm:max-w-none"
       >
         {/* Header */}
         <SheetHeader className="shrink-0 p-0">

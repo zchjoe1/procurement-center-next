@@ -16,6 +16,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { cn } from "cn"
 import {
   Bar,
@@ -59,7 +60,7 @@ import { DenialLane, type DenialMark } from "./denial-lane"
 import { HATCH, HATCH_PAINT, STRIPE } from "./hatch"
 import { Readout } from "./readout"
 import { ActorAvatar, DotSeparator } from "./value-faces"
-import { TrendingUp, TrendingDown } from "lucide-react"
+import { ChartLine, TrendingUp, TrendingDown } from "lucide-react"
 
 // The outcome chips sit at the header's right edge, placed by their own
 // width, and stepped left 51px as the last of them landed (20x CPU at
@@ -617,19 +618,24 @@ export function EventVolumeChart({
       <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
         {/* A fixed basis: a long selected window truncates instead of wrapping
             the chips, so the header never changes height. */}
-        <div className="flex min-w-0 grow basis-40 flex-col gap-px">
-          <FrameTitle>供应商建档趋势</FrameTitle>
-          {/* Inter's tabular figures widen the hyphen in "6-hour". */}
-          <FrameDescription
-            className={cn("truncate text-xs", selected && "tabular-nums")}
-          >
-            {selected
-              ? `${formatWindow(
-                  buckets[selected.first].start,
-                  buckets[selected.last].end
-                )} selected`
-              : `${TIME_RANGES[range].bucketLabel}, UTC`}
-          </FrameDescription>
+        <div className="flex min-w-0 grow basis-40 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <ChartLine />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-px">
+            <FrameTitle>供应商建档趋势</FrameTitle>
+            {/* Inter's tabular figures widen the hyphen in "6-hour". */}
+            <FrameDescription
+              className={cn("truncate text-xs", selected && "tabular-nums")}
+            >
+              {selected
+                ? `${formatWindow(
+                    buckets[selected.first].start,
+                    buckets[selected.last].end
+                  )} selected`
+                : `${TIME_RANGES[range].bucketLabel}, UTC`}
+            </FrameDescription>
+          </div>
         </div>
         {/* The stock pressed fill is bg-muted, the band's own tone, so an on
             chip lifts to the card surface instead. The toggle's default

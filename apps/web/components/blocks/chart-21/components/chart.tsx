@@ -14,6 +14,8 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
+import { FlaskConical } from "lucide-react"
 import { toast } from "sonner"
 
 import { ChartStyle } from "@/components/ui/chart"
@@ -180,9 +182,14 @@ export function Chart({ data }: { data?: QualityPayload } = {}) {
         className="@container w-full min-w-0"
       >
         <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3 max-sm:gap-1">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <FrameTitle>质量分析</FrameTitle>
-            <FrameDescription className="truncate tabular-nums">—</FrameDescription>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <IconTile size="sm" aria-hidden="true">
+              <FlaskConical />
+            </IconTile>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <FrameTitle>质量分析</FrameTitle>
+              <FrameDescription className="truncate tabular-nums">—</FrameDescription>
+            </div>
           </div>
         </FrameHeader>
         <FramePanel className="p-0">
@@ -203,11 +210,16 @@ export function Chart({ data }: { data?: QualityPayload } = {}) {
     >
       <ChartStyle id={chartId} config={chartConfig} />
       <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3 max-sm:gap-1">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <FrameTitle>质量分析</FrameTitle>
-          <FrameDescription className="truncate tabular-nums">
-            {caption}
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <FlaskConical />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>质量分析</FrameTitle>
+            <FrameDescription className="truncate tabular-nums">
+              {caption}
+            </FrameDescription>
+          </div>
         </div>
         <div className="flex min-w-0 items-center gap-3 max-sm:gap-0">
           <CashflowToolbar

@@ -32,6 +32,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import {
   PaginationState,
   RowSelectionState,
@@ -62,7 +63,7 @@ import {
 import { MemberDetailSheet } from "./member-detail-sheet"
 import { MembersOverview } from "./members-overview"
 import { MobileMemberCards } from "./mobile-member-cards"
-import { UserIcon, ShieldCheckIcon, CircleDotIcon, UserPlusIcon, FilterIcon, FunnelXIcon, Settings2Icon, KeyRoundIcon } from "lucide-react"
+import { UserIcon, Users, ShieldCheckIcon, CircleDotIcon, UserPlusIcon, FilterIcon, FunnelXIcon, Settings2Icon, KeyRoundIcon } from "lucide-react"
 
 // ── Helpers ──
 
@@ -715,13 +716,18 @@ export function MembersGrid() {
       >
         <Frame spacing="sm" dense className="w-full">
           <FrameHeader className="flex-row items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <FrameTitle id="page-heading" className="text-balance">
-                用户管理
-              </FrameTitle>
-              <FrameDescription className="text-sm text-pretty">
-                管理成员账号、角色与审批。
-              </FrameDescription>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <IconTile size="sm" aria-hidden="true">
+                <Users />
+              </IconTile>
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <FrameTitle id="page-heading" className="text-balance">
+                  用户管理
+                </FrameTitle>
+                <FrameDescription className="text-sm text-pretty">
+                  管理成员账号、角色与审批。
+                </FrameDescription>
+              </div>
             </div>
             <Button
               type="button"

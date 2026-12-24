@@ -8,6 +8,7 @@ import { callTextLLM, callVisionLLM, llmKeyMissing } from "@/lib/llm"
 
 const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
 import { requireAdmin } from "@/lib/require-admin"
+import { parseDocxStandard } from "@/lib/docx-parse"
 import { finalizeStandardFields, parseVisionStandard, VISION_STANDARD_PROMPT, visionStructValid } from "@/lib/std-extract"
 
 /**
@@ -19,6 +20,7 @@ import { finalizeStandardFields, parseVisionStandard, VISION_STANDARD_PROMPT, vi
  *
  * 入参（JSON）：{ mode: "image", dataUrl } 图片（data:image/...;base64,...）
  *           或 { mode: "text", text }    PDF 抽取出的全文文本（前端 pdfjs 抽取）
+ *           或 { mode: "docx", dataUrl } DOCX 原件（确定性表格解析，不调模型）
  */
 
 export const dynamic = "force-dynamic"
@@ -81,15 +83,21 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ ok: false, error: "请求格式错误" }, { status: 400 })
   }
-  if (await llmKeyMissing()) {
+
+  const mode =
+    body.mode === "text" ? "text" : body.mode === "image" ? "image" : body.mode === "docx" ? "docx" : null
+  if (!mode) {
+    return NextResponse.json({ ok: false, error: "mode 必须是 image、text 或 docx" }, { status: 400 })
+  }
+  if (mode !== "docx" && (await llmKeyMissing())) {
     return NextResponse.json({ ok: false, error: "未配置大模型网关 Key（系统设置 → 外部通道），无法自动识别" }, { status: 400 })
   }
-
-  const mode = body.mode === "text" ? "text" : body.mode === "image" ? "image" : null
-  if (!mode) {
-    return NextResponse.json({ ok: false, error: "mode 必须是 image 或 text" }, { status: 400 })
-  }
-  if (mode === "image") {
+  if (mode === "docx") {
+    const url = body.dataUrl || ""
+    if (!/^data:[^;,]*;base64,/.test(url) || url.length > MAX_DATAURL) {
+      return NextResponse.json({ ok: false, error: "DOCX 格式或大小不符合要求" }, { status: 400 })
+    }
+  } else if (mode === "image") {
     const url = body.dataUrl || ""
     if (!/^data:image\/(png|jpe?g|gif|webp|bmp);base64,/.test(url) || url.length > MAX_DATAURL) {
       return NextResponse.json({ ok: false, error: "图片格式或大小不符合要求" }, { status: 400 })
@@ -110,6 +118,34 @@ export async function POST(request: NextRequest) {
 
   void (async () => {
     try {
+      if (mode === "docx") {
+        const buf = Buffer.from(String(body.dataUrl || "").split(",")[1] || "", "base64")
+        const parsed = parseDocxStandard(buf)
+        if (!parsed) {
+          finish(taskId, {
+            status: "error",
+            code: "NO_FIELDS",
+            message: "DOCX 解析失败：未找到标准号或化学成分表（仅支持含表格的 .docx 原件）",
+          })
+          return
+        }
+        finish(taskId, {
+          status: "done",
+          fields: {
+            standard_no: parsed.standard_no,
+            material_name: parsed.material_name,
+            category: parsed.category,
+            replaces: parsed.replaces,
+            applicable_scope: parsed.applicable_scope,
+            remark: parsed.remark,
+            chem_composition: parsed.chem_composition,
+            dimension: parsed.dimension,
+          },
+          raw: parsed.raw,
+          method: "docx",
+        })
+        return
+      }
       const res =
         mode === "image"
           ? await callVisionLLM(body.dataUrl as string, VISION_STANDARD_PROMPT)

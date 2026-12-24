@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ChevronRightIcon } from "lucide-react"
+import { ChevronRightIcon, ClipboardCheck } from "lucide-react"
 
 import { Badge } from "@/components/reui/badge"
 import {
@@ -11,6 +11,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { Separator } from "@/components/ui/separator"
 
 import type { RecentBatch } from "@/lib/quality-data"
@@ -31,11 +32,16 @@ export function QualityHistory({
   return (
     <Frame stacked spacing="sm" dense className="w-full">
       <FrameHeader>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <FrameTitle>同物料近期批次</FrameTitle>
-          <FrameDescription className="hidden truncate sm:block">
-            「{material}」最近 {batches.length} 批的判定。
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <ClipboardCheck />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>同物料近期批次</FrameTitle>
+            <FrameDescription className="hidden truncate sm:block">
+              「{material}」最近 {batches.length} 批的判定。
+            </FrameDescription>
+          </div>
         </div>
       </FrameHeader>
 

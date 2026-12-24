@@ -52,10 +52,14 @@ import {
 import {
   ChevronDown,
   CircleDollarSign,
+  ClipboardCheck,
+  FileClock,
   FileText,
+  IdCard,
   MapPin,
   Package,
   Plus,
+  ReceiptText,
   ShieldCheck,
   Download,
   Trash2,
@@ -216,11 +220,14 @@ function KpiCard({
           <button
             type="button"
             aria-label={detailsLabel}
-            className="group block h-full w-full min-w-0 rounded-none text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className={cn(
+              "group block h-full w-full min-w-0 rounded-none text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              className
+            )}
           />
         }
       >
-        <Frame dense className={cn("h-full", className)}>
+        <Frame dense className="h-full">
           {panel}
         </Frame>
       </PopoverTrigger>
@@ -581,10 +588,17 @@ export function SupplierSheetBody({
               <div className="flex flex-col gap-5">
                 <Frame dense spacing="sm" className="min-w-0">
                   <FrameHeader>
-                    <FrameTitle>供应商档案</FrameTitle>
-                    <FrameDescription className="text-xs">
-                      供应材料与联系方式
-                    </FrameDescription>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <IconTile size="sm" aria-hidden="true">
+                        <IdCard />
+                      </IconTile>
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <FrameTitle>供应商档案</FrameTitle>
+                        <FrameDescription className="text-xs">
+                          供应材料与联系方式
+                        </FrameDescription>
+                      </div>
+                    </div>
                   </FrameHeader>
                   <FramePanel>
                     <dl className={FACT_GRID}>
@@ -613,10 +627,17 @@ export function SupplierSheetBody({
                 {canEditSupplier ? (
                   <Frame dense spacing="sm" className="min-w-0">
                     <FrameHeader>
-                      <FrameTitle>关联开票抬头</FrameTitle>
-                      <FrameDescription className="text-xs">
-                        母公司与代理/销售公司的发票抬头；绑定后金额、材料、张数并入本供应商
-                      </FrameDescription>
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <IconTile size="sm" aria-hidden="true">
+                          <ReceiptText />
+                        </IconTile>
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <FrameTitle>关联开票抬头</FrameTitle>
+                          <FrameDescription className="text-xs">
+                            母公司与代理/销售公司的发票抬头；绑定后金额、材料、张数并入本供应商
+                          </FrameDescription>
+                        </div>
+                      </div>
                     </FrameHeader>
                     <FramePanel className="flex flex-col gap-3">
                       {aliases.length > 0 ? (
@@ -702,13 +723,18 @@ export function SupplierSheetBody({
             <TabsContent value="certs">
               <Frame dense spacing="sm" className="min-w-0">
                 <FrameHeader className="flex-row flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-col gap-(--frame-panel-header-gap)">
-                    <FrameTitle>资质证件</FrameTitle>
-                    <FrameDescription className="text-xs">
-                      {certs.length === 0
-                        ? "暂无未被替代的证件"
-                        : `共 ${certs.length} 张 · 已过期 ${expiredCount} 张 · 30 天内到期 ${dueSoonCount} 张`}
-                    </FrameDescription>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <IconTile size="sm" aria-hidden="true">
+                      <ShieldCheck />
+                    </IconTile>
+                    <div className="flex min-w-0 flex-col gap-(--frame-panel-header-gap)">
+                      <FrameTitle>资质证件</FrameTitle>
+                      <FrameDescription className="text-xs">
+                        {certs.length === 0
+                          ? "暂无未被替代的证件"
+                          : `共 ${certs.length} 张 · 已过期 ${expiredCount} 张 · 30 天内到期 ${dueSoonCount} 张`}
+                      </FrameDescription>
+                    </div>
                   </div>
                   {canEditSupplier ? (
                     <Button
@@ -839,12 +865,19 @@ export function SupplierSheetBody({
             <TabsContent value="visits">
               <Frame dense spacing="sm" className="min-w-0">
                 <FrameHeader>
-                  <FrameTitle>考察记录</FrameTitle>
-                  <FrameDescription className="text-xs">
-                    {visits.length === 0
-                      ? "暂无考察报告"
-                      : `共 ${visits.length} 份 · 最近考察 ${dayOf(latestVisit)}`}
-                  </FrameDescription>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <IconTile size="sm" aria-hidden="true">
+                      <ClipboardCheck />
+                    </IconTile>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <FrameTitle>考察记录</FrameTitle>
+                      <FrameDescription className="text-xs">
+                        {visits.length === 0
+                          ? "暂无考察报告"
+                          : `共 ${visits.length} 份 · 最近考察 ${dayOf(latestVisit)}`}
+                      </FrameDescription>
+                    </div>
+                  </div>
                 </FrameHeader>
                 <FramePanel>
                   {visits.length === 0 ? (
@@ -891,10 +924,17 @@ export function SupplierSheetBody({
             <TabsContent value="record">
               <Frame dense spacing="sm" className="min-w-0">
                 <FrameHeader>
-                  <FrameTitle>建档信息</FrameTitle>
-                  <FrameDescription className="text-xs">
-                    建档时间与记录状态
-                  </FrameDescription>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <IconTile size="sm" aria-hidden="true">
+                      <FileClock />
+                    </IconTile>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <FrameTitle>建档信息</FrameTitle>
+                      <FrameDescription className="text-xs">
+                        建档时间与记录状态
+                      </FrameDescription>
+                    </div>
+                  </div>
                 </FrameHeader>
                 <FramePanel>
                   <dl className={FACT_GRID}>

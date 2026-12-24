@@ -6,6 +6,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -42,7 +43,7 @@ import { hatchBackground } from "./hatch"
 import { FIELD_ICONS, UI_ICONS } from "./icons"
 import { Readout } from "./readout"
 import { ActorAvatar, DotSeparator } from "./value-faces"
-import { ArrowRightIcon } from "lucide-react"
+import { ArrowRightIcon, ClipboardList } from "lucide-react"
 
 /** Beyond this many denials a pill per denial gets too thin to read, so the
  *  meter shows two: reviewed and open. */
@@ -183,15 +184,20 @@ export function DeniedAttemptsList({
       className="flex h-full min-w-0 flex-col"
     >
       <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-px">
-          <FrameTitle>待完善档案</FrameTitle>
-          <FrameDescription className="text-xs">
-            {scoped
-              ? "仅当前时间窗"
-              : oldest
-                ? `最新在前，最早 ${formatAgo(oldest.at)}`
-                : "未审核，最新在前"}
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <ClipboardList />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-px">
+            <FrameTitle>待完善档案</FrameTitle>
+            <FrameDescription className="text-xs">
+              {scoped
+                ? "仅当前时间窗"
+                : oldest
+                  ? `最新在前，最早 ${formatAgo(oldest.at)}`
+                  : "未审核，最新在前"}
+            </FrameDescription>
+          </div>
         </div>
         {/* Nothing to triage once the queue is clear, so no call 待处理.
             The Button's default size, 28px, as the Entries frame's header

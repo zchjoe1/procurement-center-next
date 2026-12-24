@@ -75,7 +75,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { ArrowRightIcon, CalendarIcon, CircleCheckIcon, ExternalLinkIcon, FilterIcon, Headphones, HelpCircleIcon, InfoIcon, NetworkIcon, PlusIcon, SettingsIcon } from "lucide-react"
+import { ArrowRightIcon, BarChart3, CalendarIcon, CircleCheckIcon, ExternalLinkIcon, FilterIcon, Headphones, HelpCircleIcon, InfoIcon, NetworkIcon, Plug, PlusIcon, SettingsIcon } from "lucide-react"
 
 import {
   agentScopeOptions,
@@ -944,7 +944,10 @@ function AgentsPanel({ rows }: { rows: AgentRow[] }) {
     <Frame stacked className="min-h-full w-full overflow-hidden">
       <FrameHeader className="flex-row items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2.5">
+            <IconTile size="sm" aria-hidden="true">
+              <BarChart3 />
+            </IconTile>
             <FrameTitle>供应商采购额排行</FrameTitle>
             <HelpCircleIcon className="text-muted-foreground size-3.5" aria-hidden="true" />
           </div>
@@ -1135,9 +1138,14 @@ function IntegrationsPanel() {
   return (
     <Frame stacked className="min-h-full w-full">
       <FrameHeader className="flex-row items-center justify-between gap-3">
-        <div className="min-w-0">
-          <FrameTitle>Integrations</FrameTitle>
-          <FrameDescription>Connections for voice ops</FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <Plug />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>Integrations</FrameTitle>
+            <FrameDescription>Connections for voice ops</FrameDescription>
+          </div>
         </div>
         <Button
           type="button"

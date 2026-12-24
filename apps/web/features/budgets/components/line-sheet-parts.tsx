@@ -7,7 +7,9 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { cn } from "cn"
+import { FileText } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { SheetClose } from "@/components/ui/sheet"
@@ -56,9 +58,14 @@ export function FramedSection({
   return (
     <Frame dense spacing="default" className="min-w-0">
       <FrameHeader className="flex-row items-center">
-        <div className="flex min-w-0 flex-col gap-px">
-          <FrameTitle>{title}</FrameTitle>
-          <FrameDescription className="text-xs">{hint}</FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <FileText />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-px">
+            <FrameTitle>{title}</FrameTitle>
+            <FrameDescription className="text-xs">{hint}</FrameDescription>
+          </div>
         </div>
       </FrameHeader>
       {children ? (

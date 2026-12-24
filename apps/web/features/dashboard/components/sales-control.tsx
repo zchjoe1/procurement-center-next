@@ -1,5 +1,6 @@
 import { memo, useCallback } from "react"
 import { useRouter } from "next/navigation"
+import { ChartLine } from "lucide-react"
 import { toast } from "sonner"
 
 import { Chart } from "@/components/blocks/chart-36/components/chart"
@@ -9,6 +10,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 
 import { downloadCsv, rowsToCsv } from "./export-csv"
 import { TOAST_ERROR_ICON, TOAST_SUCCESS_ICON } from "./icons"
@@ -47,7 +49,10 @@ const EMPTY_QUALITY_FOR_VIEW: Omit<QualitySummaryPayload, "mom" | "momPartial"> 
 function ChartUnavailable({ title }: { title: string }) {
   return (
     <Frame spacing="default" stacked>
-      <FrameHeader>
+      <FrameHeader className="flex-row items-center gap-2.5">
+        <IconTile variant="frame" size="sm" aria-hidden="true">
+          <ChartLine />
+        </IconTile>
         <FrameTitle>{title}</FrameTitle>
       </FrameHeader>
       <FramePanel className="flex min-h-64 flex-col justify-center">

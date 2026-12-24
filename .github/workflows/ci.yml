@@ -119,6 +119,8 @@ jobs:
           tags: pcn-web:smoke
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+          build-args: |
+            GIT_SHA=${{ github.sha }}
 
       # ⭐ 冒烟：在真正的镜像里跑 entrypoint 依赖的 prisma CLI 两条命令。
       #    上次事故就是「CI 绿但生产启动崩」——因为 PR 不构建、push 构建后也没验证
@@ -155,3 +157,5 @@ jobs:
             zchjoe/pcn-web:sha-${{ github.sha }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+          build-args: |
+            GIT_SHA=${{ github.sha }}

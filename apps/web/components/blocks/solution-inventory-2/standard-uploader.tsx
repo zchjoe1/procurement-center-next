@@ -36,7 +36,7 @@ const LEVEL_TEXT: Record<string, string> = {
   date_unknown: "库里已有同号标准，无法比较执行日期",
 }
 
-const ACCEPT = ".pdf,.jpg,.jpeg,.png,.gif"
+const ACCEPT = ".pdf,.docx,.jpg,.jpeg,.png,.gif"
 const MAX_SIZE = 20 * 1024 * 1024
 
 export const StandardUploader = forwardRef<StandardUploaderHandle>(function StandardUploader(

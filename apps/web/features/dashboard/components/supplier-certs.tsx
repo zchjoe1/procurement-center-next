@@ -7,6 +7,7 @@
  * 与上方的 Margin Summary 对齐。数据来自 `/api/cert-alerts`（30 天窗口）。
  */
 import { useCallback, useEffect, useState } from "react"
+import { ShieldCheck } from "lucide-react"
 
 import {
   Frame,
@@ -16,6 +17,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -132,27 +134,32 @@ export function SupplierCerts({
   return (
     <Frame dense stacked spacing="default" className="@container w-full min-w-0">
       <FrameHeader className="min-w-0 flex-row flex-wrap items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <FrameTitle className="flex items-center gap-2">
-            资质到期提醒
-            {data && data.count > 0 ? (
-              <Badge
-                variant={
-                  data.expiredCount > 0
-                    ? "destructive-light"
-                    : data.urgentCount > 0
-                      ? "warning-light"
-                      : "outline"
-                }
-                radius="full"
-              >
-                {data.count}
-              </Badge>
-            ) : null}
-          </FrameTitle>
-          <FrameDescription className="truncate">
-            30 天内到期或已过期
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile variant="frame" size="sm" aria-hidden="true">
+            <ShieldCheck />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle className="flex items-center gap-2">
+              资质到期提醒
+              {data && data.count > 0 ? (
+                <Badge
+                  variant={
+                    data.expiredCount > 0
+                      ? "destructive-light"
+                      : data.urgentCount > 0
+                        ? "warning-light"
+                        : "outline"
+                  }
+                  radius="full"
+                >
+                  {data.count}
+                </Badge>
+              ) : null}
+            </FrameTitle>
+            <FrameDescription className="truncate">
+              30 天内到期或已过期
+            </FrameDescription>
+          </div>
         </div>
         <Button
           type="button"

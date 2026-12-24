@@ -6,6 +6,7 @@
  * plan, refresh, export). Start customization in data.tsx.
  */
 import { useEffect, useMemo, useState } from "react"
+import { ChartLine } from "lucide-react"
 import {
   Frame,
   FrameDescription,
@@ -14,6 +15,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { toast } from "sonner"
 
 import { ChartToolbar, type ChartActions } from "./chart-toolbar"
@@ -184,21 +186,26 @@ export function RevenueChart({ data }: { data?: ChartDataPayload | null }) {
       className="@container w-full min-w-0"
     >
       <FrameHeader className="min-w-0 flex-row flex-wrap items-center justify-between gap-3 max-sm:gap-1">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <FrameTitle>{zh ? "采购趋势" : "Revenue by Plan"}</FrameTitle>
-          <FrameDescription className="truncate">
-            {plan
-              ? zh
-                ? yearMode
-                  ? `${plan.name}年度采购额，含上年同期`
-                  : `${plan.name}月度采购额，含去年同期`
-                : `Net revenue from ${plan.name} by month`
-              : zh
-                ? yearMode
-                  ? "按品类划分的年度采购额，含上年对比"
-                  : "按品类划分的月度采购额，含去年同期"
-                : `Net revenue by month across ${plans.length} plans`}
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile variant="frame" size="sm" aria-hidden="true">
+            <ChartLine />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>{zh ? "采购趋势" : "Revenue by Plan"}</FrameTitle>
+            <FrameDescription className="truncate">
+              {plan
+                ? zh
+                  ? yearMode
+                    ? `${plan.name}年度采购额，含上年同期`
+                    : `${plan.name}月度采购额，含去年同期`
+                  : `Net revenue from ${plan.name} by month`
+                : zh
+                  ? yearMode
+                    ? "按品类划分的年度采购额，含上年对比"
+                    : "按品类划分的月度采购额，含去年同期"
+                  : `Net revenue by month across ${plans.length} plans`}
+            </FrameDescription>
+          </div>
         </div>
         <ChartToolbar
           view={view}

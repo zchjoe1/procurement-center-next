@@ -7,6 +7,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -15,7 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { InfoIcon } from "lucide-react"
+import { CircleCheck, InfoIcon } from "lucide-react"
 
 export type InfoRowItem = {
   label: string
@@ -70,11 +71,16 @@ export function VerificationSection({
   return (
     <Frame stacked spacing="sm" dense={dense} className="w-full">
       <FrameHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <FrameTitle>{title}</FrameTitle>
-          <FrameDescription className="truncate">
-            {description}
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <CircleCheck />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>{title}</FrameTitle>
+            <FrameDescription className="truncate">
+              {description}
+            </FrameDescription>
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">{action}</div>
       </FrameHeader>

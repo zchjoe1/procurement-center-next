@@ -6,8 +6,9 @@ import {
   FrameHeader,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { cn } from "cn"
-import { RefreshCwIcon } from "lucide-react"
+import { FileText, RefreshCwIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -38,12 +39,17 @@ export function ProjectBudgetHeader({
 }: ProjectBudgetHeaderProps) {
   return (
     <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 flex-col gap-px">
-        <FrameTitle>{title ?? "Project Budget"}</FrameTitle>
-        {/* The launch date is the Launch tile's. */}
-        <FrameDescription className="text-xs">
-          {description ?? PROJECT.name}
-        </FrameDescription>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <IconTile size="sm" aria-hidden="true">
+          <FileText />
+        </IconTile>
+        <div className="flex min-w-0 flex-col gap-px">
+          <FrameTitle>{title ?? "Project Budget"}</FrameTitle>
+          {/* The launch date is the Launch tile's. */}
+          <FrameDescription className="text-xs">
+            {description ?? PROJECT.name}
+          </FrameDescription>
+        </div>
       </div>
       <div className="flex items-center gap-3">
         {inventory && updatedAt ? (

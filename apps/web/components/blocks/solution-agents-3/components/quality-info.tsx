@@ -7,6 +7,8 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
+import { BookOpen, FlaskConical } from "lucide-react"
 
 import { InfoGrid } from "@/features/standards-detail/info-grid"
 
@@ -32,11 +34,16 @@ export function QualityInfo({
     <div className="flex flex-col gap-4">
       <Frame stacked spacing="sm" dense className="group w-full">
         <FrameHeader>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <FrameTitle>检测信息</FrameTitle>
-            <FrameDescription className="hidden truncate sm:block">
-              这批样品的送检与判定概况。
-            </FrameDescription>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <IconTile size="sm" aria-hidden="true">
+              <FlaskConical />
+            </IconTile>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <FrameTitle>检测信息</FrameTitle>
+              <FrameDescription className="hidden truncate sm:block">
+                这批样品的送检与判定概况。
+              </FrameDescription>
+            </div>
           </div>
         </FrameHeader>
 
@@ -47,11 +54,16 @@ export function QualityInfo({
 
       <Frame stacked spacing="sm" dense className="group w-full">
         <FrameHeader>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <FrameTitle>参照标准</FrameTitle>
-            <FrameDescription className="hidden truncate sm:block">
-              标准知识库里与「{detail.sampleName || "该物料"}」匹配的执行标准。
-            </FrameDescription>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <IconTile size="sm" aria-hidden="true">
+              <BookOpen />
+            </IconTile>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <FrameTitle>参照标准</FrameTitle>
+              <FrameDescription className="hidden truncate sm:block">
+                标准知识库里与「{detail.sampleName || "该物料"}」匹配的执行标准。
+              </FrameDescription>
+            </div>
           </div>
         </FrameHeader>
 

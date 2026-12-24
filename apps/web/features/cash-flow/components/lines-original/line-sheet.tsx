@@ -4,7 +4,7 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { XIcon } from "lucide-react"
+import { FileText, XIcon } from "lucide-react"
 import { cn } from "cn"
 import {
   Controller,
@@ -28,6 +28,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -141,8 +142,15 @@ function FramedSection({
   return (
     <Frame dense spacing="sm" className="min-w-0">
       <FrameHeader>
-        <FrameTitle>{title}</FrameTitle>
-        <FrameDescription className="text-xs">{hint}</FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <FileText />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>{title}</FrameTitle>
+            <FrameDescription className="text-xs">{hint}</FrameDescription>
+          </div>
+        </div>
       </FrameHeader>
       <FramePanel className={flush ? "p-0" : undefined}>{children}</FramePanel>
     </Frame>

@@ -984,8 +984,9 @@ describe("ProjectBudget icon tiles", () => {
 
     await user.click(screen.getByRole("button", { name: "Plan catalog" }))
     const sheet = await screen.findByRole("dialog")
+    // 抽屉标题栏的标题图标是 sm/outline，行图标仍是 xs/elevated，这里只钉行图标。
     const sheetTiles = sheet.querySelectorAll<HTMLElement>(
-      "[data-slot=icon-tile]"
+      "[data-slot=icon-tile][data-size=xs]"
     )
     expect(sheetTiles.length).toBeGreaterThan(0)
     for (const tile of sheetTiles) {

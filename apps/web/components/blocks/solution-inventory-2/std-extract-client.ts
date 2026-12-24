@@ -4,6 +4,7 @@
  * 标准文件自动识别 —— 浏览器侧准备 + 轮询（配合 /api/standards/extract 异步任务）。
  *
  * - 图片：FileReader 转 dataURL，直接送视觉模型。
+ * - DOCX：FileReader 转 dataURL，服务端确定性还原 Word 表格（不调模型）。
  * - PDF：pdfjs 先抽全文文本（文本层可用的电子版走文本模型，快且稳）；
  *   无文本层（扫描件）则把首页渲染成 JPEG 送视觉模型（与老栈「首页转图」同口径，
  *   但渲染在浏览器侧完成，服务端不需要 canvas 依赖）。
@@ -78,7 +79,10 @@ async function pdfToPayload(file: File): Promise<
 }
 
 async function startExtract(
-  payload: { mode: "image"; dataUrl: string } | { mode: "text"; text: string }
+  payload:
+    | { mode: "image"; dataUrl: string }
+    | { mode: "docx"; dataUrl: string }
+    | { mode: "text"; text: string }
 ): Promise<string> {
   const resp = await fetch("/api/standards/extract", {
     method: "POST",
@@ -116,9 +120,11 @@ async function pollExtract(taskId: string): Promise<ExtractResult> {
 export async function extractStandard(file: File): Promise<ExtractResult> {
   const ext = (file.name.split(".").pop() || "").toLowerCase()
   const payload =
-    ext === "pdf"
-      ? await pdfToPayload(file)
-      : { mode: "image" as const, dataUrl: await fileToDataUrl(file) }
+    ext === "docx"
+      ? ({ mode: "docx" as const, dataUrl: await fileToDataUrl(file) })
+      : ext === "pdf"
+        ? await pdfToPayload(file)
+        : { mode: "image" as const, dataUrl: await fileToDataUrl(file) }
   const taskId = await startExtract(payload)
   return pollExtract(taskId)
 }

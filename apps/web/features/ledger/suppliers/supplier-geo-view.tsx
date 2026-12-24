@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
+  Building2,
   ChevronRight,
+  ListOrdered,
   Map as MapIcon,
   MapPin,
   TrendingUp,
@@ -405,11 +407,16 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
           <Frame className="flex-none">
             <FrameHeader>
               <div className="flex items-baseline justify-between gap-2">
-                <div>
-                  <FrameTitle>数量前 6</FrameTitle>
-                  <FrameDescription className="text-xs">
-                    按已定位家数排序
-                  </FrameDescription>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <IconTile size="sm" aria-hidden="true">
+                    <ListOrdered />
+                  </IconTile>
+                  <div className="flex min-w-0 flex-col">
+                    <FrameTitle>数量前 6</FrameTitle>
+                    <FrameDescription className="text-xs">
+                      按已定位家数排序
+                    </FrameDescription>
+                  </div>
                 </div>
                 <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
                   占已定位 {pctOf(top6Sum, data.located)}
@@ -462,7 +469,10 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
           <Frame className="flex min-h-0 flex-1 flex-col">
             {current ? (
               <>
-                <FrameHeader>
+                <FrameHeader className="flex-row items-center gap-2.5">
+                  <IconTile size="sm" aria-hidden="true">
+                    <Building2 />
+                  </IconTile>
                   <div className="min-w-0">
                     <FrameTitle>{current.name}</FrameTitle>
                     <FrameDescription className="text-xs tabular-nums">
