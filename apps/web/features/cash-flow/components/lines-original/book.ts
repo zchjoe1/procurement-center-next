@@ -30,9 +30,9 @@ export const PARENTS: {
    *  shows spend. */
   spend: boolean
 }[] = [
-  { id: "income", label: "Income", section: "revenue", spend: false },
-  { id: "expenses", label: "Expenses", section: "operating", spend: true },
-  { id: "funding", label: "Treasury", section: "funding", spend: false },
+  { id: "income", label: "收入", section: "revenue", spend: false },
+  { id: "expenses", label: "支出", section: "operating", spend: true },
+  { id: "funding", label: "资金", section: "funding", spend: false },
 ]
 
 export const parentMeta = (id: ParentId) =>
@@ -168,7 +168,7 @@ function namesOf(book: LineBook): [string, string][] {
 }
 
 const NAME_MAX = 48
-const PLAN_FORMAT = "Plans are in $ thousands, to two decimals."
+const PLAN_FORMAT = "计划单位为千美元，最多两位小数。"
 
 /** A line's name: given, short, and no other line's, worked-out ones
  *  included. A line keeps its own name on an edit. */
@@ -176,15 +176,15 @@ const nameSchema = (book: LineBook, editingId: string | null) =>
   z
     .string()
     .trim()
-    .min(1, "Name the line.")
-    .max(NAME_MAX, `Keep the name to ${NAME_MAX} characters.`)
+    .min(1, "请填写明细名称。")
+    .max(NAME_MAX, `名称请控制在 ${NAME_MAX} 字以内。`)
     .refine(
       (label) =>
         !namesOf(book).some(
           ([id, name]) =>
             id !== editingId && name.toLowerCase() === label.toLowerCase()
         ),
-      "Another line has this name."
+      "已有同名明细。"
     )
 
 /** A plan refused: the month it is about, or none for the plan as a whole. */
@@ -219,7 +219,7 @@ export const ownLineRules = (
     const unread = unreadMonths(plan, PLAN_FORMAT)
     if (unread.length > 0) return unread
     return plan.every((value) => value === 0)
-      ? [{ message: "Plan at least one month." }]
+      ? [{ message: "请至少填写一个月的计划。" }]
       : []
   },
 })
@@ -275,27 +275,27 @@ export const DERIVED: Record<
   collections: {
     sources: "income",
     net: false,
-    hint: "Each month in $ thousands, shared across Income's lines by their plan.",
+    hint: "单位：千美元，按计划比例分摊至收入类明细。",
   },
   "operating-outflows": {
     sources: "expenses",
     net: false,
-    hint: "Each month's spend in $ thousands, shared across Expenses' lines by their plan.",
+    hint: "单位：千美元，按计划比例分摊至支出类明细。",
   },
   "treasury-income": {
     sources: "funding",
     net: false,
-    hint: "Each month in $ thousands, shared across Treasury's lines by their plan.",
+    hint: "单位：千美元，按计划比例分摊至资金类明细。",
   },
   "operating-cash-movement": {
     sources: "income",
     net: true,
-    hint: "Each month's net in $ thousands; a change lands on Income's lines, by their plan.",
+    hint: "单位：千美元；修改按计划比例计入收入类明细。",
   },
   "opening-cash-balance": {
     sources: null,
     net: false,
-    hint: "Booked: each month opens on the month before's close, so only the name changes.",
+    hint: "已入账：每月月初等于上月期末余额，仅名称可修改。",
   },
 }
 
@@ -410,7 +410,7 @@ export function derivedLineRules(
       const unread = unreadMonths(
         plan,
         net
-          ? "Plans are in $ thousands, to two decimals, below zero with a minus."
+          ? "计划单位为千美元，最多两位小数，负数请加减号。"
           : PLAN_FORMAT
       )
       if (unread.length > 0 || !net) return unread
@@ -422,7 +422,7 @@ export function derivedLineRules(
         return income.values[month.key].plan + change < 0
           ? [
               {
-                message: `${month.label} would plan collections below $0.`,
+                message: `${month.label} 的计划回款将低于 $0。`,
                 month: index,
               },
             ]

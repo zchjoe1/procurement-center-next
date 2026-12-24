@@ -94,8 +94,8 @@ const groupOf = (value: string | null): GroupBy | null =>
   GROUPS.find((item) => item.value === value)?.value ?? null
 
 const DENSITY_LABEL: Record<Density, string> = {
-  compact: "Compact rows",
-  comfortable: "Comfortable rows",
+  compact: "紧凑行",
+  comfortable: "舒适行",
 }
 
 interface GridToolbarProps {

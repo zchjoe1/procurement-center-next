@@ -53,12 +53,12 @@ function stateOf(entry: SpendEntry): {
   const age = dayNumber(TODAY) - dayNumber(entry.day)
   if (entry.kind === "hours")
     return age > APPROVE_DAYS
-      ? { label: "Approved", tone: "success-light", open: false }
-      : { label: "Submitted", tone: "info-light", open: true }
+      ? { label: "已审批", tone: "success-light", open: false }
+      : { label: "已提交", tone: "info-light", open: true }
   return age > NET_DAYS
-    ? { label: "Paid", tone: "success-light", open: false }
+    ? { label: "已付款", tone: "success-light", open: false }
     : {
-        label: `Due ${formatShort(addDays(entry.day, NET_DAYS))}`,
+        label: `${formatShort(addDays(entry.day, NET_DAYS))} 到期`,
         tone: "warning-light",
         open: true,
       }
@@ -82,10 +82,10 @@ function upcomingOf(line: Line): { entries: SpendEntry[]; last: string } {
       id: `${line.id}-uh`,
       kind: "hours",
       day: hours[0].day,
-      title: hours.length > 1 ? "Timesheets" : "Timesheet",
+      title: hours.length > 1 ? "多期工时单" : "工时单",
       detail:
         hours.length > 1
-          ? `${formatHours(left.hours)} over ${hours.length} weeks`
+          ? `${formatHours(left.hours)}，分 ${hours.length} 周`
           : formatHours(left.hours),
       amount: sum(hours),
     })
@@ -99,12 +99,12 @@ function upcomingOf(line: Line): { entries: SpendEntry[]; last: string } {
       id: `${line.id}-ul`,
       kind: "license",
       day: licenses[0].day,
-      title: monthly && left.qty > 1 ? "License invoices" : "License invoice",
+      title: monthly && left.qty > 1 ? "多期许可账单" : "许可账单",
       detail: !monthly
         ? formatQty(left.qty, plan.unit)
         : left.qty > 1
           ? `${left.qty} × ${formatMoney(plan.price)}`
-          : "Final month",
+          : "最后一个月",
       amount: sum(licenses),
     })
     ends.push(licenses[licenses.length - 1].day)
@@ -114,7 +114,7 @@ function upcomingOf(line: Line): { entries: SpendEntry[]; last: string } {
     entries.push({
       ...fee,
       id: `${line.id}-uf`,
-      title: actual.fixed > 0 ? "Balance invoice" : "Fee invoice",
+      title: actual.fixed > 0 ? "尾款账单" : "费用账单",
     })
     ends.push(fee.day)
   }
@@ -240,32 +240,32 @@ export function ActivityTab({ line, changes }: { line: Line; changes: Change[] }
             strip drops columns where it is narrow. */}
         <FramePanel className="grid grid-cols-1 p-0 sm:grid-cols-3 max-sm:[&>*:not(:first-child)]:border-t sm:[&>*:not(:first-child)]:border-s">
           <Tally
-            label="Billed"
+            label="已开票"
             value={String(actualOf(line))}
             note={
               entries.length === 0
-                ? "Nothing yet"
-                : plural(entries.length, "entry", "entries")
+                ? "暂无"
+                : plural(entries.length, "笔", "笔")
             }
           />
           <Tally
-            label="Awaiting"
+            label="待结算"
             value={String(
               awaiting.reduce((sum, entry) => sum + entry.amount, 0)
             )}
             note={
               awaiting.length === 0
-                ? "All settled"
-                : `${plural(awaiting.length, "entry", "entries")}`
+                ? "已全部结清"
+                : `${plural(awaiting.length, "笔", "笔")}`
             }
           />
           <Tally
-            label="To Bill"
+            label="待开票"
             value={String(toBill)}
             note={
               upcoming.length === 0
-                ? "Nothing left"
-                : `Next ${formatShort(upcoming[0].day)}`
+                ? "无待开票"
+                : `下次 ${formatShort(upcoming[0].day)}`
             }
           />
         </FramePanel>
@@ -273,8 +273,8 @@ export function ActivityTab({ line, changes }: { line: Line; changes: Change[] }
 
       {entries.length > 0 ? (
         <FramedSection
-          title="Spend to Date"
-          hint="Newest first, with where each one stands"
+          title="截至目前支出"
+          hint="按时间倒序，含各笔状态"
           flush
         >
           <ul className="flex flex-col">
@@ -292,8 +292,8 @@ export function ActivityTab({ line, changes }: { line: Line; changes: Change[] }
 
       {upcoming.length > 0 ? (
         <FramedSection
-          title="Coming Up"
-          hint={`${formatMoney(toBill)} to bill, the last on ${formatShort(last)}`}
+          title="即将发生"
+          hint={`待开票 ${formatMoney(toBill)}，最后一笔 ${formatShort(last)}`}
           flush
         >
           <ul className="flex flex-col">
@@ -305,7 +305,7 @@ export function ActivityTab({ line, changes }: { line: Line; changes: Change[] }
                     CAP_BOX
                   )}
                 >
-                  {`in ${plural(dayNumber(entry.day) - dayNumber(TODAY), "day")}`}
+                  {`${plural(dayNumber(entry.day) - dayNumber(TODAY), "天后", "天后")}`}
                 </span>
               </EntryRow>
             ))}
@@ -314,8 +314,8 @@ export function ActivityTab({ line, changes }: { line: Line; changes: Change[] }
       ) : null}
 
       <FramedSection
-        title="Change Log"
-        hint="Every change to the line, newest first"
+        title="变更日志"
+        hint="本明细的全部变更，按时间倒序"
         flush
       >
         <ul className="flex flex-col">

@@ -41,9 +41,9 @@ export const PREFIX = "dga27-line"
 export const DECISION_PREFIX = "dga27-decision"
 
 export const TABS: { value: SheetTab; label: string }[] = [
-  { value: "overview", label: "Overview" },
-  { value: "decision", label: "Decision" },
-  { value: "activity", label: "Activity" },
+  { value: "overview", label: "概览" },
+  { value: "decision", label: "决策" },
+  { value: "activity", label: "动态" },
 ]
 
 export interface SheetActions {

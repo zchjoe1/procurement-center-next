@@ -161,7 +161,7 @@ export function ChangeFigure({
       {before !== after ? (
         <>
           <span className="text-muted-foreground line-through">{before}</span>
-          <span className="sr-only">to</span>
+          <span className="sr-only">改为</span>
         </>
       ) : null}
       {after}
@@ -186,8 +186,8 @@ export function LeftFields({
           id={`${idPrefix}-hours`}
           name="left.hours"
           max={AMOUNT_MAX.hours}
-          label="Hours Left"
-          hint={`At ${formatRate(line.plan.rate)}, ${line.actual.hours} h billed`}
+          label="剩余工时"
+          hint={`按 ${formatRate(line.plan.rate)} 计费，已开票 ${line.actual.hours} 小时`}
         />
       ) : null}
       {parts.qty ? (
@@ -195,8 +195,8 @@ export function LeftFields({
           id={`${idPrefix}-qty`}
           name="left.qty"
           max={AMOUNT_MAX.qty}
-          label={`${UNITS[line.plan.unit].label} Left`}
-          hint={`At ${formatMoney(line.plan.price)} each, ${line.actual.qty} billed`}
+          label="剩余数量"
+          hint={`单价 ${formatMoney(line.plan.price)}，已开票 ${line.actual.qty}`}
         />
       ) : null}
       {parts.fixed ? (
@@ -204,8 +204,8 @@ export function LeftFields({
           id={`${idPrefix}-fixed`}
           name="left.fixed"
           max={AMOUNT_MAX.fixed}
-          label="Fixed Left"
-          hint={`${formatMoney(line.actual.fixed)} billed`}
+          label="剩余固定费用"
+          hint={`已开票 ${formatMoney(line.actual.fixed)}`}
           step={100}
           money
         />

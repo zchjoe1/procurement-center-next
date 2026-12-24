@@ -3,9 +3,16 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
 import { Chart } from "@/components/blocks/chart-36/components/chart"
+import {
+  Frame,
+  FrameHeader,
+  FramePanel,
+  FrameTitle,
+} from "@/components/reui/frame"
 
 import { downloadCsv, rowsToCsv } from "./export-csv"
 import { TOAST_ERROR_ICON, TOAST_SUCCESS_ICON } from "./icons"
+import { PanelEmpty } from "./summary/surface-states"
 import type { HomeStockTrendPayload } from "@/lib/home-stock-trend"
 import type { HomeQualitySummary } from "@/lib/quality-data"
 import type { ChartDataPayload } from "./revenue/data"
@@ -34,6 +41,27 @@ const EMPTY_QUALITY_FOR_VIEW: Omit<QualitySummaryPayload, "mom" | "momPartial"> 
 }
 
 /**
+ * 取数失败时的空态壳：沿用同尺寸 ReUI Frame + 现有 PanelEmpty，
+ * 不回退模板自带的模拟数据，也不自创新样式。
+ */
+function ChartUnavailable({ title }: { title: string }) {
+  return (
+    <Frame spacing="default" stacked>
+      <FrameHeader>
+        <FrameTitle>{title}</FrameTitle>
+      </FrameHeader>
+      <FramePanel className="flex min-h-64 flex-col justify-center">
+        <PanelEmpty
+          className="py-8"
+          title="数据暂不可用"
+          description="真实数据加载后显示在这里。"
+        />
+      </FramePanel>
+    </Frame>
+  )
+}
+
+/**
  * The analytics row: the revenue chart (ReUI chart-9) and the stock chart
  * (ReUI chart-36) side by side in the left column, beside the margin summary
  * (ReUI solution-travel-2's trip summary) in the 19rem rail. 布局保持 ReUI
@@ -48,9 +76,9 @@ export const SalesControl = memo(function SalesControl({
   kpiInitial,
   certInitial,
 }: {
-  /** 首页采购趋势的真数据；未传时 chart-9 保持 ReUI 原版 demo。 */
+  /** 首页采购趋势的真数据；null 时显示中文空态，不回退 demo 假数据。 */
   trendData?: ChartDataPayload | null
-  /** 首页库存趋势的真数据；未传时 chart-36 保持 ReUI 原版 demo。 */
+  /** 首页库存趋势的真数据；null 时显示中文空态，不回退 demo 假数据。 */
   stockTrendData?: HomeStockTrendPayload | null
   /** 服务端预取的质量真数据；null 时摘要显示错误态，不回退假数据。 */
   qualityData?: HomeQualitySummary | null
@@ -135,8 +163,12 @@ export const SalesControl = memo(function SalesControl({
       aria-label="Revenue analytics"
     >
       <div className="min-w-0 @[53rem]/board:col-start-1 @[53rem]/board:row-start-1">
-        {/* 老板 2026-12-01 拍板：换回 ReUI chart-9 原版（假数据、英文，原样）。 */}
-        <RevenueChart data={trendData} />
+        {/* 换回 ReUI chart-9 原版视觉；真实数据可用时只换数据源，失败给空态。 */}
+        {trendData ? (
+          <RevenueChart data={trendData} />
+        ) : (
+          <ChartUnavailable title="采购趋势" />
+        )}
       </div>
       {/* chart-36 是 ReUI 原版块，自带 Frame 头 / KPI 条 / 图 / 流水条，
           标题用自带的「库存趋势」；wrapper 仅标记原版块供测试识别，不改视觉。 */}
@@ -144,7 +176,11 @@ export const SalesControl = memo(function SalesControl({
         className="min-w-0 @[53rem]/board:col-start-1 @[53rem]/board:row-start-2"
         data-reui-block="chart-36"
       >
-        <Chart data={stockTrendData} />
+        {stockTrendData ? (
+          <Chart data={stockTrendData} />
+        ) : (
+          <ChartUnavailable title="库存趋势" />
+        )}
       </div>
       <div className="grid min-w-0 gap-4 [&>*]:min-w-0 @[53rem]/board:col-start-2 @[53rem]/board:row-start-1">
         <MarginSummary

@@ -110,7 +110,6 @@ import {
 } from "./supplier-filters"
 import { SUPPLIER_DATA_GRID_I18N } from "./supplier-i18n"
 import type { EventSheetProps } from "./supplier-event-sheet"
-import { exportEvents } from "./export-menu"
 import { UI_ICONS } from "./icons"
 import { DotSeparator, FIELD_LABEL_LINE } from "./value-faces"
 import { ViewsMenu } from "./views-menu"
@@ -747,14 +746,10 @@ export function AuditGridView({
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() =>
-                        supplierView
-                          ? exportSupplierCsv(selectedEvents)
-                          : exportEvents(selectedEvents, "csv", appliedRange)
-                      }
+                      onClick={() => exportSupplierCsv(selectedEvents)}
                     >
                       {UI_ICONS.download}
-                      {supplierView ? "导出" : "Export"}
+                      导出
                     </Button>
                     <Button
                       type="button"
@@ -762,7 +757,7 @@ export function AuditGridView({
                       size="sm"
                       onClick={() => setRowSelection({})}
                     >
-                      {supplierView ? "清除选择" : "Clear selection"}
+                      清除选择
                     </Button>
                   </div>
                 </div>

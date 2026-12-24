@@ -60,7 +60,7 @@ export function LineSheet({
   const [shown, setShown] = useState(live)
   if (open && shown !== live) setShown(live)
 
-  let body: ReactNode = <SheetTitle className="sr-only">Line</SheetTitle>
+  let body: ReactNode = <SheetTitle className="sr-only">明细</SheetTitle>
   if (state?.mode === "create") {
     body = (
       <LineForm

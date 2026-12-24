@@ -135,7 +135,7 @@ export function CanvasToolbar({
     <TooltipProvider delay={300}>
       <Card
         role="group"
-        aria-label="Canvas controls"
+        aria-label="画布控制"
         size="sm"
         className="flex-row items-center gap-1 p-1"
       >
@@ -153,7 +153,7 @@ export function CanvasToolbar({
               }}
               size="sm"
               spacing={0.5}
-              aria-label="Canvas tool"
+              aria-label="画布工具"
             >
               <Tooltip>
                 <TooltipTrigger
@@ -161,7 +161,7 @@ export function CanvasToolbar({
                     // An icon has no label to pad, so the item stays square.
                     <ToggleGroupItem
                       value="select"
-                      aria-label="Select"
+                      aria-label="选择"
                       className="px-0"
                     />
                   }
@@ -169,7 +169,7 @@ export function CanvasToolbar({
                   <MousePointer2Icon aria-hidden="true" />
                 </TooltipTrigger>
                 <TooltipContent className="flex items-center gap-1.5">
-                  Select
+                  选择
                   <Kbd>V</Kbd>
                 </TooltipContent>
               </Tooltip>
@@ -178,7 +178,7 @@ export function CanvasToolbar({
                   render={
                     <ToggleGroupItem
                       value="hand"
-                      aria-label="Pan"
+                      aria-label="平移"
                       className="px-0"
                     />
                   }
@@ -186,7 +186,7 @@ export function CanvasToolbar({
                   <HandIcon aria-hidden="true" />
                 </TooltipTrigger>
                 <TooltipContent className="flex items-center gap-1.5">
-                  Pan
+                  平移
                   <Kbd>H</Kbd>
                 </TooltipContent>
               </Tooltip>
@@ -200,7 +200,7 @@ export function CanvasToolbar({
         {/* Groups own the 2px button rhythm; the bar's 4px gap frames each seam. */}
         <div
           role="group"
-          aria-label="Zoom"
+          aria-label="缩放"
           className="flex items-center gap-0.5"
         >
           <Tooltip>
@@ -209,7 +209,7 @@ export function CanvasToolbar({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Zoom out"
+                  aria-label="缩小"
                   disabled={zoom <= minZoom}
                   onClick={() => zoomOut()}
                 />
@@ -218,7 +218,7 @@ export function CanvasToolbar({
               <MinusIcon aria-hidden="true" />
             </TooltipTrigger>
             <TooltipContent className="flex items-center gap-1.5">
-              Zoom out
+              缩小
               <Kbd>-</Kbd>
             </TooltipContent>
           </Tooltip>
@@ -229,7 +229,7 @@ export function CanvasToolbar({
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`Zoom level ${percent}%`}
+                  aria-label={`缩放级别 ${percent}%`}
                   className="w-12 tabular-nums"
                 />
               }
@@ -243,7 +243,7 @@ export function CanvasToolbar({
               className="w-44"
             >
               <DropdownMenuItem onClick={() => fitView(fitViewOptions)}>
-                Zoom to fit
+                适配画布
                 <DropdownMenuShortcut>{shiftKey}1</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -252,7 +252,7 @@ export function CanvasToolbar({
                   key={preset.zoom}
                   onClick={() => zoomTo(preset.zoom)}
                 >
-                  Zoom to {preset.zoom * 100}%
+                  缩放到 {preset.zoom * 100}%
                   {preset.digit ? (
                     <DropdownMenuShortcut>
                       {shiftKey}
@@ -269,7 +269,7 @@ export function CanvasToolbar({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Zoom in"
+                  aria-label="放大"
                   disabled={zoom >= maxZoom}
                   onClick={() => zoomIn()}
                 />
@@ -278,7 +278,7 @@ export function CanvasToolbar({
               <PlusIcon aria-hidden="true" />
             </TooltipTrigger>
             <TooltipContent className="flex items-center gap-1.5">
-              Zoom in
+              放大
               <Kbd>+</Kbd>
             </TooltipContent>
           </Tooltip>
@@ -291,7 +291,7 @@ export function CanvasToolbar({
             a tidy after cards have been dragged around. */}
         <div
           role="group"
-          aria-label="Map"
+          aria-label="视图导航"
           className="flex items-center gap-0.5"
         >
           {onFitAll ? (
@@ -319,14 +319,14 @@ export function CanvasToolbar({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Focus north star"
+                  aria-label="聚焦当前节点"
                   onClick={onFocusNorthStar}
                 />
               }
             >
               <TargetIcon aria-hidden="true" />
             </TooltipTrigger>
-            <TooltipContent>Focus north star</TooltipContent>
+            <TooltipContent>聚焦当前节点</TooltipContent>
           </Tooltip>
           {readOnly ? null : (
             <Tooltip>
@@ -335,14 +335,14 @@ export function CanvasToolbar({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Auto layout"
+                    aria-label="自动布局"
                     onClick={onAutoLayout}
                   />
                 }
               >
                 <LayoutDashboardIcon aria-hidden="true" />
               </TooltipTrigger>
-              <TooltipContent>Auto layout</TooltipContent>
+              <TooltipContent>自动布局</TooltipContent>
             </Tooltip>
           )}
         </div>

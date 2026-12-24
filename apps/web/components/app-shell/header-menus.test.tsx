@@ -33,16 +33,16 @@ describe("NotificationsMenu", () => {
 
     expect(
       screen.getByRole("button", {
-        name: `Notifications, ${UNREAD.length} unread`,
+        name: `通知，${UNREAD.length} 条未读`,
       })
     ).toBeInTheDocument()
   })
 
   it("opens the feed with its count and every notification", async () => {
     render(<NotificationsMenu />)
-    fireEvent.click(screen.getByRole("button", { name: /^Notifications,/ }))
+    fireEvent.click(screen.getByRole("button", { name: /^通知，/ }))
 
-    expect(await screen.findByText("Notifications")).toBeInTheDocument()
+    expect(await screen.findByText("通知")).toBeInTheDocument()
     expect(screen.getByText(String(UNREAD.length))).toBeInTheDocument()
     for (const notification of NOTIFICATIONS) {
       expect(
@@ -50,14 +50,14 @@ describe("NotificationsMenu", () => {
       ).toBeGreaterThan(0)
     }
     expect(
-      screen.getByRole("button", { name: "View All Notifications" })
+      screen.getByRole("button", { name: "查看全部通知" })
     ).toBeInTheDocument()
   })
 
   it("scrolls the feed with no scrollbar and edge fades", async () => {
     render(<NotificationsMenu />)
-    fireEvent.click(screen.getByRole("button", { name: /^Notifications,/ }))
-    await screen.findByText("Notifications")
+    fireEvent.click(screen.getByRole("button", { name: /^通知，/ }))
+    await screen.findByText("通知")
 
     // The fade and the hidden scrollbar are CSS (globals.css), measured in a
     // browser; here, only that the feed's ScrollArea opts in.
@@ -102,11 +102,11 @@ describe("NotificationsMenu: working", () => {
     return { user }
   }
 
-  const bell = () => screen.getByRole("button", { name: /^Notifications,/ })
+  const bell = () => screen.getByRole("button", { name: /^通知，/ })
 
   async function openFeed(user: ReturnType<typeof userEvent.setup>) {
     await user.click(bell())
-    return (await screen.findByText("Notifications")).closest(
+    return (await screen.findByText("通知")).closest(
       "[data-slot=popover-content]"
     ) as HTMLElement
   }
@@ -119,12 +119,12 @@ describe("NotificationsMenu: working", () => {
     const toast = (await screen.findAllByText(title))
       .map((node) => node.closest<HTMLElement>("[data-sonner-toast]"))
       .find((node) => node !== null)!
-    await user.click(within(toast).getByRole("button", { name: "Undo" }))
+    await user.click(within(toast).getByRole("button", { name: "撤销" }))
   }
 
   it("reads a notification that is opened, goes to its page and counts one less", async () => {
     const { user } = await renderFeed()
-    expect(bell()).toHaveAccessibleName("Notifications, 6 unread")
+    expect(bell()).toHaveAccessibleName("通知，6 条未读")
     const feed = await openFeed(user)
 
     await user.click(
@@ -136,7 +136,7 @@ describe("NotificationsMenu: working", () => {
         document.querySelector("[data-slot=popover-content]")
       ).not.toBeInTheDocument()
     )
-    expect(bell()).toHaveAccessibleName("Notifications, 5 unread")
+    expect(bell()).toHaveAccessibleName("通知，5 条未读")
   })
 
   it("opens the record a notification names, on its page", async () => {
@@ -170,14 +170,14 @@ describe("NotificationsMenu: working", () => {
     await user.click(within(feed).getByRole("button", { name: "Approve" }))
     expect(within(feed).getByText("Approved by you")).toBeVisible()
     expect(within(feed).queryByRole("button", { name: "Approve" })).toBeNull()
-    expect(bell()).toHaveAccessibleName("Notifications, 5 unread")
+    expect(bell()).toHaveAccessibleName("通知，5 条未读")
     expect(push).not.toHaveBeenCalled()
 
     // Undo sits beside the outcome, in the feed, not in a toast.
     expect(screen.queryByText("Role approved")).toBeNull()
-    await user.click(within(feed).getByRole("button", { name: "Undo" }))
+    await user.click(within(feed).getByRole("button", { name: "撤销" }))
     expect(within(feed).getByRole("button", { name: "Approve" })).toBeVisible()
-    expect(bell()).toHaveAccessibleName("Notifications, 6 unread")
+    expect(bell()).toHaveAccessibleName("通知，6 条未读")
   })
 
   it("reviews Marco's blocked role grant on Transactions", async () => {
@@ -208,18 +208,18 @@ describe("NotificationsMenu: working", () => {
     const feed = await openFeed(user)
 
     await user.click(
-      within(feed).getByRole("button", { name: "Mark all as read" })
+      within(feed).getByRole("button", { name: "全部标为已读" })
     )
-    expect(bell()).toHaveAccessibleName("Notifications, 0 unread")
+    expect(bell()).toHaveAccessibleName("通知，0 条未读")
     expect(
-      within(feed).getByRole("button", { name: "Mark all as read" })
+      within(feed).getByRole("button", { name: "全部标为已读" })
     ).toBeDisabled()
     expect(
-      await screen.findByText("6 notifications marked as read")
+      await screen.findByText("6 条通知已标为已读")
     ).toBeInTheDocument()
 
-    await undoToast(user, "All caught up")
-    expect(bell()).toHaveAccessibleName("Notifications, 6 unread")
+    await undoToast(user, "已全部读完")
+    expect(bell()).toHaveAccessibleName("通知，6 条未读")
   })
 
   it("downloads the shared file as Cash Flow exports it", async () => {
@@ -237,20 +237,20 @@ describe("NotificationsMenu: working", () => {
 
     await user.click(
       within(feed).getByRole("button", {
-        name: "Download cashflow-12m-quarterly.csv",
+        name: "下载 cashflow-12m-quarterly.csv",
       })
     )
     await waitFor(() => expect(clicked).toHaveBeenCalledTimes(1))
     expect(await blobs[0].text()).toBe(
       tableOf(periodsOf("12m", "quarter"), ",")
     )
-    expect(await screen.findByText("CSV downloaded")).toBeInTheDocument()
+    expect(await screen.findByText("CSV 已下载")).toBeInTheDocument()
     expect(push).not.toHaveBeenCalled()
 
     // The file's name opens its page.
     await user.click(
       within(feed).getByRole("button", {
-        name: "Open cashflow-12m-quarterly.csv",
+        name: "打开 cashflow-12m-quarterly.csv",
       })
     )
     expect(push).toHaveBeenCalledWith("/inventory/product")
@@ -260,34 +260,34 @@ describe("NotificationsMenu: working", () => {
     const { user } = await renderFeed()
     const feed = await openFeed(user)
     await user.click(
-      within(feed).getByRole("button", { name: "View All Notifications" })
+      within(feed).getByRole("button", { name: "查看全部通知" })
     )
 
-    const sheet = await screen.findByRole("dialog", { name: "Notifications" })
+    const sheet = await screen.findByRole("dialog", { name: "通知" })
     expect(
       within(sheet)
         .getAllByRole("region")
         .map((region) => region.getAttribute("aria-label"))
-    ).toEqual(["Today", "Yesterday", "Earlier"])
+    ).toEqual(["今天", "昨天", "更早"])
     for (const notification of NOTIFICATIONS) {
       expect(
         within(sheet).getAllByText(notification.title, { exact: false }).length
       ).toBeGreaterThan(0)
     }
 
-    await user.click(within(sheet).getByRole("tab", { name: /Unread/ }))
+    await user.click(within(sheet).getByRole("tab", { name: /未读/ }))
     expect(
       within(sheet).queryByText("Bank Feed Connected")
     ).not.toBeInTheDocument()
     expect(within(sheet).getByText("Reconciliation Assigned")).toBeVisible()
 
     await user.click(
-      within(sheet).getByRole("button", { name: "Mark all as read" })
+      within(sheet).getByRole("button", { name: "全部标为已读" })
     )
-    expect(within(sheet).getByText("You are all caught up")).toBeVisible()
+    expect(within(sheet).getByText("已全部处理完毕")).toBeVisible()
 
     // Following one from the sheet closes it.
-    await user.click(within(sheet).getByRole("tab", { name: "All" }))
+    await user.click(within(sheet).getByRole("tab", { name: "全部" }))
     await user.click(
       within(sheet).getByRole("button", { name: /Bank Feed Connected/ })
     )
@@ -326,13 +326,13 @@ describe("NotificationsMenu: working", () => {
         within(feed).getByRole("button", { name }).className.split(" ")
       ).toContain("h-6")
     }
-    expect(within(feed).getByText("2m ago")).toHaveClass("text-xs")
+    expect(within(feed).getByText("2 分钟前")).toHaveClass("text-xs")
     expect(within(feed).getByText("$19,560.00")).toHaveClass("text-xs")
 
     await user.click(
-      within(feed).getByRole("button", { name: "View All Notifications" })
+      within(feed).getByRole("button", { name: "查看全部通知" })
     )
-    const sheet = await screen.findByRole("dialog", { name: "Notifications" })
+    const sheet = await screen.findByRole("dialog", { name: "通知" })
     expect(sheet.querySelectorAll(OFF_SCALE)).toHaveLength(0)
     for (const day of within(sheet).getAllByRole("heading", { level: 3 })) {
       expect(day).toHaveClass("text-xs")

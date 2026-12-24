@@ -27,7 +27,7 @@ export function CloseButton({ className }: { className?: string }) {
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="Close"
+          aria-label="关闭"
           className={cn(
             "-me-1.5 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent",
             className

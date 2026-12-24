@@ -65,7 +65,7 @@ export function LineViewPanel({
       : lines.filter(
           (item) => item.id !== line.id && item.workstream === line.workstream
         )
-  const relatedTitle = sameVendor.length > 0 ? "Same Vendor" : "Same Workstream"
+  const relatedTitle = sameVendor.length > 0 ? "同供应商" : "同工作流"
   const initialDecision = decision ?? defaultDecisionOf(line)
 
   return (
@@ -99,7 +99,7 @@ export function LineViewPanel({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="More actions"
+                    aria-label="更多操作"
                     className="-me-1.25 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-foreground dark:hover:bg-transparent"
                   />
                 }
@@ -108,18 +108,18 @@ export function LineViewPanel({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-auto">
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel>Line</DropdownMenuLabel>
+                  <DropdownMenuLabel>明细</DropdownMenuLabel>
                   <DropdownMenuItem
                     onClick={() => actions.onEditLine(line.id, line.id)}
                   >
                     {UI_ICONS.edit}
-                    Edit Line
+                    编辑明细
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => actions.onTabChange("activity")}
                   >
                     {UI_ICONS.hours}
-                    View Activity
+                    查看动态
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
@@ -129,7 +129,7 @@ export function LineViewPanel({
                     onClick={() => actions.onRemoveLine(line.id)}
                   >
                     {UI_ICONS.trash}
-                    Delete Line
+                    删除明细
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
@@ -195,7 +195,7 @@ export function LineViewPanel({
               <Button type="button" variant="outline" className="me-auto" />
             }
           >
-            Close
+            关闭
           </SheetClose>
           {/* Keyed apart: reusing one element let the click that switches
               to Decision land as its submit. */}
@@ -207,7 +207,7 @@ export function LineViewPanel({
               disabled={initialDecision === null}
             >
               {UI_ICONS.check}
-              Save Decision
+              保存决策
             </Button>
           ) : tab === "overview" ? (
             <Button
@@ -216,7 +216,7 @@ export function LineViewPanel({
               onClick={() => actions.onTabChange("decision")}
             >
               {UI_ICONS.forecast}
-              Decide
+              作出决策
             </Button>
           ) : (
             <Button
@@ -225,7 +225,7 @@ export function LineViewPanel({
               onClick={() => actions.onEditLine(line.id, line.id)}
             >
               {UI_ICONS.edit}
-              Edit Line
+              编辑明细
             </Button>
           )}
         </div>

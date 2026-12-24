@@ -112,19 +112,21 @@ export function timeOf(at: string, nowMs: number = NOW_MS) {
   const days = dayOf(nowMs) - dayOf(ms)
   if (days === 0) {
     const minutes = Math.max(1, Math.round((nowMs - ms) / MINUTE))
-    return minutes < 60 ? `${minutes}m ago` : `${Math.floor(minutes / 60)}h ago`
+    return minutes < 60
+      ? `${minutes} 分钟前`
+      : `${Math.floor(minutes / 60)} 小时前`
   }
-  if (days === 1) return "Yesterday"
-  if (days < 7) return `${days} days ago`
+  if (days === 1) return "昨天"
+  if (days < 7) return `${days} 天前`
   const weeks = Math.floor(days / 7)
-  return weeks === 1 ? "1 week ago" : `${weeks} weeks ago`
+  return weeks === 1 ? "1 周前" : `${weeks} 周前`
 }
 
-export type NotificationGroup = "Today" | "Yesterday" | "Earlier"
+export type NotificationGroup = "今天" | "昨天" | "更早"
 
 export function groupOf(at: string, nowMs: number = NOW_MS): NotificationGroup {
   const days = dayOf(nowMs) - dayOf(Date.parse(at))
-  return days === 0 ? "Today" : days === 1 ? "Yesterday" : "Earlier"
+  return days === 0 ? "今天" : days === 1 ? "昨天" : "更早"
 }
 
 const before = (minutes: number) =>
