@@ -168,7 +168,7 @@ export function parseDocxStandard(buf: Buffer): DocxStandardFields | null {
   return {
     standard_no: standardNo,
     material_name: materialName,
-    category: classifyCategory(materialName, `${standardNo} ${scope}`),
+    category: classifyCategory(materialName, `${standardNo} ${scope} ${remark}`),
     replaces,
     applicable_scope: scope,
     remark,

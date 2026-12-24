@@ -24,13 +24,54 @@ export function normMatName(value: string | null | undefined): string {
 }
 
 /**
- * 大类：含「药芯焊丝」字样，或物料名带「(药)/（药）」后缀 ⇒ 药芯焊丝；
+ * 大类：原文含「药芯焊丝」字样，或物料名带「(药)/（药）」后缀 ⇒ 药芯焊丝；
  * 其余一律焊条（老项目 classifyCategory，2026-09-22 老板约定）。
+ *
+ * ⛔ sourceText 只接受标准原文（标准号/适用范围/备注），禁止传模型自报的
+ * `category` 或前端表单分类 —— 否则规则会自证模型误判（如硫酸被判药芯焊丝）。
  */
-export function classifyCategory(materialName: string, raw = ""): "焊条" | "药芯焊丝" {
-  if (/药芯焊丝/.test(raw)) return "药芯焊丝"
+export function classifyCategory(
+  materialName: string,
+  sourceText = ""
+): "焊条" | "药芯焊丝" {
+  if (/药芯焊丝/.test(sourceText)) return "药芯焊丝"
   if (/[（(]\s*药\s*[)）]/.test(materialName)) return "药芯焊丝"
   return "焊条"
+}
+
+/** 分类一致性巡检的输入行（只取判定所需字段）。 */
+export type CategoryAuditRow = {
+  id: number
+  materialName: string
+  applicableScope: string
+  category: string
+}
+
+/**
+ * 只报「误判为药芯焊丝、但命名约定与适用范围均无依据」的记录。
+ * 单向判定：不反向把原文含药芯焊丝却归焊条的历史记录算作异常，避免误伤。
+ */
+export function findCategoryMismatches(
+  rows: readonly CategoryAuditRow[]
+): Array<{ id: number; materialName: string; category: string; expected: string }> {
+  const mismatches: Array<{
+    id: number
+    materialName: string
+    category: string
+    expected: string
+  }> = []
+  for (const row of rows) {
+    const expected = classifyCategory(row.materialName, row.applicableScope)
+    if (row.category === "药芯焊丝" && expected === "焊条") {
+      mismatches.push({
+        id: row.id,
+        materialName: row.materialName,
+        category: row.category,
+        expected,
+      })
+    }
+  }
+  return mismatches
 }
 
 /** 库存品类 → 标准展示词（去「粉」），同老项目 INV_TO_STD_CAT。 */

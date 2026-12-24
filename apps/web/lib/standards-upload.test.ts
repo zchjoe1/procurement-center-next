@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   classifyCategory,
   conflictLevel,
+  findCategoryMismatches,
   matchSubcategory,
   mergeSupplement,
   normMatName,
@@ -19,10 +20,40 @@ describe("标准上传规则（照老项目 lib/stdparse.js 口径）", () => {
     expect(normMatName(" 高碳铬铁（药） ")).toBe(normMatName("高碳铬铁(药)"))
   })
 
-  it("大类：带（药）后缀或正文含药芯焊丝 ⇒ 药芯焊丝，其余焊条", () => {
+  it("大类：带（药）后缀或原文含药芯焊丝 ⇒ 药芯焊丝，其余焊条", () => {
     expect(classifyCategory("高碳铬铁(药)")).toBe("药芯焊丝")
     expect(classifyCategory("萤石", "本标准适用于药芯焊丝")).toBe("药芯焊丝")
     expect(classifyCategory("萤石")).toBe("焊条")
+    // 硫酸适用范围只提「焊丝盘条」，原文无药芯焊丝字样 ⇒ 焊条
+    expect(
+      classifyCategory("硫酸", "本标准规定了焊丝生产用硫酸。适用于焊丝盘条酸洗、化学镀铜生产。")
+    ).toBe("焊条")
+  })
+
+  it("分类一致性巡检：只报误判为药芯焊丝的单向异常", () => {
+    const mismatches = findCategoryMismatches([
+      {
+        id: 168,
+        materialName: "硫酸",
+        applicableScope: "本标准适用于焊丝盘条酸洗、化学镀铜生产。",
+        category: "药芯焊丝",
+      },
+      {
+        id: 181,
+        materialName: "高碳铬铁(药)",
+        applicableScope: "本标准适用于高碳铬铁(药)的采购及验收",
+        category: "药芯焊丝",
+      },
+      {
+        id: 1,
+        materialName: "萤石",
+        applicableScope: "本标准适用于电焊条涂料用萤石",
+        category: "焊条",
+      },
+    ])
+    expect(mismatches).toEqual([
+      { id: 168, materialName: "硫酸", category: "药芯焊丝", expected: "焊条" },
+    ])
   })
 
   it("类别兜底：库存名优先，关键词兜底且长词优先", () => {

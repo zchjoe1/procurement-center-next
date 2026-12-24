@@ -89,10 +89,10 @@ export const DEFAULT_VIEW: ViewState = {
   target: true,
 }
 
-/** 真数据首帧落在 30 天窗口；demo 仍用 DEFAULT_VIEW。 */
+/** 真数据首帧落在 7 天窗口；demo 仍用 DEFAULT_VIEW。 */
 export const DEFAULT_REAL_VIEW: ViewState = {
   ...DEFAULT_VIEW,
-  granularity: "30d",
+  granularity: "7d",
   granularities: REAL_GRANULARITIES,
 }
 

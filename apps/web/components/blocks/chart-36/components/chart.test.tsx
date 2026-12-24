@@ -73,9 +73,9 @@ describe("chart-36 库存趋势数据接入", () => {
     expect(html).toContain("2026年")
     // Intl 的 zh-CN 输出随 Node ICU 版本变化（浏览器 12月1日 / 精简 ICU 12/1）。
     expect(html).not.toMatch(/截至 (12月1日|12\/1)/)
-    // 副标题与图注按默认 30 天真窗口描述，不再说「按月」。
-    expect(html).toContain("近30天，19 个真实快照日")
-    expect(html).toContain("近30天对比原材料与产品库存（19 个真实快照日）")
+    // 副标题与图注按默认 7 天真窗口描述，不再说「按月」。
+    expect(html).toContain("近7天，4 个真实快照日")
+    expect(html).toContain("近7天对比原材料与产品库存（4 个真实快照日）")
     // 粒度按钮换成真数据的 7天/30天，demo 的按月/按季不出现。
     expect(html).toContain("30天")
     expect(html).toContain("7天")
@@ -138,7 +138,7 @@ describe("chart-36 库存趋势数据接入", () => {
     expect(html).not.toContain("undefined")
   })
 
-  it("默认 30 天只画真实快照日：19 根柱、横轴真日期、缺的日期不补", () => {
+  it("30 天窗口只画真实快照日：19 根柱、横轴真日期、缺的日期不补", () => {
     const window = realWindowOf(stockTrend, "30d")
     const periods = realPeriodsOf(stockTrend, "30d")
     expect(window).toHaveLength(19)
@@ -190,20 +190,20 @@ describe("chart-36 库存趋势数据接入", () => {
     )
   })
 
-  it("工具栏切到 7 天后柱与文案跟着收缩，KPI 仍取全量最新快照", () => {
+  it("默认 7 天，工具栏切到 30 天后柱与文案跟着展开，KPI 仍取全量最新快照", () => {
     const { container } = render(<Chart data={stockTrend} />)
-    expect(container.textContent).toContain("近30天，19 个真实快照日")
+    expect(container.textContent).toContain("近7天，4 个真实快照日")
     expect(container.textContent).not.toContain("合计库存")
 
-    fireEvent.click(screen.getByRole("button", { name: "7天" }))
+    fireEvent.click(screen.getByRole("button", { name: "30天" }))
 
-    expect(container.textContent).toContain("近7天，4 个真实快照日")
+    expect(container.textContent).toContain("近30天，19 个真实快照日")
     expect(
       container
         .querySelector('[aria-label*="对比原材料与产品库存"]')
         ?.getAttribute("aria-label")
-    ).toContain("近7天对比原材料与产品库存（4 个真实快照日）")
+    ).toContain("近30天对比原材料与产品库存（19 个真实快照日）")
     expect(container.textContent).not.toContain("合计库存")
-    expect(container.textContent).not.toContain("近30天，19 个真实快照日")
+    expect(container.textContent).not.toContain("近7天，4 个真实快照日")
   })
 })

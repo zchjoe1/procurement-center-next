@@ -10,6 +10,7 @@ const newNo = `Q/TEST-UP ${suffix}-2025B`
 const materialName = `替换测试物料_${suffix}`
 const otherName = `补充测试物料_${suffix}`
 const deadName = `作废测试物料_${suffix}`
+const catName = `分类测试物料_${suffix}`
 const actor = { id: 1, name: "上传测试员" }
 
 function form(fields: Record<string, string>) {
@@ -20,7 +21,7 @@ function form(fields: Record<string, string>) {
 
 afterAll(async () => {
   await prisma.materialStandard.deleteMany({
-    where: { materialName: { in: [materialName, otherName, deadName] } },
+    where: { materialName: { in: [materialName, otherName, deadName, catName] } },
   })
   await prisma.auditLog.deleteMany({
     where: { actorName: actor.name },
@@ -190,5 +191,22 @@ describe("uploadStandard 版本替换 + 独立建档 + 审计", () => {
       where: { id: Number(reply.body.id) },
     })
     expect(after?.remark).toContain(REVIEW_NOTE)
+  })
+
+  it("表单/识别结果误报 category=药芯焊丝时，服务端按原文重算为焊条", async () => {
+    const reply = await uploadStandard(
+      form({
+        material_name: catName,
+        standard_no: `Q/TEST-CAT ${suffix}`,
+        category: "药芯焊丝",
+        applicable_scope: "本标准适用于焊丝盘条酸洗、化学镀铜生产。",
+      }),
+      actor
+    )
+    expect(reply.body.ok).toBe(true)
+    const after = await prisma.materialStandard.findUnique({
+      where: { id: Number(reply.body.id) },
+    })
+    expect(after?.category).toBe("焊条")
   })
 })
