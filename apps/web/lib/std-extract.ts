@@ -15,7 +15,6 @@ JSON 字段定义如下，请严格按此结构输出：
 {
   "standard_no": "标准号，如 Q/DGS B 201-2025；图中写为「编号 Q/DGS·B 201-2026」请归一为 Q/DGS B 201-2026；暂行技术条件类文件可能没有 Q/DGS 编号，其标准号即标题中的发文字号，如「技原（2026年）62号」请归一为「技原2026-62」；没有则空字符串",
   "material_name": "物料名称，照抄图片标题原文（含「(药)」等后缀，如 高碳铬铁(药)），如 大理石、萤石、白刚玉",
-  "category": "仅取 焊条 或 药芯焊丝（物料名称带「(药)」后缀、或内容明确为药芯焊丝用料时取 药芯焊丝，否则取 焊条）",
   "replaces": "被代替的标准号，没有则空字符串",
   "effective_date": "执行日期，格式 YYYY-MM-DD，没有则空字符串",
   "applicable_scope": "适用范围，如 本标准适用于电焊条涂料、焊剂用萤石，没有则空字符串",
@@ -198,10 +197,13 @@ export function parseVisionStandard(text: string): VisionFields | null {
   // 列数一致性硬校验：有数据行但建表失败（列数不一致）→ 结构无效，拒绝入库，避免静默错数据
   if (chemArr.length && !buildTableFromJson(chemArr, "表1")) return null
   if (particleArr.length && !buildTableFromJson(particleArr, "表2")) return null
-  const catRaw = (j.category || "").toString()
-  const category = classifyCategory((j.material_name || "").toString(), catRaw)
   const applicable_scope = (j.applicable_scope || "").toString().trim()
   const note = (j.remark || "").toString().trim()
+  // 大类恒由原文确定性派生，绝不采信模型自报的 j.category（避免循环自证）
+  const category = classifyCategory(
+    (j.material_name || "").toString().trim(),
+    `${applicable_scope} ${note}`
+  )
   // 其它独立考核指标：模型结构化输出 [{name, cond}]，存 JSON 数组字符串
   let other_indicators = ""
   const oiArr = Array.isArray(j.other_indicators) ? j.other_indicators : []
@@ -279,7 +281,11 @@ export function finalizeStandardFields(vf: VisionFields): Record<string, string>
     standard_no: vf.standard_no || "",
     material_name: vf.material_name || "",
     grade,
-    category: vf.category || classifyCategory(vf.material_name, ""),
+    // 与 parseVisionStandard 同源：只按物料名约定与原文派生，忽略 vf.category
+    category: classifyCategory(
+      vf.material_name || "",
+      `${vf.applicable_scope || ""} ${vf.remark || ""}`
+    ),
     chem_composition: vf.chem_composition || "",
     particle_size: vf.particle_size || "",
     mechanical: vf.mechanical || "",

@@ -105,9 +105,11 @@ export async function uploadStandard(
   for (const key of TEXT_FIELDS) values[key] = text(form, key)
 
   const standardNo = values.standard_no
-  const rawCategory = text(form, "category")
-  const category =
-    rawCategory || classifyCategory(materialName, `${standardNo} ${values.applicable_scope}`)
+  // 大类恒由服务端按原文重算，忽略表单/识别结果里可能带错的 category
+  const category = classifyCategory(
+    materialName,
+    `${standardNo} ${values.applicable_scope} ${values.remark}`
+  )
 
   // 类别兜底：库存 raw 物料名优先，关键词兜底次之（同老项目 matchMaterialCategory）。
   const inventoryRows = await prisma.inventoryItem.findMany({

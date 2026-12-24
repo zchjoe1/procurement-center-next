@@ -61,6 +61,28 @@ describe("标准识别解析器（照老项目 lib/stdparse.js 口径）", () =>
     expect(JSON.parse(vf!.other_indicators)).toEqual([{ name: "失重率", cond: "100℃×1h≤3%" }])
   })
 
+  it("模型误报 category 时恒按原文派生大类（硫酸回归）", () => {
+    const raw = JSON.stringify({
+      standard_no: "Q/DGS B 605-2025",
+      material_name: "硫酸",
+      category: "药芯焊丝", // 模型误报：原文只提「焊丝盘条」，无药芯焊丝字样
+      applicable_scope: "本标准规定了焊丝生产用硫酸技术要求和试验方法。本标准适用于焊丝盘条酸洗、化学镀铜生产。",
+      remark: "比重：1.84g/cm³；浓度：重量百分浓度≥98.0%",
+      chem_composition: [],
+      particle_size: [],
+    })
+    const vf = parseVisionStandard(raw)!
+    expect(vf.category).toBe("焊条")
+    expect(finalizeStandardFields(vf).category).toBe("焊条")
+
+    // 原文明确含药芯焊丝 / 名称带 (药) 后缀时仍判药芯焊丝
+    const wire = parseVisionStandard(
+      '{"standard_no":"Q/DGS B 1-2026","material_name":"萤石","category":"焊条","applicable_scope":"本标准适用于药芯焊丝涂料","chem_composition":[],"particle_size":[]}'
+    )!
+    expect(wire.category).toBe("药芯焊丝")
+    expect(finalizeStandardFields(wire).category).toBe("药芯焊丝")
+  })
+
   it("技原发文字号归一 + 全文兜底", () => {
     const vf = parseVisionStandard('{"standard_no":"技原（2026年）62号","material_name":"萤石"}')
     expect(vf!.standard_no).toBe("技原2026-62")
