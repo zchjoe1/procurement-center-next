@@ -50,7 +50,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { cn } from "cn"
 import { KpiCard } from "@/features/suppliers/kpi-card"
 import type { VisitListData, VisitListRow } from "@/lib/supplier-visits"
 

@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   verify:
-    name: 类型检查 · 构建 · 测试
+    name: 类型检查 · Lint · 构建 · 测试
     runs-on: ubuntu-latest
     steps:
       # fetch-depth: 0 —— 文档同步检查要拿 base..HEAD 的完整 diff（见 scripts/check-docs-sync.mjs）。
@@ -56,6 +56,9 @@ jobs:
 
       - name: 类型检查
         run: pnpm typecheck
+
+      - name: 代码检查（ESLint）
+        run: pnpm lint
 
       # 文档同步提醒：只打 warning、退出码恒为 0，不拦合并。
       # 改了外壳/手机端相关路径却没动 AGENTS.md 或 docs/ 时在 job 上标一条提醒。

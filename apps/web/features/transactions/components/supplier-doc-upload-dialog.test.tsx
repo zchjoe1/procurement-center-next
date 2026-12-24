@@ -1,7 +1,13 @@
-import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { SupplierDocUploadDialog } from "./supplier-doc-upload-dialog"
+
+const originalFetch = globalThis.fetch
+afterEach(() => {
+  globalThis.fetch = originalFetch
+  vi.restoreAllMocks()
+})
 
 describe("SupplierDocUploadDialog 标准弹窗外观", () => {
   it("用标准 Dialog 卡片壳与虚线拖拽上传区，不套 Frame", () => {
@@ -77,5 +83,59 @@ describe("SupplierDocUploadDialog 标准弹窗外观", () => {
     const file = new File(["%PDF-1.4"], "营业执照.pdf", { type: "application/pdf" })
     fireEvent.change(input, { target: { files: [file] } })
     expect((screen.getByRole("button", { name: "读取字段" }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it("支持跳过识别直接「手动填写」进入核对表单，避免无 Key 或扫描件死锁", () => {
+    render(
+      <SupplierDocUploadDialog
+        open
+        onOpenChange={() => {}}
+        supplierId="1"
+        supplierName="锦州宏达新材料有限公司"
+      />
+    )
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement
+    const file = new File(["%PDF-1.4"], "营业执照副本.pdf", { type: "application/pdf" })
+    fireEvent.change(input, { target: { files: [file] } })
+
+    fireEvent.click(screen.getByRole("button", { name: "手动填写" }))
+    expect(screen.getByRole("button", { name: "确认上传" })).toBeTruthy()
+    expect((screen.getByDisplayValue("营业执照副本") as HTMLInputElement).value).toBe("营业执照副本")
+  })
+
+  it("轮询 OCR 返回非 2xx 时立刻短路报错，不空转 90 次", async () => {
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, taskId: "task-1" }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        json: async () => ({ ok: false, error: "服务异常" }),
+      })
+    globalThis.fetch = fetchSpy as unknown as typeof fetch
+
+    render(
+      <SupplierDocUploadDialog
+        open
+        onOpenChange={() => {}}
+        supplierId="1"
+        supplierName="锦州宏达新材料有限公司"
+      />
+    )
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement
+    const img = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "cert.png", {
+      type: "image/png",
+    })
+    fireEvent.change(input, { target: { files: [img] } })
+    fireEvent.click(screen.getByRole("button", { name: "读取字段" }))
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+      expect(screen.getByRole("button", { name: "读取字段" })).toBeTruthy()
+    })
   })
 })

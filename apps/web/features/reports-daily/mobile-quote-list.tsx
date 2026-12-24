@@ -76,7 +76,6 @@ function Section({
 }) {
   const isInv = groupKey === "inv"
   const isFut = groupKey === "fut"
-  const whole = isInv
   const hasPrev = rows.some((row) => row.hasPrev)
   const quoted = rows.filter((row) => row.hasPrev && row.trend.length > 0)
   const avgPct = quoted.length

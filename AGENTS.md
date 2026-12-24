@@ -50,7 +50,7 @@ export XDG_CONFIG_HOME="$PWD/.cache/xdg-config"
 - **`pnpm dev` 必须去掉代理变量**：`/api/*` 会走系统代理返回 502。用 `env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy NO_PROXY="127.0.0.1,localhost,::1" pnpm dev`。
 - **Prisma client 要先手动生成**（见 §1），否则类型检查报一片 `TS7006`。
 - **ReUI 组件走 shadcn registry**：`components.json` 里配了 `@reui`，`REUI_LICENSE_KEY` 只在安装组件时用，应用运行时不读；`.env.local` 已被 `.gitignore` 忽略。
-- **生产镜像没有迁移步骤**：新表在 `lib/scheduler.ts` 的 `ensureJobStateTable()` 里幂等补建，加表要进那份清单。
+- **生产镜像启动自动对齐表结构**：`scripts/docker-entrypoint.sh` 启动前会跑 `prisma migrate diff` 安全闸（检测到 `DROP` / `ALTER COLUMN` / `RENAME TO` 直接拒启）再执行 `prisma db push --skip-generate`；`lib/scheduler.ts` 的 `ensureJobStateTable()` 保留为调度器幂等兜底。
 - 备份是 `VACUUM INTO` 一致快照 + `quick_check`，每天一份、保留 3 天（`BACKUP_KEEP_DAYS`）；别用 `node:sqlite` 直接打开 live 库。
 
 ## 4. 数据现状

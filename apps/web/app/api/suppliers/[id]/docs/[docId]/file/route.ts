@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises"
 import { NextRequest, NextResponse } from "next/server"
 
 import { prisma } from "@/lib/db"
+import { requireSession } from "@/lib/require-session"
 import { ALLOWED_DOC_EXT, resolveStoredDoc } from "@/lib/supplier-doc-write"
 
 /**
@@ -33,6 +34,9 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; docId: string }> }
 ) {
+  const denied = await requireSession(request)
+  if (denied) return denied
+
   const { id, docId } = await params
   const supplierId = Number(id)
   const docKey = Number(docId)

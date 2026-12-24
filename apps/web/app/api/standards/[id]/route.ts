@@ -3,9 +3,8 @@ import path from "node:path"
 
 import { NextRequest, NextResponse } from "next/server"
 
-import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { prisma } from "@/lib/db"
-import { requireAdmin } from "@/lib/require-admin"
+import { requireAdminUser } from "@/lib/require-admin"
 import { requireSession } from "@/lib/require-session"
 
 /** 标准原件目录，与 standards/upload、standards/file 同根。 */
@@ -77,8 +76,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const denied = await requireAdmin(request)
-  if (denied) return denied
+  const auth = await requireAdminUser(request)
+  if (!auth.ok) return auth.response
+  const actor = auth.user
   if (!writesEnabled()) {
     return NextResponse.json(
       { ok: false, error: "标准删除尚未开启（需设置 ALLOW_STANDARD_WRITES=1）" },
@@ -94,9 +94,6 @@ export async function DELETE(
   if (!row) {
     return NextResponse.json({ ok: false, error: "标准不存在" }, { status: 404 })
   }
-
-  const actor = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
-  if (!actor) return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 })
 
   // 引用计数：除本条外是否还有其他标准引用同一个 doc。
   const docRefCount = row.docId

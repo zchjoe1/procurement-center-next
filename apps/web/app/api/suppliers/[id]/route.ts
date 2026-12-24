@@ -3,9 +3,10 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { prisma } from "@/lib/db"
-import { requireAdmin } from "@/lib/require-admin"
-import { getSupplierInitial } from "@/lib/supplier-data"
-import { suppliersToEvents } from "@/lib/supplier-events"
+import { requireAdminUser } from "@/lib/require-admin"
+import { ignoreAutoImportSupplier } from "@/lib/supplier-auto-import"
+import { getSupplierDetailById } from "@/lib/supplier-data"
+import { supplierToEvent } from "@/lib/supplier-events"
 
 /**
  * 供应商档案编辑（写操作试点）。
@@ -82,15 +83,15 @@ export async function GET(
     return NextResponse.json({ ok: false, error: "未登录" }, { status: 401, headers: NO_STORE })
   }
   const { id } = await params
-  if (!/^\d+$/.test(id)) {
+  const supplierId = Number(id)
+  if (!/^\d+$/.test(id) || !Number.isInteger(supplierId) || supplierId <= 0) {
     return NextResponse.json({ ok: false, error: "供应商编号无效" }, { status: 400, headers: NO_STORE })
   }
-  const initial = await getSupplierInitial()
-  const row = initial.rows.find((item) => item.id === id)
-  if (!row) {
+  const detail = await getSupplierDetailById(supplierId)
+  if (!detail) {
     return NextResponse.json({ ok: false, error: "供应商不存在" }, { status: 404, headers: NO_STORE })
   }
-  const supplier = suppliersToEvents([row], initial.details)[0]?.supplier ?? null
+  const supplier = supplierToEvent(detail.row, detail.details).supplier ?? null
   return NextResponse.json({ ok: true, supplier }, { headers: NO_STORE })
 }
 
@@ -98,9 +99,10 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  // 1) 权限：未登录 401、非 admin 403。
-  const denied = await requireAdmin(request)
-  if (denied) return denied
+  // 1) 权限：未登录 401、非 admin 403（单次查库取操作者）。
+  const auth = await requireAdminUser(request)
+  if (!auth.ok) return auth.response
+  const actor = auth.user
 
   // 2) 总开关：默认关，关闭时给出可读中文提示。
   if (!writesEnabled()) {
@@ -166,17 +168,6 @@ export async function PATCH(
         supplier: shape(existing),
       },
       { status: 409, headers: NO_STORE }
-    )
-  }
-
-  // 审计的操作者：requireAdmin 已校验，这里取出来落库。
-  const actor = await getSessionUser(
-    tokenFromCookie(request.headers.get("cookie"))
-  )
-  if (!actor) {
-    return NextResponse.json(
-      { ok: false, error: "未登录" },
-      { status: 401, headers: NO_STORE }
     )
   }
 
@@ -247,8 +238,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const denied = await requireAdmin(request)
-  if (denied) return denied
+  const auth = await requireAdminUser(request)
+  if (!auth.ok) return auth.response
+  const actor = auth.user
 
   if (!writesEnabled()) {
     return NextResponse.json(
@@ -276,16 +268,6 @@ export async function DELETE(
     )
   }
 
-  const actor = await getSessionUser(
-    tokenFromCookie(request.headers.get("cookie"))
-  )
-  if (!actor) {
-    return NextResponse.json(
-      { ok: false, error: "未登录" },
-      { status: 401, headers: NO_STORE }
-    )
-  }
-
   const [docCount, visitCount] = await Promise.all([
     prisma.supplierDoc.count({ where: { supplierId: id } }),
     prisma.supplierVisit.count({ where: { supplier: existing.name } }),
@@ -307,6 +289,7 @@ export async function DELETE(
   const before = snapshot(existing)
   await prisma.$transaction(async (tx) => {
     await tx.supplierAlias.deleteMany({ where: { supplierId: id } })
+    await ignoreAutoImportSupplier(tx, existing.name)
     await tx.auditLog.create({
       data: {
         entity: "supplier",

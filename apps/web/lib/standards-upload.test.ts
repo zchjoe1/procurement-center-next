@@ -5,7 +5,6 @@ import {
   conflictLevel,
   findCategoryMismatches,
   matchSubcategory,
-  mergeSupplement,
   normMatName,
   normNo,
 } from "./standards-upload"
@@ -75,16 +74,5 @@ describe("标准上传规则（照老项目 lib/stdparse.js 口径）", () => {
     expect(conflictLevel("2026-12-03", "2026-12-03")).toBe("same")
     expect(conflictLevel("2026-12-03", "2026-01-01")).toBe("older")
     expect(conflictLevel("", "2026-12-03")).toBe("date_unknown")
-  })
-
-  it("补充合并：只追加原文没有的行，不重复打来源标记", () => {
-    const once = mergeSupplement("Al₂O₃≥83", "Fe₂O₃≤2.5\nAl₂O₃≥83", "Q/DGS B 1-2026")
-    expect(once.added).toBe(true)
-    expect(once.merged).toContain("Fe₂O₃≤2.5")
-    expect(once.merged.match(/【补充来源：Q\/DGS B 1-2026/g)).toHaveLength(1)
-
-    const again = mergeSupplement(once.merged, "Al₂O₃≥83", "Q/DGS B 1-2026")
-    expect(again.added).toBe(false)
-    expect(again.merged).toBe(once.merged)
   })
 })

@@ -2,9 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { LIST_LIMITS } from "@/lib/query-limits"
 
-import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { prisma } from "@/lib/db"
-import { requireAdmin } from "@/lib/require-admin"
+import { requireAdmin, requireAdminUser } from "@/lib/require-admin"
 import {
   getRecentInvoiceSuppliers,
   getSupplierAliasMap,
@@ -82,8 +81,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const denied = await requireAdmin(request)
-  if (denied) return denied
+  const auth = await requireAdminUser(request)
+  if (!auth.ok) return auth.response
+  const actor = auth.user
   if (!writesEnabled()) {
     return NextResponse.json(
       { ok: false, error: "抬头关联功能尚未开启（需设置 ALLOW_SUPPLIER_WRITES=1）" },
@@ -161,16 +161,6 @@ export async function POST(
     )
   }
 
-  const actor = await getSessionUser(
-    tokenFromCookie(request.headers.get("cookie"))
-  )
-  if (!actor) {
-    return NextResponse.json(
-      { ok: false, error: "未登录" },
-      { status: 401, headers: NO_STORE }
-    )
-  }
-
   const created = await prisma.$transaction(async (tx) => {
     const row = await tx.supplierAlias.create({
       data: { supplierId: id, alias },
@@ -196,8 +186,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const denied = await requireAdmin(request)
-  if (denied) return denied
+  const auth = await requireAdminUser(request)
+  if (!auth.ok) return auth.response
+  const actor = auth.user
   if (!writesEnabled()) {
     return NextResponse.json(
       { ok: false, error: "抬头关联功能尚未开启（需设置 ALLOW_SUPPLIER_WRITES=1）" },
@@ -219,15 +210,6 @@ export async function DELETE(
     return NextResponse.json(
       { ok: false, error: "别名不存在" },
       { status: 404, headers: NO_STORE }
-    )
-  }
-  const actor = await getSessionUser(
-    tokenFromCookie(request.headers.get("cookie"))
-  )
-  if (!actor) {
-    return NextResponse.json(
-      { ok: false, error: "未登录" },
-      { status: 401, headers: NO_STORE }
     )
   }
   await prisma.$transaction(async (tx) => {

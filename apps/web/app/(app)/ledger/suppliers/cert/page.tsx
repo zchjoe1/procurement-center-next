@@ -21,19 +21,20 @@ export const metadata: Metadata = {
  * 页面外壳全部复用 ReUI（Frame / DataGrid / Badge / Alert / Empty），无手写表格。
  */
 export default async function SupplierCertPage() {
-  const [data, supplierOptions, cookieStore] = await Promise.all([
+  const [data, cookieStore] = await Promise.all([
     getSupplierCerts(),
-    getSupplierOptions(),
     cookies(),
   ])
   const user = await getSessionUser(cookieStore.get(SESSION_COOKIE)?.value)
+  const canUpload = user?.role === "admin"
+  const supplierOptions = canUpload ? await getSupplierOptions() : undefined
 
   return (
     <>
       <h1 className="sr-only">{PAGE.title} · 资质管理</h1>
       <SupplierCertView
         data={data}
-        canUpload={user?.role === "admin"}
+        canUpload={canUpload}
         supplierOptions={supplierOptions}
       />
     </>

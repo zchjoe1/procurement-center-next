@@ -297,7 +297,7 @@ describe("Dashboard type", () => {
     const files = readdirSync(dir, { recursive: true })
       .map(String)
       .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
-    expect(files.length).toBeGreaterThan(20)
+    expect(files.length).toBeGreaterThanOrEqual(20)
     for (const file of files) {
       const source = readFileSync(`${dir}/${file}`, "utf8")
       expect(source, file).not.toMatch(

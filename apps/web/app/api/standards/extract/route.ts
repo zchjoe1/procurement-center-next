@@ -2,14 +2,18 @@ import { randomUUID } from "node:crypto"
 
 import { NextRequest, NextResponse } from "next/server"
 
-import { getSessionUser, tokenFromCookie } from "@/lib/auth"
+import { parseDocxStandard } from "@/lib/docx-parse"
 import { NO_STORE } from "@/lib/http-cache"
 import { callTextLLM, callVisionLLM, llmKeyMissing } from "@/lib/llm"
+import { requireAdminUser } from "@/lib/require-admin"
+import {
+  finalizeStandardFields,
+  parseVisionStandard,
+  VISION_STANDARD_PROMPT,
+  visionStructValid,
+} from "@/lib/std-extract"
 
 const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
-import { requireAdmin } from "@/lib/require-admin"
-import { parseDocxStandard } from "@/lib/docx-parse"
-import { finalizeStandardFields, parseVisionStandard, VISION_STANDARD_PROMPT, visionStructValid } from "@/lib/std-extract"
 
 /**
  * 标准文件自动识别（选完文件后自动填表）。
@@ -71,12 +75,9 @@ const MAX_TEXT = 200_000
 const MAX_DATAURL = 14 * 1024 * 1024 // ≈10MB 原图 base64 后的量级
 
 export async function POST(request: NextRequest) {
-  const denied = await requireAdmin(request)
-  if (denied) return denied
-  const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
-  if (!user) {
-    return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 })
-  }
+  const auth = await requireAdminUser(request)
+  if (!auth.ok) return auth.response
+  const user = auth.user
   let body: { mode?: string; dataUrl?: string; text?: string }
   try {
     body = (await request.json()) as typeof body
@@ -178,15 +179,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const denied = await requireAdmin(request)
-  if (denied) return denied
-  const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
-  if (!user) {
-    return NextResponse.json(
-      { ok: false, error: "未登录" },
-      { status: 401, headers: NO_STORE_HEADERS }
-    )
-  }
+  const auth = await requireAdminUser(request)
+  if (!auth.ok) return auth.response
+  const user = auth.user
   const taskId = request.nextUrl.searchParams.get("taskId") || ""
   const task = TASKS.get(taskId)
   if (!task || task.userId !== user.id) {

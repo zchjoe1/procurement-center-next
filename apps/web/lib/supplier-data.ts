@@ -238,6 +238,34 @@ async function findSuppliersForRead() {
   return rows.map((row) => ({ ...row, version: 0, createdAt: null }))
 }
 
+async function findSupplierByIdForRead(id: number) {
+  if (!supplierColumnsMissing) {
+    try {
+      return await prisma.supplier.findUnique({ where: { id } })
+    } catch (error) {
+      if (!isMissingColumnError(error)) throw error
+      supplierColumnsMissing = true
+    }
+  }
+  if (!supplierCreatedAtMissing) {
+    try {
+      const row = await prisma.supplier.findUnique({
+        where: { id },
+        select: SUPPLIER_SELECT_WITH_CREATED_AT,
+      })
+      return row ? { ...row, version: 0 } : null
+    } catch (error) {
+      if (!isMissingColumnError(error)) throw error
+      supplierCreatedAtMissing = true
+    }
+  }
+  const row = await prisma.supplier.findUnique({
+    where: { id },
+    select: SUPPLIER_BASE_SELECT,
+  })
+  return row ? { ...row, version: 0, createdAt: null } : null
+}
+
 const INVOICE_BASE_FILTER =
   "(COALESCE(src,'') != 'nc' OR COALESCE(nc_status,'') IN ('2','3'))"
 
@@ -400,24 +428,25 @@ export async function getSupplierInitial(): Promise<SupplierInitial> {
     })
   }
 
-  const visitByName = new Map<string, number>()
+  const visitsByName = new Map<string, SupplierVisitItem[]>()
   for (const visit of visits) {
-    visitByName.set(visit.supplier, (visitByName.get(visit.supplier) ?? 0) + 1)
+    const list = visitsByName.get(visit.supplier) ?? []
+    list.push({
+      id: visit.id,
+      visitDate: visit.visitDate ?? "",
+      title: visit.title ?? "",
+      conclusion: visit.conclusion ?? "",
+      rating: visit.rating ?? 0,
+    })
+    visitsByName.set(visit.supplier, list)
   }
 
   const rows: SupplierRecord[] = suppliers.map((s) => {
     const cert = certBySupplier.get(s.id) ?? { count: 0, expiring: 0 }
     const key = String(s.id)
+    const supplierVisits = visitsByName.get(s.name) ?? []
     details[key] ??= { certs: [], visits: [] }
-    details[key].visits = visits
-      .filter((visit) => visit.supplier === s.name)
-      .map((visit) => ({
-        id: visit.id,
-        visitDate: visit.visitDate ?? "",
-        title: visit.title ?? "",
-        conclusion: visit.conclusion ?? "",
-        rating: visit.rating ?? 0,
-      }))
+    details[key].visits = supplierVisits
     return {
       id: key,
       name: s.name,
@@ -427,7 +456,7 @@ export async function getSupplierInitial(): Promise<SupplierInitial> {
       phone: s.phone || "—",
       address: s.address || "",
       certCount: cert.count,
-      visitCount: visitByName.get(s.name) ?? 0,
+      visitCount: supplierVisits.length,
       designated: s.status === "已定点" ? "已定点" : "非定点",
       expiringSoon: cert.expiring,
       version: s.version,
@@ -467,4 +496,195 @@ export async function getSupplierInitial(): Promise<SupplierInitial> {
     rows,
     details,
   }
+}
+
+async function getYearSupplyForSingleSupplier(
+  supplierId: number,
+  supplierName: string,
+  year: number
+) {
+  const firstYear = year - 4
+  const totals = Array.from({ length: 5 }, (_, i) => ({
+    year: year - i,
+    cents: 0,
+  }))
+  const empty = {
+    cents: 0,
+    docs: 0,
+    materials: [] as string[],
+    materialAmounts: [] as { name: string; cents: number }[],
+    totals,
+  }
+
+  // 与 getYearSupplyBySupplier 口径一致：本家名 + 绑到本家的别名；
+  // 若本家名被显式绑为其它供应商的别名，则发票归属那家而非本家。
+  const [ownAliases, selfAlias] = await Promise.all([
+    prisma.supplierAlias
+      .findMany({ where: { supplierId }, select: { alias: true } })
+      .catch(() => [] as { alias: string }[]),
+    prisma.supplierAlias
+      .findUnique({ where: { alias: supplierName }, select: { supplierId: true } })
+      .catch(() => null),
+  ])
+  const nameSet = new Set<string>()
+  if (!selfAlias || selfAlias.supplierId === supplierId) {
+    if (supplierName) nameSet.add(supplierName)
+  }
+  for (const row of ownAliases) {
+    if (row.alias) nameSet.add(row.alias)
+  }
+  const names = [...nameSet]
+  if (names.length === 0) return empty
+
+  const placeholders = names.map(() => "?").join(",")
+  try {
+    const [sumRows, materialRows, yearRows] = await Promise.all([
+      prisma.$queryRawUnsafe<
+        { cents: bigint | number | null; docs: bigint | number | null }[]
+      >(
+        `SELECT SUM(total_amount_cents) AS cents,
+                COUNT(DISTINCT invoice_no) AS docs
+           FROM purchase_invoice
+          WHERE ${INVOICE_BASE_FILTER} AND ym LIKE ?
+            AND supplier IN (${placeholders})`,
+        `${year}-%`,
+        ...names
+      ),
+      prisma.$queryRawUnsafe<
+        { material: string; cents: bigint | number | null }[]
+      >(
+        `SELECT material_name AS material,
+                SUM(total_amount_cents) AS cents
+           FROM purchase_invoice
+          WHERE ${INVOICE_BASE_FILTER} AND ym LIKE ?
+            AND supplier IN (${placeholders})
+            AND material_name <> ''
+          GROUP BY material_name
+          ORDER BY cents DESC`,
+        `${year}-%`,
+        ...names
+      ),
+      prisma.$queryRawUnsafe<
+        { year: string; cents: bigint | number | null }[]
+      >(
+        `SELECT substr(ym, 1, 4) AS year,
+                SUM(total_amount_cents) AS cents
+           FROM purchase_invoice
+          WHERE ${INVOICE_BASE_FILTER}
+            AND supplier IN (${placeholders})
+            AND substr(ym, 1, 4) BETWEEN ? AND ?
+          GROUP BY substr(ym, 1, 4)`,
+        ...names,
+        String(firstYear),
+        String(year)
+      ),
+    ])
+
+    const cents = Number(sumRows[0]?.cents ?? 0)
+    const docs = Number(sumRows[0]?.docs ?? 0)
+    const materials: string[] = []
+    const materialAmounts: { name: string; cents: number }[] = []
+    for (const row of materialRows) {
+      materials.push(row.material)
+      materialAmounts.push({ name: row.material, cents: Number(row.cents ?? 0) })
+    }
+    for (const row of yearRows) {
+      const slot = totals.find((item) => String(item.year) === row.year)
+      if (slot) slot.cents += Number(row.cents ?? 0)
+    }
+    return { cents, docs, materials, materialAmounts, totals }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!isMissingColumnError(error) && !/no such table|no such column/i.test(message)) {
+      throw error
+    }
+    return empty
+  }
+}
+
+/**
+ * 单供应商详情取数（GET /api/suppliers/[id] 专用）：
+ * 只查目标一家供应商的档案、证件、考察与发票聚合，避免每次打开抽屉都扫全表 269+ 家。
+ */
+export async function getSupplierDetailById(
+  id: number
+): Promise<{ row: SupplierRecord; details: SupplierDetails } | null> {
+  const s = await findSupplierByIdForRead(id)
+  if (!s) return null
+
+  const supplyYear = new Date().getFullYear()
+  const [docs, visits, supply] = await Promise.all([
+    prisma.supplierDoc.findMany({
+      where: { supplierId: id, supersededAt: "", docKind: "cert" },
+      orderBy: [{ expiryDate: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        supplierId: true,
+        type: true,
+        name: true,
+        note: true,
+        expiryDate: true,
+        filename: true,
+      },
+    }),
+    prisma.supplierVisit.findMany({
+      where: { supplier: s.name },
+      orderBy: [{ visitDate: "desc" }, { id: "desc" }],
+      select: {
+        id: true,
+        visitDate: true,
+        title: true,
+        conclusion: true,
+        rating: true,
+      },
+    }),
+    getYearSupplyForSingleSupplier(id, s.name, supplyYear),
+  ])
+
+  let expiringSoon = 0
+  const certs: SupplierCertItem[] = docs.map((doc) => {
+    const expiring = expiringIn(doc.expiryDate)
+    if (expiring) expiringSoon += 1
+    return {
+      id: doc.id,
+      type: doc.type ?? "",
+      name: doc.name || doc.type || "资质",
+      certNo: certNoOf(doc.note) ?? "",
+      expiryDate: doc.expiryDate ?? "",
+      expiring,
+      expired: doc.expiryDate ? Date.parse(doc.expiryDate) < Date.now() : false,
+      filename: (doc.filename ?? "").trim(),
+    }
+  })
+
+  const visitItems: SupplierVisitItem[] = visits.map((visit) => ({
+    id: visit.id,
+    visitDate: visit.visitDate ?? "",
+    title: visit.title ?? "",
+    conclusion: visit.conclusion ?? "",
+    rating: visit.rating ?? 0,
+  }))
+
+  const row: SupplierRecord = {
+    id: String(s.id),
+    name: s.name,
+    grade: gradeOf(s.category),
+    materials: s.materials || "—",
+    contact: s.contact || "—",
+    phone: s.phone || "—",
+    address: s.address || "",
+    certCount: certs.length,
+    visitCount: visitItems.length,
+    designated: s.status === "已定点" ? "已定点" : "非定点",
+    expiringSoon,
+    version: s.version,
+    createdAt: s.createdAt ? s.createdAt.toISOString() : "",
+    yearSupplyCents: supply.cents,
+    yearInvoiceCount: supply.docs,
+    yearMaterials: supply.materials,
+    yearMaterialAmounts: supply.materialAmounts,
+    yearTotals: supply.totals,
+  }
+
+  return { row, details: { certs, visits: visitItems } }
 }
