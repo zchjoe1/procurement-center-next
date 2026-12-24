@@ -294,10 +294,9 @@ export function AuditGridView({
   onCancelEntry,
 }: AuditGridViewProps) {
   const newEntryRef = useRef<HTMLButtonElement>(null)
-  // 供应商页默认按资质张数降序（与列表的「数据丰富度优先」顺序一致），
-  // 表头显示排序箭头，点其他列可切换。
+  // 供应商页默认按名称拼音升序，表头显示排序箭头，点其他列可切换。
   const [sorting, setSorting] = useState<SortingState>(
-    supplierView ? [{ id: "cert", desc: true }] : [{ id: "time", desc: true }]
+    supplierView ? [{ id: "name", desc: false }] : [{ id: "time", desc: true }]
   )
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>(DEFAULT_VISIBILITY)

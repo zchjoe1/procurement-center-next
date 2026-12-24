@@ -156,6 +156,7 @@ export function AuditLogBase({
             ),
             designated: updated.status,
             contact: updated.contact || "—",
+            phone: updated.phone || "—",
             address: updated.address || "—",
             materials: updated.materials || "—",
             version: updated.version,

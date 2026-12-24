@@ -119,9 +119,9 @@ function amountOf(cents: number): { value: string; unit: string } {
 
 export function DesignationBadge({ designated }: { designated: string }) {
   return designated === "已定点" ? (
-    <Badge variant="success-outline">已定点</Badge>
+    <Badge variant="success-light">已定点</Badge>
   ) : (
-    <Badge variant="outline">非定点</Badge>
+    <Badge variant="warning-light">非定点</Badge>
   )
 }
 
@@ -745,11 +745,6 @@ export function SupplierSheetBody({
                           <span className="col-start-1 row-start-1 min-w-0 text-sm break-words sm:flex-1">
                             {cert.name || cert.type || "资质"}
                           </span>
-                          {cert.certNo ? (
-                            <span className="text-muted-foreground hidden text-xs tabular-nums sm:inline">
-                              {cert.certNo}
-                            </span>
-                          ) : null}
                           <span className="text-muted-foreground col-start-1 row-start-2 text-xs tabular-nums">
                             {cert.expiryDate ? `至 ${dayOf(cert.expiryDate)}` : "无到期日"}
                           </span>

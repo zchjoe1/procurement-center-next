@@ -1,8 +1,10 @@
 import type { Metadata } from "next"
+import { cookies } from "next/headers"
 
 import { getNavItem } from "@/components/app-shell/data"
 import { SupplierCertView } from "@/features/ledger/suppliers/supplier-cert-view"
-import { getSupplierCerts } from "@/lib/supplier-certs"
+import { SESSION_COOKIE, getSessionUser } from "@/lib/auth"
+import { getSupplierCerts, getSupplierOptions } from "@/lib/supplier-certs"
 
 const PAGE = getNavItem("/ledger/suppliers")
 
@@ -19,12 +21,21 @@ export const metadata: Metadata = {
  * 页面外壳全部复用 ReUI（Frame / DataGrid / Badge / Alert / Empty），无手写表格。
  */
 export default async function SupplierCertPage() {
-  const data = await getSupplierCerts()
+  const [data, supplierOptions, cookieStore] = await Promise.all([
+    getSupplierCerts(),
+    getSupplierOptions(),
+    cookies(),
+  ])
+  const user = await getSessionUser(cookieStore.get(SESSION_COOKIE)?.value)
 
   return (
     <>
       <h1 className="sr-only">{PAGE.title} · 资质管理</h1>
-      <SupplierCertView data={data} />
+      <SupplierCertView
+        data={data}
+        canUpload={user?.role === "admin"}
+        supplierOptions={supplierOptions}
+      />
     </>
   )
 }

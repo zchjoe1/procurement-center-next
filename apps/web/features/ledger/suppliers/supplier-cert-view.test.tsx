@@ -6,6 +6,10 @@ import type { CertRow, SupplierCertData } from "@/lib/supplier-certs"
 
 import { SupplierCertView } from "./supplier-cert-view"
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
+
 const rows: CertRow[] = [
   {
     id: 1, supplierId: 101, supplier: "自贡市银鑫化工有限责任公司",
@@ -222,5 +226,27 @@ describe("供应商资质管理页", () => {
     expect(filtered.split("\r\n")).toHaveLength(2)
     expect(filtered).toContain("湖南建湾铁合金贸易有限责任公司")
     expect(filtered).not.toContain("自贡市银鑫化工有限责任公司")
+  })
+
+  it("非管理员不显示上传入口；管理员点击后复用上传弹窗并默认带入筛选出的唯一供应商", async () => {
+    const user = userEvent.setup();
+    const options = [
+      { id: "101", name: "自贡市银鑫化工有限责任公司" },
+      { id: "202", name: "湖南建湾铁合金贸易有限责任公司" },
+      { id: "303", name: "衡山县湘衡高岭土有限责任公司" },
+      { id: "404", name: "邵武市方成矿业有限公司" },
+    ];
+
+    const { unmount } = render(<SupplierCertView data={data} />);
+    expect(screen.queryByRole("button", { name: "上传证件" })).toBeNull();
+    unmount();
+
+    render(<SupplierCertView data={data} canUpload supplierOptions={options} />);
+    await user.click(screen.getByRole("button", { name: /只看已过期/ }));
+    await user.click(screen.getByRole("button", { name: "上传证件" }));
+
+    expect(screen.getByText("上传资质证件")).toBeInTheDocument();
+    expect(screen.getByLabelText("供应商")).toBeInTheDocument();
+    expect(screen.getByText(/归到「湖南建湾铁合金贸易有限责任公司」/)).toBeInTheDocument();
   })
 })

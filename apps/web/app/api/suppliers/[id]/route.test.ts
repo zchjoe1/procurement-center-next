@@ -57,6 +57,7 @@ const validBody = () => ({
   category: "B",
   status: "已定点" as const,
   contact: "张三",
+  phone: "13900001111",
   address: "辽宁省锦州市太和区",
   materials: "钛铁、萤石",
   version: 0,
@@ -180,7 +181,7 @@ describe.skipIf(!schemaReady)("PATCH /api/suppliers/[id] 写操作闸门", () =>
 })
 
 describe.skipIf(!schemaReady)("PATCH /api/suppliers/[id] 成功路径", () => {
-  it("更新 5 个字段、同写 designated、版本 +1 并落审计", async () => {
+  it("更新 6 个字段、同写 designated、版本 +1 并落审计", async () => {
     process.env.ALLOW_SUPPLIER_WRITES = "1"
     const res = await patchRequest({ body: validBody(), cookie: adminCookie })
     expect(res.status).toBe(200)
@@ -198,6 +199,7 @@ describe.skipIf(!schemaReady)("PATCH /api/suppliers/[id] 成功路径", () => {
     expect(row).toMatchObject({
       category: "B",
       contact: "张三",
+      phone: "13900001111",
       address: "辽宁省锦州市太和区",
       materials: "钛铁、萤石",
       status: "已定点",
@@ -216,9 +218,11 @@ describe.skipIf(!schemaReady)("PATCH /api/suppliers/[id] 成功路径", () => {
     const after = JSON.parse(log.after) as Record<string, string>
     expect(before.category).toBe("")
     expect(before.status).toBe("非定点")
+    expect(before.phone).toBe("")
     expect(after.category).toBe("B")
     expect(after.status).toBe("已定点")
     expect(after.designated).toBe("定点")
+    expect(after.phone).toBe("13900001111")
   })
 
   it("拿旧版本再保存返回 409（不覆盖）", async () => {

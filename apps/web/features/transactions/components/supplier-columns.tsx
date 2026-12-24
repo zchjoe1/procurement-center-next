@@ -13,7 +13,7 @@ export { GradeBadge }
 
 import { type DataGridFeatures } from "@/components/reui/data-grid/data-grid"
 import { DataGridColumnHeader } from "@/components/reui/data-grid/data-grid-column-header"
-import { type ColumnDef } from "@tanstack/react-table"
+import { type ColumnDef, type Row } from "@tanstack/react-table"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import { type AuditEvent } from "./data"
@@ -61,7 +61,13 @@ export function createSupplierColumns(): ColumnDef<DataGridFeatures, AuditEvent>
         )
       },
       size: 264,
+      enableSorting: true,
       enableHiding: false,
+      sortFn: (
+        a: Row<DataGridFeatures, AuditEvent>,
+        b: Row<DataGridFeatures, AuditEvent>
+      ) =>
+        String(a.getValue("name")).localeCompare(String(b.getValue("name")), "zh-CN"),
       meta: {
         headerTitle: "供应商",
         skeleton: <Skeleton className="h-4 w-32" />,
@@ -88,7 +94,7 @@ export function createSupplierColumns(): ColumnDef<DataGridFeatures, AuditEvent>
         <DataGridColumnHeader column={column} visibility />
       ),
       cell: ({ row }) => (
-        <Badge variant={row.original.outcome === "success" ? "success-outline" : "warning-outline"}>
+        <Badge variant={row.original.outcome === "success" ? "success-light" : "warning-light"}>
           {row.original.supplier?.designated ?? "—"}
         </Badge>
       ),

@@ -1,6 +1,7 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { FileTextIcon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -14,6 +15,7 @@ import {
 } from "@/components/ui/dialog"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
 import {
   Select,
   SelectContent,
@@ -27,9 +29,10 @@ import type { OcrField } from "@/lib/cert-ocr"
 /**
  * 供应商资质上传 Dialog（写操作第二个试点，仅 admin 显示）。
  *
- * 流程：选文件 → AI 识别（/docs/ocr 异步任务，图片直接送视觉模型 / PDF 走文字层）
- * → 识别字段回填表单供确认/修正 → 确认后 multipart 写库（/docs）。
- * 全部用 ReUI 原生组件；识别失败或用户不改也能手动填写字段。
+ * 流程：选文件 → 读取字段（/docs/ocr 异步任务，图片直接送视觉模型 / PDF 走文字层）
+ * → 字段回填表单供确认/修正 → 确认后 multipart 写库（/docs）。
+ * 外壳用标准 Dialog 卡片壳，上传区按 ReUI c-file-upload-3 的虚线拖拽条；
+ * 读取失败或用户不改也能手动填写字段。
  */
 
 const ALLOWED_EXT = [".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp"]
@@ -50,6 +53,19 @@ type OcrTaskResult = {
   status?: string
   fields?: OcrField[]
   message?: string
+}
+
+function validateFile(file: File): string | null {
+  const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase()
+  if (!ALLOWED_EXT.includes(ext)) return "仅支持 PDF / JPG / PNG / GIF / WEBP"
+  if (file.size > MAX_BYTES) return "文件超过 20 MB，请压缩后重试"
+  return null
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 /** 图片 → dataUrl；PDF → 文字层（最简版：扫描件无文字层则提示改用图片）。 */
@@ -84,17 +100,26 @@ async function preparePayload(file: File): Promise<
   return { mode: "text", text }
 }
 
+export type SupplierOption = { id: string; name: string }
+
 export function SupplierDocUploadDialog({
   open,
   onOpenChange,
   supplierId,
   supplierName,
+  supplierOptions,
+  defaultSupplierId,
   onUploaded,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  supplierId: string
-  supplierName: string
+  /** 抽屉模式：主体已固定，不显示供应商下拉。 */
+  supplierId?: string
+  supplierName?: string
+  /** 独立入口（如资质管理页）：传全部供应商供选择，显示下拉。 */
+  supplierOptions?: SupplierOption[]
+  /** 打开时默认选中的供应商 id（来自当前筛选/点中的那家）。 */
+  defaultSupplierId?: string
   onUploaded?: () => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
@@ -102,11 +127,45 @@ export function SupplierDocUploadDialog({
   const [form, setForm] = useState<OcrField>(EMPTY)
   const [step, setStep] = useState<"pick" | "review" | "saving">("pick")
   const [recognizing, setRecognizing] = useState(false)
+  const [elapsed, setElapsed] = useState(0)
+  const [dragging, setDragging] = useState(false)
+  const [selectedId, setSelectedId] = useState(defaultSupplierId ?? supplierId ?? "")
+
+  const activeId = supplierOptions ? selectedId : supplierId ?? ""
+  const activeName = supplierOptions
+    ? supplierOptions.find((item) => item.id === selectedId)?.name ?? ""
+    : supplierName ?? ""
+
+  // 每次打开重置到初始主体，避免上一次选的供应商/文件残留。
+  useEffect(() => {
+    if (!open) return
+    setSelectedId(defaultSupplierId ?? supplierId ?? "")
+    setFile(null)
+    setForm(EMPTY)
+    setStep("pick")
+    setRecognizing(false)
+    setElapsed(0)
+    setDragging(false)
+    if (fileRef.current) fileRef.current.value = ""
+  }, [open, defaultSupplierId, supplierId])
+
+  // 后端任务只有 running / done / error，无阶段与百分比；此处只记真实等待秒数。
+  useEffect(() => {
+    if (!recognizing) {
+      setElapsed(0)
+      return
+    }
+    const timer = setInterval(() => setElapsed((s) => s + 1), 1000)
+    return () => clearInterval(timer)
+  }, [recognizing])
 
   function reset() {
     setFile(null)
     setForm(EMPTY)
     setStep("pick")
+    setRecognizing(false)
+    setElapsed(0)
+    setDragging(false)
     if (fileRef.current) fileRef.current.value = ""
   }
 
@@ -120,52 +179,66 @@ export function SupplierDocUploadDialog({
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
+  function pickFile(next: File | null) {
+    if (!next) return
+    const error = validateFile(next)
+    if (error) {
+      toast.error(error)
+      return
+    }
+    setFile(next)
+  }
+
   async function recognize() {
+    if (!activeId) {
+      toast.error("请先选择供应商")
+      return
+    }
     if (!file) {
       toast.error("请先选择文件")
       return
     }
-    const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase()
-    if (!ALLOWED_EXT.includes(ext)) {
-      toast.error("仅支持 PDF / JPG / PNG / GIF / WEBP")
-      return
-    }
-    if (file.size > MAX_BYTES) {
-      toast.error("文件超过 20 MB，请压缩后重试")
+    const error = validateFile(file)
+    if (error) {
+      toast.error(error)
       return
     }
     setRecognizing(true)
     try {
       const payload = await preparePayload(file)
-      const res = await fetch(`/api/suppliers/${supplierId}/docs/ocr`, {
+      const res = await fetch(`/api/suppliers/${activeId}/docs/ocr`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
       })
       const started = (await res.json()) as { ok: boolean; taskId?: string; error?: string }
-      if (!res.ok || !started.taskId) throw new Error(started.error || "提交识别失败")
+      if (!res.ok || !started.taskId) throw new Error(started.error || "提交读取失败")
 
       let result: OcrTaskResult | null = null
       for (let i = 0; i < 90; i++) {
-        const g = await fetch(`/api/suppliers/${supplierId}/docs/ocr?taskId=${encodeURIComponent(started.taskId)}`)
+        const g = await fetch(`/api/suppliers/${activeId}/docs/ocr?taskId=${encodeURIComponent(started.taskId)}`)
         result = (await g.json()) as OcrTaskResult
         if (result.status === "done") break
-        if (result.status === "error") throw new Error(result.message || "识别失败")
+        if (result.status === "error") throw new Error(result.message || "读取失败")
         await new Promise((r) => setTimeout(r, 1000))
       }
       const fields = result?.fields?.[0]
-      if (!fields) throw new Error("识别超时，请重试或手动填写")
-      setForm({ ...fields, supplier: supplierName }) // 强制归当前供应商
+      if (!fields) throw new Error("读取超时，请重试或手动填写")
+      setForm({ ...fields, supplier: activeName }) // 强制归当前供应商
       setStep("review")
-      toast.success("识别完成，请核对字段")
+      toast.success("字段已填入，请核对")
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "识别失败")
+      toast.error(e instanceof Error ? e.message : "读取失败")
     } finally {
       setRecognizing(false)
     }
   }
 
   async function save() {
+    if (!activeId) {
+      toast.error("请先选择供应商")
+      return
+    }
     if (!file || (!form.type && !form.name)) {
       toast.error("请填写证书类型或名称")
       return
@@ -180,7 +253,7 @@ export function SupplierDocUploadDialog({
       body.set("expiryDate", form.expiryDate)
       body.set("note", form.note)
       body.set("docKind", form.docKind)
-      const res = await fetch(`/api/suppliers/${supplierId}/docs`, { method: "POST", body })
+      const res = await fetch(`/api/suppliers/${activeId}/docs`, { method: "POST", body })
       const data = (await res.json()) as { ok: boolean; error?: string }
       if (!res.ok || !data.ok) throw new Error(data.error || "上传失败")
       toast.success("资质证件已上传")
@@ -200,80 +273,194 @@ export function SupplierDocUploadDialog({
         <DialogHeader>
           <DialogTitle>上传资质证件</DialogTitle>
           <DialogDescription>
-            上传后 AI 自动识别字段，请核对后确认。归到「{supplierName}」。
+            上传后自动填入字段，请核对后确认。
+            {activeName ? `归到「${activeName}」。` : ""}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4 py-2">
+        {supplierOptions ? (
           <Field>
-            <FieldLabel>证件文件（PDF / 图片）</FieldLabel>
+            <FieldLabel htmlFor="supplier-doc-target">供应商</FieldLabel>
+            <Select
+              value={selectedId}
+              onValueChange={(value) => {
+                setSelectedId(value ?? "")
+                reset()
+              }}
+            >
+              <SelectTrigger id="supplier-doc-target" className="w-full">
+                <SelectValue placeholder="选择供应商" />
+              </SelectTrigger>
+              <SelectContent>
+                {supplierOptions.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        ) : null}
+
+        {step === "pick" ? (
+          <div className="flex flex-col gap-3">
             <input
               ref={fileRef}
               type="file"
               accept={ALLOWED_EXT.join(",")}
-              className="text-sm"
-              disabled={step !== "pick"}
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              className="hidden"
+              disabled={recognizing}
+              onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
             />
-          </Field>
+            <div
+              onDragOver={(e) => {
+                e.preventDefault()
+                if (!recognizing) setDragging(true)
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setDragging(false)
+                if (!recognizing) pickFile(e.dataTransfer.files?.[0] ?? null)
+              }}
+              className={`flex flex-wrap items-center gap-3 rounded-md border border-dashed px-4 py-4 ${
+                dragging ? "border-foreground bg-muted/50" : "border-border"
+              }`}
+            >
+              <Button
+                type="button"
+                size="sm"
+                disabled={recognizing}
+                onClick={() => fileRef.current?.click()}
+              >
+                <PlusIcon className="size-3.5" />
+                选择文件
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                拖到此处，或点击选择 · PDF / 图片，≤ 20 MB
+              </span>
+            </div>
 
-          {step === "pick" ? (
-            <Button type="button" onClick={recognize} disabled={!file || recognizing}>
-              {recognizing ? "识别中…" : "AI 识别"}
-            </Button>
-          ) : null}
-
-          {step === "review" || step === "saving" ? (
-            <div className="flex flex-col gap-3">
-              <p className="text-xs text-muted-foreground">请核对识别结果（可修改）</p>
-              <Field>
-                <FieldLabel>类型</FieldLabel>
-                <Input value={form.type} onChange={(e) => set("type", e.target.value)} placeholder="营业执照 / ISO9001 …" />
-              </Field>
-              <Field>
-                <FieldLabel>名称</FieldLabel>
-                <Input value={form.name} onChange={(e) => set("name", e.target.value)} />
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field>
-                  <FieldLabel>发证日期</FieldLabel>
-                  <Input value={form.issuedDate} onChange={(e) => set("issuedDate", e.target.value)} placeholder="YYYY-MM-DD" />
-                </Field>
-                <Field>
-                  <FieldLabel>到期日期</FieldLabel>
-                  <Input value={form.expiryDate} onChange={(e) => set("expiryDate", e.target.value)} placeholder="YYYY-MM-DD" />
-                </Field>
+            {file ? (
+              <div className="flex items-center gap-2 rounded-md bg-muted/60 px-3 py-2 text-xs">
+                <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 truncate font-medium" title={file.name}>
+                  {file.name}
+                </span>
+                <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
+                  {formatSize(file.size)}
+                </span>
               </div>
+            ) : null}
+
+            {recognizing ? (
+              <div
+                className="flex items-center justify-between text-xs text-muted-foreground"
+                data-slot="read-progress"
+              >
+                <span className="flex items-center gap-2">
+                  <Spinner />
+                  正在读取字段…
+                </span>
+                <span className="tabular-nums">已等待 {elapsed} 秒</span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {step === "review" || step === "saving" ? (
+          <div className="flex flex-col gap-3">
+            {file ? (
+              <div className="flex items-center gap-2 rounded-md bg-muted/60 px-3 py-2 text-xs">
+                <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 truncate font-medium" title={file.name}>
+                  {file.name}
+                </span>
+                <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
+                  {formatSize(file.size)}
+                </span>
+              </div>
+            ) : null}
+            <p className="text-xs text-muted-foreground">请核对以下字段后确认</p>
+            <Field>
+              <FieldLabel>类型</FieldLabel>
+              <Input
+                value={form.type}
+                onChange={(e) => set("type", e.target.value)}
+                placeholder="营业执照 / ISO9001 …"
+              />
+            </Field>
+            <Field>
+              <FieldLabel>名称</FieldLabel>
+              <Input value={form.name} onChange={(e) => set("name", e.target.value)} />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
               <Field>
-                <FieldLabel>资料类别</FieldLabel>
-                <Select value={form.docKind} onValueChange={(v) => set("docKind", v as OcrField["docKind"])}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="cert">资质证件（有有效期）</SelectItem>
-                    <SelectItem value="survey">过程资料（无有效期）</SelectItem>
-                  </SelectContent>
-                </Select>
+                <FieldLabel>发证日期</FieldLabel>
+                <Input
+                  value={form.issuedDate}
+                  onChange={(e) => set("issuedDate", e.target.value)}
+                  placeholder="YYYY-MM-DD"
+                />
               </Field>
               <Field>
-                <FieldLabel>备注</FieldLabel>
-                <Input value={form.note} onChange={(e) => set("note", e.target.value)} />
+                <FieldLabel>到期日期</FieldLabel>
+                <Input
+                  value={form.expiryDate}
+                  onChange={(e) => set("expiryDate", e.target.value)}
+                  placeholder="YYYY-MM-DD"
+                />
               </Field>
             </div>
-          ) : null}
-        </div>
+            <Field>
+              <FieldLabel>资料类别</FieldLabel>
+              <Select
+                value={form.docKind}
+                onValueChange={(v) => set("docKind", v as OcrField["docKind"])}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cert">资质证件（有有效期）</SelectItem>
+                  <SelectItem value="survey">过程资料（无有效期）</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel>备注</FieldLabel>
+              <Input value={form.note} onChange={(e) => set("note", e.target.value)} />
+            </Field>
+          </div>
+        ) : null}
 
         <DialogFooter>
+          <span className="mr-auto text-xs text-muted-foreground">
+            支持 PDF / JPG / PNG / GIF / WEBP
+          </span>
           <Button type="button" variant="outline" onClick={close} disabled={step === "saving"}>
             取消
           </Button>
+          {recognizing ? (
+            <Button type="button" disabled>
+              读取中…
+            </Button>
+          ) : null}
+          {step === "pick" && file && !recognizing ? (
+            <Button type="button" onClick={recognize} disabled={!activeId}>
+              读取字段
+            </Button>
+          ) : null}
           {step === "review" ? (
             <Button type="button" onClick={save}>
               确认上传
             </Button>
           ) : null}
-          {step === "saving" ? <Button type="button" disabled>保存中…</Button> : null}
+          {step === "saving" ? (
+            <Button type="button" disabled>
+              保存中…
+            </Button>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

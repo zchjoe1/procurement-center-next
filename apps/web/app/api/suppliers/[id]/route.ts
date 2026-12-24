@@ -15,7 +15,7 @@ import { suppliersToEvents } from "@/lib/supplier-events"
  *
  * ⛔ 写操作默认关闭：`ALLOW_SUPPLIER_WRITES` 未设置时为关，生产上线前必须由
  *    用户单独批准后再设。只影响本接口，不影响任何读接口。
- * ⛔ 名称、电话、rating、lead_time 不在第一批（名称是考察/产地的隐式关联键）。
+ * ⛔ 名称、rating、lead_time 不在第一批（名称是考察/产地的隐式关联键）；电话已补入。
  * ⛔ status 与 designated 两列必须同写（老库就各存一份，只写一个立刻不一致）。
  */
 
@@ -34,6 +34,7 @@ function shape(row: {
   status: string
   designated: string
   contact: string
+  phone: string
   address: string
   materials: string
   version: number
@@ -45,6 +46,7 @@ function shape(row: {
     status: row.status,
     designated: row.designated,
     contact: row.contact,
+    phone: row.phone,
     address: row.address,
     materials: row.materials,
     version: row.version,
@@ -57,6 +59,7 @@ const SNAPSHOT_FIELDS = [
   "status",
   "designated",
   "contact",
+  "phone",
   "address",
   "materials",
 ] as const
@@ -189,6 +192,7 @@ export async function PATCH(
         status: input.status,
         designated: designatedOf(input.status),
         contact: input.contact,
+        phone: input.phone,
         address: input.address,
         materials: input.materials,
         version: nextVersion,

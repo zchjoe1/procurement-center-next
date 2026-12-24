@@ -130,6 +130,20 @@ describe("供应商列表：中文标签、列与数据", () => {
 
   })
 
+  it("默认按供应商名称拼音升序排列", async () => {
+    await renderSupplier()
+    const grid = screen.getByRole("region", { name: "供应商列表" })
+    const names = Array.from(grid.querySelectorAll("tbody tr")).map((tr) =>
+      tr.querySelector("td span[title]")?.getAttribute("title")
+    )
+    expect(names).toEqual([
+      "成都长城钨钼新材料有限责任公司",
+      "锦州国泰实业有限公司",
+      "灵寿县旭阳矿业有限公司",
+      "山西建元工贸有限公司",
+    ])
+  })
+
   it("多页时分页读屏标签为中文：第 1 页 / 第 2 页 / 上一页 / 下一页", async () => {
     const twelve = Array.from({ length: 12 }, (_, index) => {
       const source = rows[index % rows.length]

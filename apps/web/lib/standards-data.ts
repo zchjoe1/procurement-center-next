@@ -31,6 +31,30 @@ export type StandardRow = {
   hasChem: boolean
 }
 
+/**
+ * 原件《焊接材料用原材料标准_2025》按 Q/DGS B 201~606 编排，
+ * 库内 118 条有 doc_page 的记录其页码 6→130 与 B 编号严格单调递增。
+ * 默认排序按原件顺序：B 编号升序 → 同号原件在前、修订版在后 → 无 B 编号的「技原」排末尾。
+ */
+export function compareStandardsByOriginalOrder(
+  a: StandardRow,
+  b: StandardRow
+): number {
+  const key = (row: StandardRow) => {
+    const bNo = /B\s*(\d+)/.exec(row.standardNo)
+    const year = /-(\d{4})([A-Z]?)/.exec(row.standardNo)
+    return [
+      bNo ? Number(bNo[1]) : 1_000_000,
+      year ? Number(year[1]) : 0,
+      year?.[2] ? 1 : 0,
+      row.id,
+    ]
+  }
+  const ka = key(a)
+  const kb = key(b)
+  return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2] || ka[3] - kb[3]
+}
+
 /** 清单：目前 126 条，一次全量返回，检索/筛选在前端即时做。 */
 export async function getStandards(): Promise<StandardRow[]> {
   try {
@@ -52,11 +76,13 @@ export async function getStandards(): Promise<StandardRow[]> {
         chemComposition: true,
       },
     })
-    return rows.map(({ chemComposition, ...rest }) => ({
-      ...rest,
-      updatedAt: formatStandardDate(rest.updatedAt),
-      hasChem: chemComposition.trim() !== "",
-    }))
+    return rows
+      .map(({ chemComposition, ...rest }) => ({
+        ...rest,
+        updatedAt: formatStandardDate(rest.updatedAt),
+        hasChem: chemComposition.trim() !== "",
+      }))
+      .sort(compareStandardsByOriginalOrder)
   } catch (error) {
     console.error("标准清单查询失败", error)
     return []

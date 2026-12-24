@@ -21,10 +21,12 @@ import {
   type PaginationState,
   type SortingState,
 } from "@tanstack/react-table"
-import { UploadIcon } from "lucide-react"
+import { LayoutGrid, List, UploadIcon } from "lucide-react"
 
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/ui/button"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useIsMobile } from "@/hooks/use-mobile"
 import {
   InputGroup,
   InputGroupAddon,
@@ -95,8 +97,8 @@ function FilterSelect({
 }
 
 /**
- * 手机端标准卡片：与供应商管理卡片同构（头部标识 + 浅灰双列面板 + 底部键值），
- * 圆角/间距全走全站令牌（--radius:0，即直角）。桌面仍用原 DataGrid 表格。
+ * 标准卡片：与供应商管理卡片同构（头部标识 + 浅灰双列面板 + 底部键值），
+ * 手机单列、桌面三列，供「列表 / 卡片」切换复用。
  */
 function StandardCards({
   rows,
@@ -106,7 +108,7 @@ function StandardCards({
   onOpen: (id: string) => void
 }) {
   return (
-    <div className="flex flex-col gap-2.5 py-2.5">
+    <div className="grid grid-cols-1 gap-2.5 py-2.5 lg:grid-cols-3 lg:gap-3 lg:p-3">
       {rows.map((row) => (
         <button
           key={row.id}
@@ -147,24 +149,27 @@ function StandardCards({
           <div className="grid min-w-0 grid-cols-2 gap-2 rounded-lg bg-muted/40 px-3 py-2.5">
             <div className="min-w-0">
               <div className="truncate text-sm leading-[18px] font-semibold text-foreground">
-                {row.category} / {row.subcategory}
+                {row.category || "—"}
               </div>
-              <div className="text-xs leading-4 text-muted-foreground">分类 / 类别</div>
+              <div className="text-xs leading-4 text-muted-foreground">分类</div>
             </div>
             <div className="min-w-0 border-l border-border pl-3.5">
-              <div className="truncate text-sm leading-[18px] font-semibold text-foreground tabular-nums">
-                {row.updatedAt || "—"}
+              <div className="truncate text-sm leading-[18px] font-semibold text-foreground">
+                {row.subcategory || "—"}
               </div>
-              <div className="text-xs leading-4 text-muted-foreground">更新日期</div>
+              <div className="text-xs leading-4 text-muted-foreground">类别</div>
             </div>
           </div>
 
-          <div className="flex min-w-0 items-center justify-between gap-2 text-xs leading-4 text-muted-foreground">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-muted-foreground">
             <span className="min-w-0 truncate">
               登记牌号 <b className="font-medium text-foreground">{row.grade || "—"}</b>
             </span>
             <span className="shrink-0">
               生效日期 <b className="font-medium text-foreground tabular-nums">{row.effectiveDate || "—"}</b>
+            </span>
+            <span className="shrink-0">
+              更新日期 <b className="font-medium text-foreground tabular-nums">{row.updatedAt || "—"}</b>
             </span>
           </div>
         </button>
@@ -189,13 +194,17 @@ export function StockLedgerGrid({
   const showSearch = searchOpen || search.length > 0
   const [categoryFilter, setCategoryFilter] = useState(ALL)
   const [subcategoryFilter, setSubcategoryFilter] = useState(ALL)
-  const [statusFilter, setStatusFilter] = useState(ALL)
   const [sorting, setSorting] = useState<SortingState>([])
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 8,
   })
   const [detailRow, setDetailRow] = useState<LedgerRow | null>(null)
+  // 同供应商页：默认按宽度（≥1024 列表/表格，<1024 卡片），手动切过后以手动为准。
+  const isNarrow = useIsMobile(1024)
+  const [manualView, setManualView] = useState<"list" | "cards" | null>(null)
+  const viewMode = manualView ?? (isNarrow ? "cards" : "list")
+  const showCards = viewMode === "cards"
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -203,11 +212,10 @@ export function StockLedgerGrid({
       if (categoryFilter !== ALL && row.category !== categoryFilter) return false
       if (subcategoryFilter !== ALL && row.subcategory !== subcategoryFilter)
         return false
-      if (statusFilter !== ALL && row.status !== statusFilter) return false
       if (query && !getLedgerSearchBlob(row).includes(query)) return false
       return true
     })
-  }, [model.rows, search, categoryFilter, subcategoryFilter, statusFilter])
+  }, [model.rows, search, categoryFilter, subcategoryFilter])
 
   const handleView = useCallback((item: LedgerRow) => {
     setDetailRow(item)
@@ -231,14 +239,12 @@ export function StockLedgerGrid({
   const hasActiveFilters =
     search.trim().length > 0 ||
     categoryFilter !== ALL ||
-    subcategoryFilter !== ALL ||
-    statusFilter !== ALL
+    subcategoryFilter !== ALL
 
   const handleClearFilters = useCallback(() => {
     setSearch("")
     setCategoryFilter(ALL)
     setSubcategoryFilter(ALL)
-    setStatusFilter(ALL)
   }, [])
 
   return (
@@ -251,10 +257,40 @@ export function StockLedgerGrid({
         onRowClick={(row) => router.push(`/ledger/standards/${row.id}`)}
       >
         <Frame className="w-full" dense spacing="sm">
-          <FrameHeader>
+          <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-px">
               <FrameTitle>标准清单</FrameTitle>
             </div>
+            {/* 视图切换固定在标题栏最右，同供应商页，列表/卡片两态位置不跳。 */}
+            <ToggleGroup
+              multiple={false}
+              value={[viewMode]}
+              onValueChange={(value: string[]) => {
+                const next = value[0]
+                if (next === "list" || next === "cards") setManualView(next)
+              }}
+              variant="outline"
+              size="lg"
+              spacing={0}
+              aria-label="切换视图"
+            >
+              <ToggleGroupItem
+                value="list"
+                aria-label="列表视图"
+                title="列表视图"
+              >
+                <List aria-hidden="true" />
+                <span className="whitespace-nowrap">列表</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="cards"
+                aria-label="卡片视图"
+                title="卡片视图"
+              >
+                <LayoutGrid aria-hidden="true" />
+                <span className="whitespace-nowrap">卡片</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
           </FrameHeader>
 
           <FramePanel className="p-0 shadow-none!">
@@ -328,14 +364,6 @@ export function StockLedgerGrid({
                   label="按类别筛选"
                 />
 
-                <FilterSelect
-                  value={statusFilter}
-                  onChange={setStatusFilter}
-                  options={model.statusOptions}
-                  width="w-[130px] max-md:hidden"
-                  label="按状态筛选"
-                />
-
                 {showSearch ? null : (
                   <Button
                     type="button"
@@ -395,17 +423,22 @@ export function StockLedgerGrid({
 
             <Separator />
 
-            <div className="hidden md:block">
+            {showCards ? (
+              table.getRowModel().rows.length ? (
+                <StandardCards
+                  rows={table.getRowModel().rows.map((row) => row.original)}
+                  onOpen={(id) => router.push(`/ledger/standards/${id}`)}
+                />
+              ) : (
+                <div className="text-muted-foreground flex min-h-40 items-center justify-center px-3 py-6 text-sm">
+                  没有符合条件的标准。请清空筛选或换个关键词。
+                </div>
+              )
+            ) : (
               <DataGridScrollArea>
                 <DataGridTable />
               </DataGridScrollArea>
-            </div>
-            <div className="md:hidden">
-              <StandardCards
-                rows={table.getRowModel().rows.map((row) => row.original)}
-                onOpen={(id) => router.push(`/ledger/standards/${id}`)}
-              />
-            </div>
+            )}
 
             <Separator />
 

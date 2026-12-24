@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   CalendarX2,
@@ -7,6 +8,7 @@ import {
   Clock,
   Download,
   FileText,
+  Plus,
   Search,
   ShieldCheck,
   TriangleAlert,
@@ -51,6 +53,10 @@ import {
 } from "@/components/ui/empty";
 import { cn } from "cn";
 import { KPI_TONE, type KpiTone } from "@/features/suppliers/supplier-kpi-tone";
+import {
+  SupplierDocUploadDialog,
+  type SupplierOption,
+} from "@/features/transactions/components/supplier-doc-upload-dialog";
 import type { CertRow, CertStatus, SupplierCertData } from "@/lib/supplier-certs";
 
 type StatusFilter = "all" | CertStatus;
@@ -394,7 +400,18 @@ function CertCard({ row }: { row: CertRow }) {
   );
 }
 
-export function SupplierCertView({ data }: { data: SupplierCertData }) {
+export function SupplierCertView({
+  data,
+  canUpload = false,
+  supplierOptions,
+}: {
+  data: SupplierCertData;
+  /** 仅 admin 显示上传证件入口（与供应商抽屉同口径）。 */
+  canUpload?: boolean;
+  supplierOptions?: SupplierOption[];
+}) {
+  const router = useRouter();
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [type, setType] = useState("all");
@@ -424,6 +441,14 @@ export function SupplierCertView({ data }: { data: SupplierCertData }) {
         .includes(keyword);
     });
   }, [data.rows, search, status, type]);
+
+  // 当前筛选若只剩一家供应商，打开上传弹窗时默认带入，省一次选择。
+  const defaultSupplierId = useMemo(() => {
+    const ids = new Set(filteredRows.map((row) => String(row.supplierId)));
+    if (ids.size !== 1) return "";
+    const only = [...ids][0];
+    return !supplierOptions || supplierOptions.some((item) => item.id === only) ? only : "";
+  }, [filteredRows, supplierOptions]);
 
   const grouped = useMemo(() => {
     if (group === "none") return [];
@@ -607,7 +632,7 @@ export function SupplierCertView({ data }: { data: SupplierCertData }) {
 
       <DataGrid table={table} recordCount={filteredRows.length}>
         <Frame>
-          <FrameHeader>
+          <FrameHeader className="flex-row flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <IconTile size="sm">
                 <ShieldCheck />
@@ -620,6 +645,18 @@ export function SupplierCertView({ data }: { data: SupplierCertData }) {
                 </p>
               </div>
             </div>
+            {canUpload && supplierOptions ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={() => setUploadOpen(true)}
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                上传证件
+              </Button>
+            ) : null}
           </FrameHeader>
           <FramePanel className="p-0">
             <div className="border-border flex flex-col gap-2 border-b px-4 py-2.5 @3xl:min-h-12 @3xl:flex-row @3xl:items-center @3xl:gap-2 @3xl:py-0">
@@ -838,6 +875,15 @@ export function SupplierCertView({ data }: { data: SupplierCertData }) {
           ) : null}
         </Frame>
       </DataGrid>
+      {canUpload && supplierOptions ? (
+        <SupplierDocUploadDialog
+          open={uploadOpen}
+          onOpenChange={setUploadOpen}
+          supplierOptions={supplierOptions}
+          defaultSupplierId={defaultSupplierId}
+          onUploaded={() => router.refresh()}
+        />
+      ) : null}
     </div>
   );
 }

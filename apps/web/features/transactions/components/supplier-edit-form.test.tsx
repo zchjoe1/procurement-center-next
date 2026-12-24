@@ -27,7 +27,7 @@ const supplier: Supplier = {
   visitCount: 0,
   expiringSoon: 0,
   contact: "王建阳",
-  phone: "",
+  phone: "0813-1234567",
   address: "辽宁省锦州市",
   materials: "钛铁",
   createdAt: "2026-12-07T00:00:00.000Z",
@@ -55,23 +55,27 @@ beforeEach(() => {
 })
 
 describe("SupplierEditForm", () => {
-  it("用真值预填 5 个字段，装在原生 Field/Input/Select 里", () => {
+  it("用真值预填 6 个字段，装在原生 Field/Input/Select 里", () => {
     render(<SupplierEditForm supplier={supplier} onSaved={() => {}} onCancel={() => {}} />)
 
     expect(screen.getByLabelText("分级")).toBeTruthy()
     expect(screen.getByLabelText("定点状态")).toBeTruthy()
     expect(screen.getByLabelText("联系人")).toHaveValue("王建阳")
+    expect(screen.getByLabelText("电话")).toHaveValue("0813-1234567")
     expect(screen.getByLabelText("地址")).toHaveValue("辽宁省锦州市")
     expect(screen.getByLabelText("供货物资")).toHaveValue("钛铁")
     expect(screen.getByRole("button", { name: "保存" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "取消" })).toBeTruthy()
   })
 
-  it("保存成功：PATCH 带 5 字段与 version，回调后刷新", async () => {
+  it("保存成功：PATCH 带 6 字段与 version，回调后刷新", async () => {
     const user = userEvent.setup()
     const fetchSpy = mockFetch({
       status: 200,
-      body: { ok: true, supplier: { ...supplier, contact: "李四", version: 4 } },
+      body: {
+        ok: true,
+        supplier: { ...supplier, contact: "李四", phone: "13900001111", version: 4 },
+      },
     })
     const onSaved = vi.fn()
     render(<SupplierEditForm supplier={supplier} onSaved={onSaved} onCancel={() => {}} />)
@@ -79,9 +83,13 @@ describe("SupplierEditForm", () => {
     const contact = screen.getByLabelText("联系人")
     await user.clear(contact)
     await user.type(contact, "李四")
+    const phone = screen.getByLabelText("电话")
+    await user.clear(phone)
+    await user.type(phone, "13900001111")
     await user.click(screen.getByRole("button", { name: "保存" }))
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(onSaved.mock.calls[0][0]).toMatchObject({ phone: "13900001111" })
     expect(refresh).toHaveBeenCalled()
     const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit]
     expect(url).toBe("/api/suppliers/64")
@@ -91,6 +99,7 @@ describe("SupplierEditForm", () => {
       category: "A",
       status: "已定点",
       contact: "李四",
+      phone: "13900001111",
       address: "辽宁省锦州市",
       materials: "钛铁",
       version: 3,
@@ -105,7 +114,7 @@ describe("SupplierEditForm", () => {
         ok: false,
         conflict: true,
         error: "该供应商已被其他人修改，已刷新最新数据，请重试",
-        supplier: { ...supplier, contact: "赵六", version: 5 },
+        supplier: { ...supplier, contact: "赵六", phone: "0813-9999999", version: 5 },
       },
     })
     const onSaved = vi.fn()
@@ -117,6 +126,7 @@ describe("SupplierEditForm", () => {
     await user.click(screen.getByRole("button", { name: "保存" }))
 
     await waitFor(() => expect(screen.getByLabelText("联系人")).toHaveValue("赵六"))
+    expect(screen.getByLabelText("电话")).toHaveValue("0813-9999999")
     expect(onSaved).not.toHaveBeenCalled()
     expect(refresh).toHaveBeenCalled()
   })

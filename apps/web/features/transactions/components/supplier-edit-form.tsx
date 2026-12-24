@@ -33,8 +33,8 @@ import type { AuditEvent, SupplierSaved } from "./data-types"
 /**
  * 供应商档案编辑表单（写操作试点）。
  *
- * 只提供第一批 5 个字段：分级 / 定点状态 / 联系人 / 地址 / 供货物资。
- * 名称是考察与产地的隐式关联键，电话/rating/lead_time 放第二批。
+ * 提供 6 个字段：分级 / 定点状态 / 联系人 / 电话 / 地址 / 供货物资。
+ * 名称是考察与产地的隐式关联键，rating/lead_time 仍放第二批。
  * 校验与 API 共用 @pcn/contracts 的 supplierUpdateSchema。
  */
 
@@ -57,6 +57,7 @@ function toForm(supplier: Supplier): SupplierUpdateInput {
     category: categoryOfGrade(supplier.grade),
     status: supplier.designated === "已定点" ? "已定点" : "非定点",
     contact: supplier.contact === "—" ? "" : supplier.contact,
+    phone: supplier.phone === "—" ? "" : supplier.phone,
     address: supplier.address === "—" ? "" : supplier.address,
     materials: supplier.materials === "—" ? "" : supplier.materials,
     version: supplier.version,
@@ -106,6 +107,7 @@ export function SupplierEditForm({
             status: data.supplier.status ?? values.status,
             designated: data.supplier.designated ?? "",
             contact: data.supplier.contact ?? values.contact,
+            phone: data.supplier.phone ?? values.phone,
             address: data.supplier.address ?? values.address,
             materials: data.supplier.materials ?? values.materials,
             version: data.supplier.version ?? values.version + 1,
@@ -132,6 +134,7 @@ export function SupplierEditForm({
                 : "",
             status: latest.status === "已定点" ? "已定点" : "非定点",
             contact: latest.contact ?? "",
+            phone: latest.phone ?? "",
             address: latest.address ?? "",
             materials: latest.materials ?? "",
             version: latest.version ?? 0,
@@ -254,6 +257,21 @@ export function SupplierEditForm({
           />
           {form.formState.errors.contact ? (
             <FieldError>{form.formState.errors.contact.message}</FieldError>
+          ) : null}
+        </Field>
+
+        <Field data-invalid={form.formState.errors.phone ? true : undefined}>
+          <FieldLabel htmlFor="supplier-edit-phone">电话</FieldLabel>
+          <Input
+            id="supplier-edit-phone"
+            type="tel"
+            maxLength={40}
+            placeholder="未填写"
+            aria-invalid={form.formState.errors.phone ? true : undefined}
+            {...form.register("phone")}
+          />
+          {form.formState.errors.phone ? (
+            <FieldError>{form.formState.errors.phone.message}</FieldError>
           ) : null}
         </Field>
 
