@@ -52,7 +52,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { cn } from "cn";
-import { KPI_TONE, type KpiTone } from "@/features/suppliers/supplier-kpi-tone";
+import { KpiCard } from "@/features/suppliers/kpi-card";
 import {
   SupplierDocUploadDialog,
   type SupplierOption,
@@ -305,52 +305,10 @@ function createColumns(): ColumnDef<DataGridFeatures, CertRow>[] {
   ];
 }
 
-function KpiCard({
-  label,
-  icon,
-  tone,
-  value,
-  footnote,
-}: {
-  label: string;
-  icon: React.ReactNode;
-  tone: KpiTone;
-  value: number;
-  footnote: string;
-}) {
-  const style = KPI_TONE[tone];
-  return (
-    <Frame dense>
-      <FramePanel
-        className={cn(
-          "flex h-full min-h-23 flex-col gap-2.5 px-4 py-3.5",
-          style.panel
-        )}
-      >
-        <span className="text-foreground/70 flex items-center gap-2 text-xs">
-          <IconTile variant="soft" size="xs" className={style.tile}>
-            {icon}
-          </IconTile>
-          {label}
-        </span>
-        <span
-          className={cn(
-            "text-[21px] leading-none font-semibold tracking-tight tabular-nums @2xl:text-2xl",
-            style.ink
-          )}
-        >
-          {value}
-          <span className="ml-0.5 align-baseline text-sm font-medium">张</span>
-        </span>
-        <div
-          className="text-muted-foreground mt-auto line-clamp-2 text-xs leading-4"
-          title={footnote}
-        >
-          {footnote}
-        </div>
-      </FramePanel>
-    </Frame>
-  );
+const KPI_CARD_CLASS = "w-72 shrink-0 snap-start @2xl:w-full";
+
+function Unit() {
+  return <span className="ml-0.5 align-baseline text-sm font-medium">张</span>;
 }
 
 /** 手机端证件卡片：每张证一段，供应商与状态同行，下面三行信息。 */
@@ -541,39 +499,65 @@ export function SupplierCertView({
     <div className="@container flex min-w-0 flex-col gap-3">
       <h1 className="sr-only">资质管理</h1>
 
-      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+      <div className="no-scrollbar flex snap-x snap-mandatory scroll-smooth items-stretch gap-4 overflow-x-auto @2xl:grid @2xl:grid-cols-4 @2xl:snap-none @2xl:overflow-visible">
         <KpiCard
+          className={KPI_CARD_CLASS}
           label="有效"
           icon={<ShieldCheck />}
           tone="success"
-          value={data.valid}
-          footnote={`未过期且未临期 · 不含无到期日 ${data.noExpiry} 张`}
-        />
+          value={
+            <>
+              {data.valid}
+              <Unit />
+            </>
+          }
+        >
+          {`未过期且未临期 · 不含无到期日 ${data.noExpiry} 张`}
+        </KpiCard>
         <KpiCard
+          className={KPI_CARD_CLASS}
           label="30 天内到期"
           icon={<Clock />}
           tone="warning"
-          value={data.due}
-          footnote={
-            data.due > 0
-              ? `含今天到期 · 最近 ${dueSoon[0]?.daysLeft ?? 0} 天后到期`
-              : "含今天到期 · 当前无临期证件"
+          value={
+            <>
+              {data.due}
+              <Unit />
+            </>
           }
-        />
+        >
+          {data.due > 0
+            ? `含今天到期 · 最近 ${dueSoon[0]?.daysLeft ?? 0} 天后到期`
+            : "含今天到期 · 当前无临期证件"}
+        </KpiCard>
         <KpiCard
+          className={KPI_CARD_CLASS}
           label="已过期"
           icon={<TriangleAlert />}
           tone="destructive"
-          value={data.expired}
-          footnote={worstLabel}
-        />
+          value={
+            <>
+              {data.expired}
+              <Unit />
+            </>
+          }
+        >
+          {worstLabel}
+        </KpiCard>
         <KpiCard
+          className={KPI_CARD_CLASS}
           label="无到期日"
           icon={<CalendarX2 />}
           tone="muted"
-          value={data.noExpiry}
-          footnote="备注未填到期日 · 不计入有效也不预警"
-        />
+          value={
+            <>
+              {data.noExpiry}
+              <Unit />
+            </>
+          }
+        >
+          备注未填到期日 · 不计入有效也不预警
+        </KpiCard>
       </div>
 
       {hasAlert ? (

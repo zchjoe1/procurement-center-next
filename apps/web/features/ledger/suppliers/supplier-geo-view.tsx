@@ -23,7 +23,7 @@ import {
 import { IconTile } from "@/components/reui/icon-tile"
 import { cn } from "cn"
 import { GradeBadge } from "@/features/suppliers/grade-badge"
-import { KPI_TONE, type KpiTone } from "@/features/suppliers/supplier-kpi-tone"
+import { KpiCard } from "@/features/suppliers/kpi-card"
 import type { ProvinceAgg, SupplierGeoData } from "@/lib/supplier-geo"
 
 /**
@@ -82,55 +82,10 @@ function pctOf(a: number, b: number) {
   return b ? `${((a / b) * 100).toFixed(1)}%` : "—"
 }
 
-function KpiCard({
-  label,
-  icon,
-  tone,
-  value,
-  unit,
-  footnote,
-}: {
-  label: string
-  icon: React.ReactNode
-  tone: KpiTone
-  value: React.ReactNode
-  unit?: string
-  footnote: React.ReactNode
-}) {
-  const style = KPI_TONE[tone]
-  return (
-    <Frame dense>
-      <FramePanel
-        className={cn(
-          "flex h-full min-h-23 flex-col gap-2.5 px-4 py-3.5",
-          style.panel
-        )}
-      >
-        <span className="text-foreground/70 flex items-center gap-2 text-xs">
-          <IconTile variant="soft" size="xs" className={style.tile}>
-            {icon}
-          </IconTile>
-          {label}
-        </span>
-        <span
-          className={cn(
-            "text-[21px] leading-none font-semibold tracking-tight tabular-nums @2xl:text-2xl",
-            style.ink
-          )}
-        >
-          {value}
-          {unit ? (
-            <span className="ml-0.5 align-baseline text-sm font-medium">
-              {unit}
-            </span>
-          ) : null}
-        </span>
-        <div className="text-muted-foreground mt-auto line-clamp-2 text-xs leading-4">
-          {footnote}
-        </div>
-      </FramePanel>
-    </Frame>
-  )
+const KPI_CARD_CLASS = "w-72 shrink-0 snap-start @2xl:w-full"
+
+function Unit({ children }: { children: string }) {
+  return <span className="ml-0.5 align-baseline text-sm font-medium">{children}</span>
 }
 
 type HoverTip = { name: string; left: number; top: number }
@@ -190,47 +145,67 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
     <div className="@container flex min-w-0 flex-col gap-3">
       <h1 className="sr-only">供应商地理分布</h1>
 
-      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+      <div className="no-scrollbar flex snap-x snap-mandatory scroll-smooth items-stretch gap-4 overflow-x-auto @2xl:grid @2xl:grid-cols-4 @2xl:snap-none @2xl:overflow-visible">
         <KpiCard
+          className={KPI_CARD_CLASS}
           label="已定位供应商"
           icon={<MapPin />}
           tone="info"
-          value={data.located}
-          unit="家"
-          footnote={`占全部 ${data.total} 家的 ${pctOf(data.located, data.total)}`}
-        />
+          value={
+            <>
+              {data.located}
+              <Unit>家</Unit>
+            </>
+          }
+        >
+          {`占全部 ${data.total} 家的 ${pctOf(data.located, data.total)}`}
+        </KpiCard>
         <KpiCard
+          className={KPI_CARD_CLASS}
           label="覆盖省级行政区"
           icon={<MapIcon />}
           tone="success"
-          value={data.provinceCount}
-          unit="个"
-          footnote={`前 6 省合计 ${top6Sum} 家，占已定位 ${pctOf(top6Sum, data.located)}`}
-        />
+          value={
+            <>
+              {data.provinceCount}
+              <Unit>个</Unit>
+            </>
+          }
+        >
+          {`前 6 省合计 ${top6Sum} 家，占已定位 ${pctOf(top6Sum, data.located)}`}
+        </KpiCard>
         <KpiCard
+          className={KPI_CARD_CLASS}
           label="前三省集中度"
           icon={<TrendingUp />}
           tone="muted"
-          value={top3Sum > 0 ? ((top3Sum / data.located) * 100).toFixed(1) : "—"}
-          unit="%"
-          footnote={
-            top3.length > 0
-              ? `${top3.map((province) => `${province.name} ${province.n}`).join(" · ")}，共 ${top3Sum} 家`
-              : "暂无可定位供应商"
+          value={
+            <>
+              {top3Sum > 0 ? ((top3Sum / data.located) * 100).toFixed(1) : "—"}
+              <Unit>%</Unit>
+            </>
           }
-        />
+        >
+          {top3.length > 0
+            ? `${top3.map((province) => `${province.name} ${province.n}`).join(" · ")}，共 ${top3Sum} 家`
+            : "暂无可定位供应商"}
+        </KpiCard>
         <KpiCard
+          className={KPI_CARD_CLASS}
           label="无地址未上色"
           icon={<TriangleAlert />}
           tone="warning"
-          value={data.empty}
-          unit="家"
-          footnote={
-            data.empty > 0 && data.empty === nonDesignated
-              ? `${nonDesignated} 家非定点均未录地址`
-              : "源数据未录地址 · 不计入地图"
+          value={
+            <>
+              {data.empty}
+              <Unit>家</Unit>
+            </>
           }
-        />
+        >
+          {data.empty > 0 && data.empty === nonDesignated
+            ? `${nonDesignated} 家非定点均未录地址`
+            : "源数据未录地址 · 不计入地图"}
+        </KpiCard>
       </div>
 
       {/* 诚实提示：缺地址是源数据未录，分母是已定位家数 */}
@@ -550,13 +525,6 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
           </Frame>
         </div>
       </div>
-
-      {/* 页脚：解析口径 */}
-      <p className="text-muted-foreground px-1 text-xs leading-relaxed">
-        省份由地址文本解析：{data.byHow.explicit} 条含省名、{data.byHow.city}{" "}
-        条按地名判省；判不出的不猜（{data.byHow.unknown}{" "}
-        条），地址为空的 {data.byHow.empty} 条不计入地图。路名不参与省名匹配（如「北京路」不会判成北京）。
-      </p>
     </div>
   )
 }

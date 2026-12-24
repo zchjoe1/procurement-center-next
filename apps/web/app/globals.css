@@ -151,6 +151,15 @@
   --heat-3: color-mix(in oklab, var(--info) 41%, var(--background));
   --heat-4: color-mix(in oklab, var(--info) 69%, var(--background));
   --heat-5: color-mix(in oklab, var(--info) 77%, var(--foreground));
+  /* 抽屉底部安全区。iPhone PWA（standalone）下 env(safe-area-inset-bottom)
+     有时返回 0，但 home indicator 仍占约 34px；用 34px 兜底让 footer 不被裁。 */
+  --sheet-safe-bottom: env(safe-area-inset-bottom);
+}
+
+@media (display-mode: standalone) {
+  :root {
+    --sheet-safe-bottom: max(env(safe-area-inset-bottom), 34px);
+  }
 }
 
 .dark {

@@ -110,3 +110,14 @@ export function slimSupplierEvents(events: AuditEvent[]): AuditEvent[] {
     return { ...event, supplier }
   })
 }
+
+/**
+ * 删除供应商后从本地列表移除对应行。event.id 形如 `SUP-<supplierId>`，
+ * 不能用 supplier.id 直接比 event.id，必须比 event.supplier.id。
+ */
+export function withoutSupplierEvent(
+  events: AuditEvent[],
+  supplierId: string
+): AuditEvent[] {
+  return events.filter((event) => event.supplier?.id !== supplierId)
+}

@@ -223,6 +223,8 @@ type AuditGridViewProps = {
   canEditSupplier?: boolean
   /** 供应商保存成功后回写列表（抽屉与表格立即回显）。 */
   onSupplierSaved?: (updated: SupplierSaved) => void
+  /** 供应商删除成功后从本地列表移除该行。 */
+  onSupplierDeleted?: (id: string) => void
   /** 侧边抽屉组件：供应商页注入轻量 SupplierEventSheet，避免静态拖入 shiki。 */
   SheetComponent: ComponentType<EventSheetProps>
   onNewEntry: () => void
@@ -287,6 +289,7 @@ export function AuditGridView({
   showNewEntry = true,
   canEditSupplier = false,
   onSupplierSaved,
+  onSupplierDeleted,
   SheetComponent,
   onNewEntry,
   onEditEntry,
@@ -837,6 +840,7 @@ export function AuditGridView({
               form={form}
               canEditSupplier={canEditSupplier}
               onSupplierSaved={onSupplierSaved}
+              onSupplierDeleted={onSupplierDeleted}
               nextEntryNumber={nextEntryNumber}
               onEdit={(event) => onEditEntry(event.id)}
               onSaveEntry={onSaveEntry}

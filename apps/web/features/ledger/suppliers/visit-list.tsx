@@ -51,7 +51,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { cn } from "cn"
-import { KPI_TONE, type KpiTone } from "@/features/suppliers/supplier-kpi-tone"
+import { KpiCard } from "@/features/suppliers/kpi-card"
 import type { VisitListData, VisitListRow } from "@/lib/supplier-visits"
 
 /**
@@ -78,58 +78,10 @@ function daysAgoOf(dateStr: string): string | null {
   return `距今 ${days} 天`
 }
 
-function KpiCard({
-  label,
-  icon,
-  tone,
-  value,
-  unit,
-  footnote,
-  compactValue = false,
-}: {
-  label: string
-  icon: React.ReactNode
-  tone: KpiTone
-  value: React.ReactNode
-  unit?: string
-  footnote: React.ReactNode
-  compactValue?: boolean
-}) {
-  const style = KPI_TONE[tone]
-  return (
-    <Frame dense>
-      <FramePanel
-        className={cn(
-          "flex h-full min-h-23 flex-col gap-2.5 px-4 py-3.5",
-          style.panel
-        )}
-      >
-        <span className="text-foreground/70 flex items-center gap-2 text-xs">
-          <IconTile variant="soft" size="xs" className={style.tile}>
-            {icon}
-          </IconTile>
-          {label}
-        </span>
-        <span
-          className={cn(
-            "text-[21px] leading-none font-semibold tracking-tight tabular-nums @2xl:text-2xl",
-            compactValue && "text-xl @2xl:text-xl",
-            style.ink
-          )}
-        >
-          {value}
-          {unit ? (
-            <span className="ml-0.5 align-baseline text-sm font-medium">
-              {unit}
-            </span>
-          ) : null}
-        </span>
-        <div className="text-muted-foreground mt-auto line-clamp-2 text-xs leading-4">
-          {footnote}
-        </div>
-      </FramePanel>
-    </Frame>
-  )
+const KPI_CARD_CLASS = "w-72 shrink-0 snap-start @2xl:w-full"
+
+function Unit({ children }: { children: string }) {
+  return <span className="ml-0.5 align-baseline text-sm font-medium">{children}</span>
 }
 
 const DETAIL_BASE = "/ledger/suppliers/visits"
@@ -310,53 +262,66 @@ export function VisitListView({ data }: { data: VisitListData }) {
     <div className="@container flex min-w-0 flex-col gap-3">
       <h1 className="sr-only">考察报告</h1>
 
-      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+      <div className="no-scrollbar flex snap-x snap-mandatory scroll-smooth items-stretch gap-4 overflow-x-auto @2xl:grid @2xl:grid-cols-4 @2xl:snap-none @2xl:overflow-visible">
         <KpiCard
+          className={KPI_CARD_CLASS}
           label="考察报告"
           icon={<ClipboardList />}
           tone="info"
-          value={stats.visitTotal}
-          unit="篇"
-          footnote={
-            years.length > 0
-              ? years
-                  .map(([value, count]) => `${value} 年 ${count} 篇`)
-                  .join(" · ")
-              : "暂无考察报告"
+          value={
+            <>
+              {stats.visitTotal}
+              <Unit>篇</Unit>
+            </>
           }
-        />
+        >
+          {years.length > 0
+            ? years
+                .map(([value, count]) => `${value} 年 ${count} 篇`)
+                .join(" · ")
+            : "暂无考察报告"}
+        </KpiCard>
         <KpiCard
+          className={KPI_CARD_CLASS}
           label="覆盖供应商"
           icon={<Building2 />}
           tone="success"
-          value={stats.coveredSuppliers}
-          unit="家"
-          footnote={`${unitPerSupplier}，占全部 ${stats.supplierTotal} 家的 ${pctOf(stats.coveredSuppliers, stats.supplierTotal)}`}
-        />
+          value={
+            <>
+              {stats.coveredSuppliers}
+              <Unit>家</Unit>
+            </>
+          }
+        >
+          {`${unitPerSupplier}，占全部 ${stats.supplierTotal} 家的 ${pctOf(stats.coveredSuppliers, stats.supplierTotal)}`}
+        </KpiCard>
         <KpiCard
+          className={KPI_CARD_CLASS}
           label="现场照片"
           icon={<Images />}
           tone="muted"
-          value={stats.photoTotal}
-          unit="张"
-          footnote={
-            stats.visitTotal > 0
-              ? `平均每篇 ${(stats.photoTotal / stats.visitTotal).toFixed(1)} 张 · 最多 ${maxPhotos} 张`
-              : "暂无现场照片"
+          value={
+            <>
+              {stats.photoTotal}
+              <Unit>张</Unit>
+            </>
           }
-        />
+        >
+          {stats.visitTotal > 0
+            ? `平均每篇 ${(stats.photoTotal / stats.visitTotal).toFixed(1)} 张 · 最多 ${maxPhotos} 张`
+            : "暂无现场照片"}
+        </KpiCard>
         <KpiCard
+          className={KPI_CARD_CLASS}
           label="最近考察"
           icon={<CalendarClock />}
           tone="muted"
           value={stats.latestVisitDate || "—"}
-          footnote={
-            stats.latestVisitDate
-              ? `${stats.latestVisitGapDays !== null ? `距今 ${stats.latestVisitGapDays} 天 · ` : ""}${stats.latestVisitSupplier}`
-              : "暂无考察记录"
-          }
-          compactValue
-        />
+        >
+          {stats.latestVisitDate
+            ? `${stats.latestVisitGapDays !== null ? `距今 ${stats.latestVisitGapDays} 天 · ` : ""}${stats.latestVisitSupplier}`
+            : "暂无考察记录"}
+        </KpiCard>
       </div>
 
       <DataGrid
