@@ -7,7 +7,7 @@
  *
  * ⛔ 品类来自表单，落盘前必须过 safeCategoryDir：绝对路径 / .. / 空字节一律拒绝，
  *    resolve 后还要落在标准目录内，否则能把文件写到 public 或任意可写目录。
- * ⛔ 只支持 PDF / 图片，其他类型一律 400，不写半成品记录。
+ * ⛔ 只支持 PDF / DOCX / 图片，其他类型一律 400，不写半成品记录。
  * ⛔ 原件只在确认要写库时才落盘；事务失败回滚新建的 doc 与文件，不留孤儿。
  * ⛔ 同名不同号一律独立建档（2026-12-22）：不再把识别行追加进已有表格 DSL，
  *    避免破坏表结构、丢新标准元数据或并回已废止版本；版本沿革走 replaces。
@@ -23,7 +23,7 @@ import { hasUncertainCells } from "./std-extract"
 import { classifyCategory, conflictLevel, matchSubcategory, normNo } from "./standards-upload"
 
 const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads", "standards")
-const ALLOWED_EXT = new Set([".pdf", ".jpg", ".jpeg", ".png", ".gif"])
+const ALLOWED_EXT = new Set([".pdf", ".docx", ".jpg", ".jpeg", ".png", ".gif"])
 const MAX_BYTES = 20 * 1024 * 1024
 
 /** 上传表单字段 → MaterialStandard 列（老项目 snake_case 原样保留）。 */
@@ -138,7 +138,7 @@ export async function uploadStandard(
       // 空文件视为未上传原件
     } else {
       fileExt = path.extname(file.name).toLowerCase()
-      if (!ALLOWED_EXT.has(fileExt)) return fail("仅支持 PDF / JPG / PNG / GIF 原件")
+      if (!ALLOWED_EXT.has(fileExt)) return fail("仅支持 PDF / DOCX / JPG / PNG / GIF 原件")
       if (file.size > MAX_BYTES) return fail("原件超过 20 MB，请压缩后重试")
       fileBuffer = Buffer.from(await file.arrayBuffer())
       sha256 = createHash("sha256").update(fileBuffer).digest("hex")

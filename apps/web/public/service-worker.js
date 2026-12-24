@@ -1,17 +1,21 @@
 // 采购中心 PWA Service Worker（2026-12-21）。
 //
-// 缓存名 = 基线名 + 部署版本（/api/health 的 version = CI 注入的 GIT_SHA），
+// 缓存名 = 基线名 + 构建 ID（CI 把 GIT_SHA 注入 __BUILD_ID__），
 // 沿用老项目 ADR 003 的收口：不用手改版本号，部署换 SHA 就自动换 cache 名。
+// ⛔ SW 脚本字节也必须随构建变化，否则浏览器不会重新 install，缓存名再新也没用。
 // ⛔ 取不到版本/接口异常一律静默回退基线名 —— install 失败会让 SW 永不更新，更糟。
 const BASE_CACHE = "pcn-web-v1";
-let CACHE_NAME = BASE_CACHE;
+const BUILD_ID = "__BUILD_ID__";
+const SHA_RE = /^[0-9a-f]{7,40}$/i;
+let CACHE_NAME = SHA_RE.test(BUILD_ID) ? `${BASE_CACHE}-${BUILD_ID}` : BASE_CACHE;
 
 function resolveCacheName() {
+  if (SHA_RE.test(BUILD_ID)) return Promise.resolve();
   return fetch("/api/health", { cache: "no-store" })
     .then((r) => (r && r.ok ? r.json() : null))
     .then((j) => {
       const v = j && typeof j.version === "string" ? j.version.trim() : "";
-      if (/^[0-9a-f]{7,40}$/i.test(v)) CACHE_NAME = `${BASE_CACHE}-${v}`;
+      if (SHA_RE.test(v)) CACHE_NAME = `${BASE_CACHE}-${v}`;
     })
     .catch(() => {
       /* 离线/接口异常：保持基线名，不阻断 install */

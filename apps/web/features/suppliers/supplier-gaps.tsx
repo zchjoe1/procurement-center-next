@@ -1,3 +1,5 @@
+import { ClipboardList } from "lucide-react"
+
 import {
   Frame,
   FrameDescription,
@@ -6,6 +8,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { Progress } from "@/components/ui/progress"
 import type { SupplierCoverage } from "@/lib/supplier-data"
 
@@ -25,7 +28,10 @@ export function SupplierGapsPanel({ data }: { data: SupplierCoverage }) {
 
   return (
     <Frame className="w-full">
-      <FrameHeader>
+      <FrameHeader className="flex-row items-center gap-2.5">
+        <IconTile size="sm" aria-hidden="true">
+          <ClipboardList />
+        </IconTile>
         <div className="flex min-w-0 flex-col gap-px">
           <FrameTitle>资料待完善</FrameTitle>
           <FrameDescription className="text-xs">

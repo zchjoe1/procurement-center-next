@@ -4,7 +4,7 @@
 "use no memo"
 
 import { useMemo, useState } from "react"
-import { SearchIcon, TriangleAlertIcon, XIcon } from "lucide-react"
+import { FlaskConical, SearchIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 
 import { Badge } from "@/components/reui/badge"
 import {
@@ -20,6 +20,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { Button } from "@/components/ui/button"
 import {
   Collapsible,
@@ -260,13 +261,18 @@ export function QualityMatrix({ detail }: { detail: QualityDetail }) {
   return (
     <Frame stacked spacing="sm" dense className="w-full">
       <FrameHeader>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <FrameTitle>检测明细</FrameTitle>
-          <FrameDescription className="hidden truncate sm:block">
-            {detail.spec ? `规格 ${detail.spec} · ` : ""}
-            {samples.length} 个样品 · {detail.items.length} 个检测项
-            {failedCount > 0 ? ` · ${failedCount} 个样品有超标` : ""}
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <FlaskConical />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>检测明细</FrameTitle>
+            <FrameDescription className="hidden truncate sm:block">
+              {detail.spec ? `规格 ${detail.spec} · ` : ""}
+              {samples.length} 个样品 · {detail.items.length} 个检测项
+              {failedCount > 0 ? ` · ${failedCount} 个样品有超标` : ""}
+            </FrameDescription>
+          </div>
         </div>
       </FrameHeader>
 

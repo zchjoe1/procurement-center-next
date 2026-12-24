@@ -13,7 +13,7 @@ import {
   type PaginationState,
   type SortingState,
 } from "@tanstack/react-table"
-import { DownloadIcon, RefreshCwIcon, SearchIcon } from "lucide-react"
+import { DownloadIcon, FileText, RefreshCwIcon, SearchIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -38,6 +38,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import {
@@ -472,7 +473,10 @@ export function LedgerView({
         tableLayout={{ width: "auto" }}
       >
         <Frame className="w-full" dense spacing="sm">
-          <FrameHeader>
+          <FrameHeader className="flex-row items-center gap-2.5">
+            <IconTile size="sm" aria-hidden="true">
+              <FileText />
+            </IconTile>
             <div className="flex min-w-0 flex-col gap-px">
               <FrameTitle>单据明细</FrameTitle>
               <FrameDescription className="flex flex-wrap items-center gap-1.5 text-xs">

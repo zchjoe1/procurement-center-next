@@ -12,6 +12,8 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
+import { Clock } from "lucide-react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -190,11 +192,16 @@ export function SchedulerFrame() {
   return (
     <Frame spacing="sm" dense className="w-full">
       <FrameHeader className="flex-row items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <FrameTitle>后台调度</FrameTitle>
-          <FrameDescription className="text-sm">
-            数据同步任务的间隔与启停；间隔改动下一轮生效，停用在当前一轮跑完后停止。
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <Clock />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>后台调度</FrameTitle>
+            <FrameDescription className="text-sm">
+              数据同步任务的间隔与启停；间隔改动下一轮生效，停用在当前一轮跑完后停止。
+            </FrameDescription>
+          </div>
         </div>
         <Button
           nativeButton={false}

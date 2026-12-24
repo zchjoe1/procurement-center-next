@@ -11,6 +11,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -43,6 +44,7 @@ import { SettingRow } from "@/components/ui/setting-row"
 import {
   EllipsisVerticalIcon,
   PencilIcon,
+  Plug,
   RefreshCwIcon,
   Undo2Icon,
 } from "lucide-react"
@@ -361,10 +363,17 @@ export function ChannelsFrame() {
         {SECTIONS.map((section) => (
           <Frame key={section.title} spacing="sm" dense className="w-full">
             <FrameHeader>
-              <FrameTitle>{section.title}</FrameTitle>
-              <FrameDescription className="text-sm">
-                {section.description}
-              </FrameDescription>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <IconTile size="sm" aria-hidden="true">
+                  <Plug />
+                </IconTile>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <FrameTitle>{section.title}</FrameTitle>
+                  <FrameDescription className="text-sm">
+                    {section.description}
+                  </FrameDescription>
+                </div>
+              </div>
             </FrameHeader>
 
             <FramePanel className="bg-card p-0! shadow-none!">

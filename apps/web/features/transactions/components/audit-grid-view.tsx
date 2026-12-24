@@ -32,6 +32,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import {
   useTable,
   type ColumnDef,
@@ -84,7 +85,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { LayoutGrid, List } from "lucide-react"
+import { Building2, LayoutGrid, List } from "lucide-react"
 import { Detached, type DetachedState } from "@/hooks/use-detached-state"
 
 import { AUDIT_FILTER_FIELDS, COMPACT_OPERATORS } from "./audit-filters"
@@ -457,22 +458,27 @@ export function AuditGridView({
       >
         <Frame dense variant="default" spacing="default" className="w-full">
           <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-px">
-              <FrameTitle>{supplierView ? "供应商列表" : "记录"}</FrameTitle>
-              <FrameDescription className="text-xs">
-                <span
-                  role="status"
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums"
-                >
-                  <span>
-                    {gridEvents.length} 条
+            <div className="flex min-w-0 items-center gap-2.5">
+              <IconTile size="sm" aria-hidden="true">
+                <Building2 />
+              </IconTile>
+              <div className="flex min-w-0 flex-col gap-px">
+                <FrameTitle>{supplierView ? "供应商列表" : "记录"}</FrameTitle>
+                <FrameDescription className="text-xs">
+                  <span
+                    role="status"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums"
+                  >
+                    <span>
+                      {gridEvents.length} 条
+                    </span>
+                    <DotSeparator />
+                    <span>
+                      {actorCount} 位经办人
+                    </span>
                   </span>
-                  <DotSeparator />
-                  <span>
-                    {actorCount} 位经办人
-                  </span>
-                </span>
-              </FrameDescription>
+                </FrameDescription>
+              </div>
             </div>
 
             <div

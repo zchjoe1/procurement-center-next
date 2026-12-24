@@ -20,6 +20,8 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
+import { ClipboardCheck } from "lucide-react"
 import { Separator } from "@/components/ui/separator"
 import { useTable, type ColumnDef } from "@tanstack/react-table"
 
@@ -94,11 +96,16 @@ export function QualityBatchInfo({ detail }: { detail: QualityDetail }) {
   return (
     <Frame stacked spacing="sm" dense className="w-full">
       <FrameHeader>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <FrameTitle>批次信息</FrameTitle>
-          <FrameDescription className="hidden truncate sm:block">
-            这块委托的登记信息，来自检测记录快照。
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <ClipboardCheck />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>批次信息</FrameTitle>
+            <FrameDescription className="hidden truncate sm:block">
+              这块委托的登记信息，来自检测记录快照。
+            </FrameDescription>
+          </div>
         </div>
       </FrameHeader>
 

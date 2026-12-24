@@ -18,8 +18,10 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import {
   CircleDollarSign,
+  ClipboardList,
   DownloadIcon,
   GaugeCircle,
   Layers3,
@@ -614,7 +616,12 @@ export function PlanReport({
       {!plan || !kpi ? (
         <Frame dense spacing="default" className="@container w-full min-w-0">
           <FrameHeader>
-            <FrameTitle>{year} 年采购计划</FrameTitle>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <IconTile size="sm" aria-hidden="true">
+                <ClipboardList />
+              </IconTile>
+              <FrameTitle>{year} 年采购计划</FrameTitle>
+            </div>
           </FrameHeader>
           <FramePanel>
             <Empty className="py-16">

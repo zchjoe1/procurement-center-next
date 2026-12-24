@@ -14,6 +14,8 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
+import { ChartLine } from "lucide-react"
 import { toast } from "sonner"
 
 import { ChartStyle } from "@/components/ui/chart"
@@ -159,11 +161,16 @@ export function Chart() {
     >
       <ChartStyle id={chartId} config={chartConfig} />
       <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <FrameTitle>Cash Flow</FrameTitle>
-          <FrameDescription className="truncate tabular-nums">
-            {windowCaption(rangeKey)}
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <ChartLine />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>Cash Flow</FrameTitle>
+            <FrameDescription className="truncate tabular-nums">
+              {windowCaption(rangeKey)}
+            </FrameDescription>
+          </div>
         </div>
         <CashflowToolbar
           range={rangeKey}

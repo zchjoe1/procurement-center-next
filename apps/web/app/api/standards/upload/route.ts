@@ -10,7 +10,7 @@ import { uploadStandard } from "@/lib/standards-upload-service"
  * 业务体已拆到 lib/standards-upload-service.ts（2026-12-21）：物料名必填 → 品类兜底 →
  * 原件 sha256 去重落盘 → 标准号冲突分档（未确认不入库）→ 版本替换确认 →
  * 同名物料补充合并 → 新增。
- * ⛔ 只支持 PDF / 图片，其他类型一律 400，不写半成品记录。
+ * ⛔ 只支持 PDF / DOCX / 图片，其他类型一律 400，不写半成品记录。
  */
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"

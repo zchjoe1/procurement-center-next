@@ -10,6 +10,7 @@
  */
 import {
   LayersIcon,
+  Sparkles,
   TrendingDownIcon,
   TrendingUpIcon,
   TriangleAlertIcon,
@@ -23,6 +24,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -152,11 +154,16 @@ export function MarginSummary({
     // 右栏等高布局下撑满所在行，底部与左栏趋势图对齐。
     <Frame dense stacked spacing="default" className="w-full">
       <FrameHeader className="flex-row items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <FrameTitle>本月亮点</FrameTitle>
-          <FrameDescription className="truncate">
-            {metrics.period.replace("-", "年")}月 · 采购中心
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile variant="frame" size="sm" aria-hidden="true">
+            <Sparkles />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>本月亮点</FrameTitle>
+            <FrameDescription className="truncate">
+              {metrics.period.replace("-", "年")}月 · 采购中心
+            </FrameDescription>
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <div className="flex items-center gap-2">

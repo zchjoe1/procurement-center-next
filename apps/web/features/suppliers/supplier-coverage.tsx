@@ -1,5 +1,7 @@
 "use client"
 
+import { Users } from "lucide-react"
+
 import { UsageDonut } from "@/components/blocks/chart-27/components/usage-donut"
 import type { Breakdown } from "@/components/blocks/chart-27/components/breakdown"
 import {
@@ -10,6 +12,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { Progress } from "@/components/ui/progress"
 import type { SupplierCoverage } from "@/lib/supplier-data"
 
@@ -78,7 +81,10 @@ export function SupplierCoveragePanel({ data }: { data: SupplierCoverage }) {
 
   return (
     <Frame className="w-full">
-      <FrameHeader>
+      <FrameHeader className="flex-row items-center gap-2.5">
+        <IconTile size="sm" aria-hidden="true">
+          <Users />
+        </IconTile>
         <div className="flex min-w-0 flex-col gap-px">
           <FrameTitle>定点供应商档案覆盖</FrameTitle>
           <FrameDescription className="text-xs">

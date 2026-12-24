@@ -1,6 +1,6 @@
 "use client"
 
-import { TriangleAlertIcon } from "lucide-react"
+import { ShieldAlert, TriangleAlertIcon } from "lucide-react"
 
 import { Badge } from "@/components/reui/badge"
 import {
@@ -10,6 +10,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { Separator } from "@/components/ui/separator"
 
 import type { QualityDetail } from "@/lib/quality-data"
@@ -24,17 +25,22 @@ export function QualityFailures({ detail }: { detail: QualityDetail }) {
   return (
     <Frame stacked spacing="sm" dense className="w-full">
       <FrameHeader>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <FrameTitle>超标清单</FrameTitle>
-          <FrameDescription className="hidden truncate sm:block">
-            {summary.failCells > 0
-              ? `${summary.failures.length} 个检测项共 ${summary.failCells} 处超出标准`
-              : summary.measured === 0
-                ? "还没有实测值，暂不能判定"
-                : summary.undecidedCells > 0
-                  ? `${summary.undecidedCells} 个实测值未判定，未发现超标`
-                  : "全部检测项都在标准范围内"}
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <ShieldAlert />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>超标清单</FrameTitle>
+            <FrameDescription className="hidden truncate sm:block">
+              {summary.failCells > 0
+                ? `${summary.failures.length} 个检测项共 ${summary.failCells} 处超出标准`
+                : summary.measured === 0
+                  ? "还没有实测值，暂不能判定"
+                  : summary.undecidedCells > 0
+                    ? `${summary.undecidedCells} 个实测值未判定，未发现超标`
+                    : "全部检测项都在标准范围内"}
+            </FrameDescription>
+          </div>
         </div>
       </FrameHeader>
 

@@ -30,7 +30,12 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl \
  && rm -rf /var/lib/apt/lists/*
 ENV PRISMA_CLI_BINARY_TARGETS=debian-openssl-3.0.x
+# CI 传真实 SHA：既让 /api/health.version 不再是 0.1.0，也让 SW 脚本字节随构建变化。
+ARG GIT_SHA=unknown
+ENV GIT_SHA=${GIT_SHA}
 COPY . .
+# SW 缓存名与脚本字节同时随 SHA 轮换，避免已安装 PWA 永远吃旧缓存。
+RUN sed -i "s/__BUILD_ID__/${GIT_SHA}/g" apps/web/public/service-worker.js
 # prisma generate 必须在 next build 之前：路由里 import 的就是生成出来的 client。
 RUN pnpm -F @pcn/contracts build \
  && pnpm -F @pcn/web exec prisma generate \
@@ -58,6 +63,9 @@ ENV HOSTNAME=0.0.0.0
 ENV TZ=Asia/Shanghai
 # ⛔ 绝对路径：相对路径会按构建期的 schema 位置解析，容器里指向不存在的目录。
 ENV DATABASE_URL="file:/app/apps/web/data/app.db"
+# /api/health 的 version 读 process.env.GIT_SHA，运行时必须可见。
+ARG GIT_SHA=unknown
+ENV GIT_SHA=${GIT_SHA}
 
 # standalone 自带裁剪过的 node_modules（含 Prisma 引擎的 .node）。
 # static / public 与 prisma CLI 闭包都由 scripts/prepare-standalone.mjs 拷进 standalone，

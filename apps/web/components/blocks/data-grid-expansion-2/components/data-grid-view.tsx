@@ -19,6 +19,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { useTable, type PaginationState } from "@tanstack/react-table"
 
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -52,7 +53,7 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react"
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardList, PlusIcon, SearchIcon, XIcon } from "lucide-react"
 
 import { createPlanColumns, createSummaryColumns, createTreasuryColumns } from "./columns"
 import { MobileMethodCards } from "./mobile-method-cards"
@@ -628,13 +629,18 @@ export function TreasuryGridView({
         <Frame dense variant="default" spacing="sm" className="w-full">
           <FrameHeader className="flex-row items-center justify-between gap-3">
             {/* 副标题取消后，把「共 N 项」并到标题旁，计数不丢。 */}
-            <div className="flex min-w-0 items-center gap-2">
-              <FrameTitle className="text-balance">
-                {isPlan ? "计划明细" : "采购方式构成"}
-              </FrameTitle>
-              <span className="text-muted-foreground text-xs tabular-nums">
-                共 {filteredRootLines.lines.length} 项
-              </span>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <IconTile size="sm" aria-hidden="true">
+                <ClipboardList />
+              </IconTile>
+              <div className="flex min-w-0 items-center gap-2">
+                <FrameTitle className="text-balance">
+                  {isPlan ? "计划明细" : "采购方式构成"}
+                </FrameTitle>
+                <span className="text-muted-foreground text-xs tabular-nums">
+                  共 {filteredRootLines.lines.length} 项
+                </span>
+              </div>
             </div>
 
             {summaryMode ? null : (

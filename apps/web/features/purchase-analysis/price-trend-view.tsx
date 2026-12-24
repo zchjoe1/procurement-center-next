@@ -13,10 +13,15 @@ import {
   YAxis,
 } from "recharts"
 import {
+  BarChart3,
+  ChartLine,
   ChartLineIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  CircleDollarSign,
+  Eye,
   EyeIcon,
+  Gauge,
   PlusIcon,
   SearchIcon,
   SlidersHorizontalIcon,
@@ -37,6 +42,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { Sparkline } from "@/components/blocks/solution-inventory-2/inventory-metrics-row"
 import { KpiCard } from "@/features/suppliers/kpi-card"
 import { Button } from "@/components/ui/button"
@@ -783,10 +789,17 @@ function MaterialDrillSheet({
 
                     <Frame dense spacing="sm" className="min-w-0">
                       <FrameHeader>
-                        <FrameTitle>近 12 月走势</FrameTitle>
-                        <FrameDescription className="text-xs">
-                          采购均价与采购量 · 缺月断点
-                        </FrameDescription>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <IconTile size="sm" aria-hidden="true">
+                            <ChartLine />
+                          </IconTile>
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <FrameTitle>近 12 月走势</FrameTitle>
+                            <FrameDescription className="text-xs">
+                              采购均价与采购量 · 缺月断点
+                            </FrameDescription>
+                          </div>
+                        </div>
                       </FrameHeader>
                       <FramePanel>
                         <ChartContainer
@@ -892,10 +905,17 @@ function MaterialDrillSheet({
 
                     <Frame dense spacing="sm" className="min-w-0">
                       <FrameHeader>
-                        <FrameTitle>采购成本</FrameTitle>
-                        <FrameDescription className="text-xs">
-                          近 12 月采购量、采购额与月均价区间
-                        </FrameDescription>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <IconTile size="sm" aria-hidden="true">
+                            <CircleDollarSign />
+                          </IconTile>
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <FrameTitle>采购成本</FrameTitle>
+                            <FrameDescription className="text-xs">
+                              近 12 月采购量、采购额与月均价区间
+                            </FrameDescription>
+                          </div>
+                        </div>
                       </FrameHeader>
                       <FramePanel>
                         <dl className="grid grid-cols-[7.5rem_1fr] items-center gap-x-4 gap-y-2.5 text-sm">
@@ -933,10 +953,17 @@ function MaterialDrillSheet({
 
                     <Frame dense spacing="sm" className="min-w-0">
                       <FrameHeader>
-                        <FrameTitle>近 5 年价格水位</FrameTitle>
-                        <FrameDescription className="text-xs">
-                          最新均价在近 5 年采购价中的位置
-                        </FrameDescription>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <IconTile size="sm" aria-hidden="true">
+                            <BarChart3 />
+                          </IconTile>
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <FrameTitle>近 5 年价格水位</FrameTitle>
+                            <FrameDescription className="text-xs">
+                              最新均价在近 5 年采购价中的位置
+                            </FrameDescription>
+                          </div>
+                        </div>
                       </FrameHeader>
                       <FramePanel>
                         {drill.pct == null ? (
@@ -1433,11 +1460,16 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
           <Frame>
             <FrameHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <FrameTitle>综合价格指数</FrameTitle>
-                  <FrameDescription>
-                    采购价格加权指数 · 基期 100（{data.prevYear} 年均价）
-                  </FrameDescription>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <IconTile size="sm" aria-hidden="true">
+                    <Gauge />
+                  </IconTile>
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <FrameTitle>综合价格指数</FrameTitle>
+                    <FrameDescription>
+                      采购价格加权指数 · 基期 100（{data.prevYear} 年均价）
+                    </FrameDescription>
+                  </div>
                 </div>
                 <div className="flex items-end gap-2">
                   <span className="text-3xl leading-none font-semibold tracking-tight tabular-nums">
@@ -1540,11 +1572,16 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
           <Frame className="h-full">
             <FrameHeader>
               <div className="flex items-start justify-between gap-2">
-                <div className="flex flex-col gap-1">
-                  <FrameTitle>品类价格指数</FrameTitle>
-                  <FrameDescription>
-                    基期 100 · 按本期指数排序
-                  </FrameDescription>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <IconTile size="sm" aria-hidden="true">
+                    <BarChart3 />
+                  </IconTile>
+                  <div className="flex flex-col gap-1">
+                    <FrameTitle>品类价格指数</FrameTitle>
+                    <FrameDescription>
+                      基期 100 · 按本期指数排序
+                    </FrameDescription>
+                  </div>
                 </div>
                 <Badge variant="secondary" radius="full">
                   {data.categoryCount} 类
@@ -1617,13 +1654,18 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
       <Frame>
         <FrameHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              <FrameTitle>重点材料盯盘</FrameTitle>
-              <FrameDescription>
-                {data.watch.custom
-                  ? `自选盯盘材料 ${data.watch.rows.length} 种 · 点行查看价格走势与成本分析`
-                  : `近期采购额 Top 8 主材 · 点行查看价格走势与成本分析`}
-              </FrameDescription>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <IconTile size="sm" aria-hidden="true">
+                <Eye />
+              </IconTile>
+              <div className="flex min-w-0 flex-col gap-1">
+                <FrameTitle>重点材料盯盘</FrameTitle>
+                <FrameDescription>
+                  {data.watch.custom
+                    ? `自选盯盘材料 ${data.watch.rows.length} 种 · 点行查看价格走势与成本分析`
+                    : `近期采购额 Top 8 主材 · 点行查看价格走势与成本分析`}
+                </FrameDescription>
+              </div>
             </div>
             <WatchSearch
               candidates={data.watch.candidates}

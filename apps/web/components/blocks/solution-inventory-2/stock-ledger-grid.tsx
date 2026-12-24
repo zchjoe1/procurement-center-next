@@ -16,12 +16,13 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import {
   useTable,
   type PaginationState,
   type SortingState,
 } from "@tanstack/react-table"
-import { LayoutGrid, List, UploadIcon } from "lucide-react"
+import { BookOpen, LayoutGrid, List, UploadIcon } from "lucide-react"
 
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/ui/button"
@@ -258,8 +259,13 @@ export function StockLedgerGrid({
       >
         <Frame className="w-full" dense spacing="sm">
           <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-px">
-              <FrameTitle>标准清单</FrameTitle>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <IconTile size="sm" aria-hidden="true">
+                <BookOpen />
+              </IconTile>
+              <div className="flex min-w-0 flex-col gap-px">
+                <FrameTitle>标准清单</FrameTitle>
+              </div>
             </div>
             {/* 视图切换固定在标题栏最右，同供应商页，列表/卡片两态位置不跳。 */}
             <ToggleGroup

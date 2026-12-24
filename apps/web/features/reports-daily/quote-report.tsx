@@ -50,6 +50,7 @@ import {
   Coins,
   DownloadIcon,
   Factory,
+  FileText,
   TrendingUp,
   XIcon,
 } from "lucide-react"
@@ -508,19 +509,24 @@ export function QuoteReport({
     >
       <Frame dense variant="default" spacing="default" className="@container/grid w-full">
         <FrameHeader className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex min-w-0 flex-col gap-px">
-            <FrameTitle>物料行情日报</FrameTitle>
-            <FrameDescription className="flex flex-wrap items-center gap-x-1.5 text-xs">
-              <span className="tabular-nums">{quoteDate || "尚未同步"}</span>
-              <span aria-hidden="true" className="text-muted-foreground/50">
-                <span aria-hidden="true" className="mx-1.5 inline-block size-1 shrink-0 rounded-full bg-muted-foreground/40" />
-              </span>
-              <span className="tabular-nums">{filtered.length} 个品种</span>
-              <span aria-hidden="true" className="text-muted-foreground/50">
-                <span aria-hidden="true" className="mx-1.5 inline-block size-1 shrink-0 rounded-full bg-muted-foreground/40" />
-              </span>
-              <span>红涨绿跌，现货记涨跌额、期货记涨跌幅</span>
-            </FrameDescription>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <IconTile size="sm" aria-hidden="true">
+              <FileText />
+            </IconTile>
+            <div className="flex min-w-0 flex-col gap-px">
+              <FrameTitle>物料行情日报</FrameTitle>
+              <FrameDescription className="flex flex-wrap items-center gap-x-1.5 text-xs">
+                <span className="tabular-nums">{quoteDate || "尚未同步"}</span>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  <span aria-hidden="true" className="mx-1.5 inline-block size-1 shrink-0 rounded-full bg-muted-foreground/40" />
+                </span>
+                <span className="tabular-nums">{filtered.length} 个品种</span>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  <span aria-hidden="true" className="mx-1.5 inline-block size-1 shrink-0 rounded-full bg-muted-foreground/40" />
+                </span>
+                <span>红涨绿跌，现货记涨跌额、期货记涨跌幅</span>
+              </FrameDescription>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <InputGroup className="min-w-0 flex-1 sm:w-[220px] sm:flex-none">

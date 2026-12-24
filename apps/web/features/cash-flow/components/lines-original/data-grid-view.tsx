@@ -17,6 +17,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 import { useTable, type PaginationState } from "@tanstack/react-table"
 import { cn } from "cn"
 
@@ -91,6 +92,7 @@ import {
 import { LineSheet, type LineSheetState } from "./line-sheet"
 import { MobileQualityBatchCards } from "./mobile-quality-batch-cards"
 import {
+  FlaskConical,
   RefreshCwIcon,
   SearchIcon,
   XIcon,
@@ -612,20 +614,25 @@ export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
           className="w-full [--frame-panel-footer-px-base:--spacing(4)] [--frame-panel-header-px-base:--spacing(4)] [--frame-panel-px-base:--spacing(4)]"
         >
           <FrameHeader className="flex-row items-center justify-between gap-3">
-            <div className="flex flex-col gap-px">
-              <FrameTitle className="text-balance">
-                检测系统
-              </FrameTitle>
-              <FrameDescription className="text-xs text-pretty">
-                <span className="inline-flex items-center gap-1.5">
-                  <span>{data ? remote.total : filteredRootLines.lines.length} 条可见行</span>
-                  <span
-                    className="size-1 shrink-0 rounded-full bg-gray-500"
-                    aria-hidden="true"
-                  />
-                  <span>检测记录</span>
-                </span>
-              </FrameDescription>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <IconTile size="sm" aria-hidden="true">
+                <FlaskConical />
+              </IconTile>
+              <div className="flex flex-col gap-px">
+                <FrameTitle className="text-balance">
+                  检测系统
+                </FrameTitle>
+                <FrameDescription className="text-xs text-pretty">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>{data ? remote.total : filteredRootLines.lines.length} 条可见行</span>
+                    <span
+                      className="size-1 shrink-0 rounded-full bg-gray-500"
+                      aria-hidden="true"
+                    />
+                    <span>检测记录</span>
+                  </span>
+                </FrameDescription>
+              </div>
             </div>
 
             <div className="flex min-w-0 items-center gap-3">

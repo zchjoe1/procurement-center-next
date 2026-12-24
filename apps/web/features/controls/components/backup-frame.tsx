@@ -11,6 +11,8 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
+import { DatabaseBackup } from "lucide-react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -123,11 +125,16 @@ export function BackupFrame() {
   return (
     <Frame spacing="sm" dense className="w-full">
       <FrameHeader className="flex-row items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <FrameTitle>数据备份</FrameTitle>
-          <FrameDescription className="text-sm">
-            每日一份 SQLite 一致快照（VACUUM INTO + 完整性校验），按保留天数滚动清理。
-          </FrameDescription>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconTile size="sm" aria-hidden="true">
+            <DatabaseBackup />
+          </IconTile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <FrameTitle>数据备份</FrameTitle>
+            <FrameDescription className="text-sm">
+              每日一份 SQLite 一致快照（VACUUM INTO + 完整性校验），按保留天数滚动清理。
+            </FrameDescription>
+          </div>
         </div>
         <Button
           type="button"

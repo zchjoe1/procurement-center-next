@@ -17,10 +17,11 @@ import { requireSession } from "@/lib/require-session"
  */
 
 const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads", "standards")
-const ALLOWED = /\.(pdf|jpe?g|png)$/i
+const ALLOWED = /\.(pdf|docx|jpe?g|png)$/i
 
 const MIME: Record<string, string> = {
   pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   png: "image/png",
