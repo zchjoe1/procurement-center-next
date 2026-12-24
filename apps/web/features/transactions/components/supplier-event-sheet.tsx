@@ -59,6 +59,8 @@ export type EventSheetProps = {
   canEditSupplier?: boolean
   /** 保存成功后把最新字段交给上层（刷新抽屉与表格）。 */
   onSupplierSaved?: (updated: SupplierSaved) => void
+  /** 删除成功后把 id 交给上层，从本地列表 state 移除该行。 */
+  onSupplierDeleted?: (id: string) => void
   /** Where focus goes once the sheet has closed. */
   finalFocus: () => HTMLElement | boolean
 }
@@ -73,6 +75,7 @@ function SupplierEventView({
   supplierEditing,
   onStartSupplierEdit,
   onSavedSupplier,
+  onDeletedSupplier,
   onCancelSupplier,
 }: {
   event: AuditEvent
@@ -84,6 +87,7 @@ function SupplierEventView({
   supplierEditing: boolean
   onStartSupplierEdit: () => void
   onSavedSupplier: (updated: SupplierSaved) => void
+  onDeletedSupplier: (id: string) => void
   onCancelSupplier: () => void
 }) {
   const inGrid = index >= 0
@@ -110,6 +114,7 @@ function SupplierEventView({
         throw new Error(data?.error || "删除供应商失败")
       }
       toast.success(`已删除供应商「${supplier.name}」`)
+      onDeletedSupplier(supplier.id)
       setDeleteOpen(false)
       onClose()
       router.refresh()
@@ -257,6 +262,7 @@ export function SupplierEventSheet({
   onOpenChange,
   canEditSupplier = false,
   onSupplierSaved,
+  onSupplierDeleted,
   finalFocus,
   index,
   total,
@@ -302,7 +308,7 @@ export function SupplierEventSheet({
         initialFocus={() => popupRef.current}
         finalFocus={finalFocus}
         onKeyDown={handleKeys}
-        className="left-auto flex flex-col gap-0 overflow-hidden rounded-xl p-0 outline-none data-[side=right]:top-[calc(1rem+env(safe-area-inset-top))] data-[side=right]:bottom-[calc(1rem+env(safe-area-inset-bottom))] data-[side=right]:right-[calc(1rem+env(safe-area-inset-right))] data-[side=right]:!h-[calc(100vh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] data-[side=right]:w-[min(36rem,calc(100vw-2rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] data-[side=right]:sm:max-w-none"
+        className="left-auto flex flex-col gap-0 overflow-hidden rounded-xl p-0 outline-none data-[side=right]:top-[calc(1rem+env(safe-area-inset-top))] data-[side=right]:bottom-[calc(1rem+var(--sheet-safe-bottom))] data-[side=right]:right-[calc(1rem+env(safe-area-inset-right))] data-[side=right]:!h-auto data-[side=right]:w-[min(36rem,calc(100vw-2rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] data-[side=right]:sm:max-w-none"
       >
         {event ? (
           <SupplierEventView
@@ -318,6 +324,7 @@ export function SupplierEventSheet({
               setEditingSupplierId(null)
               onSupplierSaved?.(updated)
             }}
+            onDeletedSupplier={(id) => onSupplierDeleted?.(id)}
             onCancelSupplier={() => setEditingSupplierId(null)}
           />
         ) : (

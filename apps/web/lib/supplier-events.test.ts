@@ -2,7 +2,11 @@
 import { describe, expect, it } from "vitest"
 
 import type { SupplierRecord } from "@/lib/supplier-data"
-import { slimSupplierEvents, supplierToEvent } from "./supplier-events"
+import {
+  slimSupplierEvents,
+  supplierToEvent,
+  withoutSupplierEvent,
+} from "./supplier-events"
 
 const row: SupplierRecord = {
   id: "12",
@@ -59,5 +63,18 @@ describe("slimSupplierEvents（性能审计 A2）", () => {
   it("无 supplier 的台账事件原样返回", () => {
     const events = [{ id: "TXN-1" } as never]
     expect(slimSupplierEvents(events)).toEqual(events)
+  })
+})
+
+describe("withoutSupplierEvent（删除供应商后从本地列表移除）", () => {
+  it("按 supplier.id 过滤，而不是把 supplier.id 当 event.id", () => {
+    const event = supplierToEvent(row)
+    const other = supplierToEvent({ ...row, id: "13", name: "另一家" })
+    expect(event.id).toBe("SUP-12")
+
+    expect(withoutSupplierEvent([event, other, { id: "TXN-1" } as never], "12")).toEqual([
+      other,
+      { id: "TXN-1" },
+    ])
   })
 })

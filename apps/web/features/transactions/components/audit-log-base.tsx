@@ -70,6 +70,7 @@ import type { SupplierSaved } from "./data-types"
 import type { EventSheetProps } from "./supplier-event-sheet"
 import { SUPPLIER_VIEWS } from "./supplier-filters"
 import { supplierSummaryOf } from "./supplier-summary"
+import { withoutSupplierEvent } from "@/lib/supplier-events"
 
 /** The simulated round trip a range, view or filter change waits on. */
 const APPLY_DELAY_MS = 400
@@ -178,6 +179,21 @@ export function AuditLogBase({
     },
     [applySupplierSave, onSupplierSaved]
   )
+
+  // 供应商删除成功：从本地 events 移除该行，并清掉它的勾选状态
+  // （块把 events 存在本地 state 里，router.refresh() 只刷 RSC 的 KPI/覆盖率）。
+  // event.id 是 `SUP-<supplierId>`，必须按 event.supplier.id 比，不能用 supplier.id 比 event.id。
+  const handleSupplierDeleted = useCallback((id: string) => {
+    setEvents((current) => withoutSupplierEvent(current, id))
+    setRowSelection((current) => {
+      const eventId = `SUP-${id}`
+      if (!current[id] && !current[eventId]) return current
+      const next = { ...current }
+      delete next[id]
+      delete next[eventId]
+      return next
+    })
+  }, [])
   const [views, setViews] = useState<SavedView[]>(
     supplierView ? SUPPLIER_VIEWS : BUILT_IN_VIEWS
   )
@@ -787,6 +803,7 @@ export function AuditLogBase({
                   supplierView={supplierView}
                   canEditSupplier={canEditSupplier}
                   onSupplierSaved={handleSupplierSaved}
+                  onSupplierDeleted={handleSupplierDeleted}
                   SheetComponent={SheetComponent}
                   onNewEntry={handleNewEntry}
                   onEditEntry={handleEditEntry}
