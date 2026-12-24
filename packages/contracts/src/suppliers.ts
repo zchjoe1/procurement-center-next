@@ -9,7 +9,7 @@ import { z } from "zod"
  * 口径（2026-12-07 主管拍板）：
  * - category 存库值：A / B / C / 空串（空串 = 未分级，不能写 null 或「未分级」）
  * - status 存库值：已定点 / 非定点；`designated` 由 status 推导，服务端同写
- * - 第一批只允许这 5 个字段，名称/电话/rating/lead_time 放第二批
+ * - 第一批开放 5 个字段 + 电话（2026-12-24 补）；名称/rating/lead_time 仍属第二批
  */
 
 export const SUPPLIER_CATEGORIES = ["", "A", "B", "C"] as const
@@ -22,6 +22,7 @@ export const supplierUpdateSchema = z.object({
   category: z.enum(SUPPLIER_CATEGORIES),
   status: z.enum(SUPPLIER_STATUSES),
   contact: z.string().trim().max(40, "联系人最多 40 字"),
+  phone: z.string().trim().max(40, "电话最多 40 字"),
   address: z.string().trim().max(200, "地址最多 200 字"),
   materials: z.string().trim().max(200, "供货物资最多 200 字"),
   /** 乐观锁：客户端读到的版本号，不匹配时服务端返回 409。 */

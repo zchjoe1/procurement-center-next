@@ -38,37 +38,27 @@ function StandardCell({ row }: { row: LedgerRow }) {
           aria-hidden="true"
         />
       </div>
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-foreground truncate text-sm font-medium">
-          {row.name}
-        </span>
-        <span className="text-muted-foreground inline-flex min-w-0 items-center gap-1.5 truncate text-xs">
-          <span className="truncate font-mono">{row.sku}</span>
-        </span>
-      </div>
+      <span className="text-foreground truncate text-sm font-medium">
+        {row.name}
+      </span>
     </div>
   )
 }
 
 function CategoryCell({ row }: { row: LedgerRow }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="text-foreground inline-flex min-w-0 items-center gap-1.5 truncate text-sm">
-        <IconPlaceholder
-          lucide="LayersIcon"
-          tabler="IconLayers"
-          hugeicons="Layers01Icon"
-          phosphor="LayersIcon"
-          remixicon="RiStackLine"
-          className="text-muted-foreground size-3.5 shrink-0"
-          aria-hidden="true"
-        />
-        <span className="truncate">{row.category}</span>
-      </span>
-      <span className="text-muted-foreground truncate text-xs">
-        {row.subcategory}
-      </span>
-    </div>
+    <span className="text-foreground inline-flex min-w-0 items-center gap-1.5 truncate text-sm">
+      <IconPlaceholder
+        lucide="LayersIcon"
+        tabler="IconLayers"
+        hugeicons="Layers01Icon"
+        phosphor="LayersIcon"
+        remixicon="RiStackLine"
+        className="text-muted-foreground size-3.5 shrink-0"
+        aria-hidden="true"
+      />
+      <span className="truncate">{row.category}</span>
+    </span>
   )
 }
 
@@ -76,18 +66,20 @@ function TextCell({
   value,
   muted,
   truncate,
+  mono,
 }: {
   value: string
   muted?: boolean
   /** 长文本才需要 block+truncate；短值（日期）用 inline，否则列内边距会把它挤掉。 */
   truncate?: boolean
+  mono?: boolean
 }) {
   return (
     <span
       className={
         (muted ? "text-muted-foreground " : "text-foreground ") +
         (truncate ? "block w-full truncate " : "whitespace-nowrap ") +
-        "text-sm"
+        (mono ? "font-mono text-xs " : "text-sm")
       }
       title={value}
     >
@@ -200,25 +192,39 @@ export function createLedgerColumns({
     {
       accessorFn: (row) => row.name,
       id: "standard",
-      header: ({ column }) => (
-        <DataGridColumnHeader title="材料 / 标准编号" column={column} />
-      ),
+      header: ({ column }) => <DataGridColumnHeader title="材料" column={column} />,
       cell: ({ row }) => <StandardCell row={row.original} />,
-      // 材料名最长 12 字、标准号最长 17 字符（Q/DGS B 528-2025），
-      // 这列优先保宽度；宽屏余量仍由 autoSize 吸收。
-      minSize: 200,
+      // 材料名最长 12 字，宽屏余量由 autoSize 吸收。
+      minSize: 120,
       enableSorting: true,
       enableHiding: false,
       meta: { autoSize: true },
     },
     {
+      accessorFn: (row) => row.sku,
+      id: "standardNo",
+      header: ({ column }) => (
+        <DataGridColumnHeader title="标准编号" column={column} />
+      ),
+      cell: ({ row }) => <TextCell value={row.original.sku} mono />,
+      // 标准号最长 17 字符（Q/DGS B 528-2025）。
+      size: 160,
+      enableSorting: true,
+    },
+    {
       accessorFn: (row) => row.category,
       id: "category",
-      header: ({ column }) => (
-        <DataGridColumnHeader title="分类 / 类别" column={column} />
-      ),
+      header: ({ column }) => <DataGridColumnHeader title="分类" column={column} />,
       cell: ({ row }) => <CategoryCell row={row.original} />,
       size: 82,
+      enableSorting: true,
+    },
+    {
+      accessorFn: (row) => row.subcategory,
+      id: "subcategory",
+      header: ({ column }) => <DataGridColumnHeader title="类别" column={column} />,
+      cell: ({ row }) => <TextCell value={row.original.subcategory} />,
+      size: 92,
       enableSorting: true,
     },
     {

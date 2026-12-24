@@ -80,8 +80,8 @@ export function SupplierCard({
               <Badge
                 variant={
                   event.outcome === "success"
-                    ? "success-outline"
-                    : "warning-outline"
+                    ? "success-light"
+                    : "warning-light"
                 }
               >
                 {supplier.designated || "—"}
@@ -187,8 +187,8 @@ export function SupplierCompactList({
               <Badge
                 variant={
                   event.outcome === "success"
-                    ? "success-outline"
-                    : "warning-outline"
+                    ? "success-light"
+                    : "warning-light"
                 }
               >
                 {supplier.designated || "—"}

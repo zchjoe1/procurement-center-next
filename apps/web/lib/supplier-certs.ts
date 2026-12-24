@@ -141,3 +141,14 @@ export async function getSupplierCerts(): Promise<SupplierCertData> {
     suppliers: supplierIds.length,
   }
 }
+
+/**
+ * 资质上传的供应商下拉选项：取全量供应商（含尚无证件的新供应商），
+ * 与 `/ledger/suppliers` 名称升序口径一致。
+ */
+export async function getSupplierOptions(): Promise<{ id: string; name: string }[]> {
+  const rows = await prisma.supplier.findMany({ select: { id: true, name: true } })
+  return rows
+    .map((row) => ({ id: String(row.id), name: row.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"))
+}

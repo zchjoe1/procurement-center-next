@@ -197,6 +197,7 @@ export type SupplierSaved = {
   status: string
   designated: string
   contact: string
+  phone: string
   address: string
   materials: string
   version: number
