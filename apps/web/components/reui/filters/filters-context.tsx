@@ -279,6 +279,8 @@ export interface FilterRenderContextValue<V = unknown, O = unknown> {
   renderValue?: (context: FilterValueDisplayContext<V, O>) => React.ReactNode
   renderChip?: (rule: FilterRule<V>) => React.ReactNode
   renderEmpty?: (context: FilterEmptyStateContext) => React.ReactNode
+  /** Hide the field name and operator text on small screens, keeping the value. */
+  compactChips?: boolean
 }
 
 const FilterRenderContext = React.createContext<FilterRenderContextValue>({})

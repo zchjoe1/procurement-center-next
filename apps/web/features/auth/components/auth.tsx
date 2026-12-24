@@ -57,7 +57,7 @@ export function Auth() {
             variant="link"
             className="h-auto p-0 font-medium"
             nativeButton={false}
-            render={<a href="#" />}
+            render={<a href="/sign-up" />}
           >
             立即注册
           </Button>

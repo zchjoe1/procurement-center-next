@@ -843,8 +843,6 @@ export function Chart({
             <Fact>{`${openName}进行中`}</Fact>
             <DotSeparator />
             <Fact>吨</Fact>
-            <DotSeparator />
-            <Fact className="tabular-nums">{`截至 ${formatStamp(at)}`}</Fact>
           </span>
         </FrameFooter>
       </Frame>

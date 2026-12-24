@@ -10,7 +10,6 @@
 import { useMemo, useState } from "react"
 import {
   Frame,
-  FrameFooter,
   FrameHeader,
   FramePanel,
   FrameTitle,
@@ -33,7 +32,6 @@ import {
 } from "./data"
 import {
   formatChange,
-  formatFullDay,
   formatHeadline,
   formatMonth,
   formatSpan,
@@ -55,7 +53,6 @@ import {
 import {
   AverageKey,
   CAP_BOX,
-  DotSeparator,
   Fact,
   MetricDot,
   PreviousKey,
@@ -255,10 +252,6 @@ export function Chart({
   const spanLabel = data
     ? `${labelByDay.get(firstDay) ?? formatMonth(firstDay)} 至 ${labelByDay.get(lastDay) ?? formatMonth(lastDay)}`
     : formatSpan(firstDay, lastDay)
-  const lastLabel = data
-    ? (labelByDay.get(lastDay) ?? "")
-    : formatFullDay(REFERENCE_DAY)
-
   const patchView = (patch: Partial<ViewState>) =>
     setView((current) => ({ ...current, ...patch }))
 
@@ -395,18 +388,6 @@ export function Chart({
         />
       </FramePanel>
 
-      <FrameFooter className="text-muted-foreground flex-row flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <Fact>正式环境</Fact>
-          <DotSeparator />
-          <Fact>UTC</Fact>
-        </span>
-        <span className="flex min-w-0 items-center gap-1.5">
-          <Fact className="tabular-nums">截至 {lastLabel}</Fact>
-          <DotSeparator />
-          <Fact>{data ? "数据源：NC 发票明细" : "2 分钟前同步"}</Fact>
-        </span>
-      </FrameFooter>
     </Frame>
   )
 }

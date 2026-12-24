@@ -249,6 +249,8 @@ export interface FiltersProps<V = unknown, O = unknown> {
    * builder with no rows is a footer floating in blank space. `null` for none.
    */
   renderEmpty?: (context: FilterEmptyStateContext) => React.ReactNode
+  /** Hide chip field/operator wording on small screens, leaving only the value. */
+  compactChips?: boolean
 
   className?: string
   children?: React.ReactNode
@@ -280,6 +282,7 @@ export function Filters<V = unknown, O = unknown>({
   renderValue,
   renderChip,
   renderEmpty,
+  compactChips = false,
   className,
   children,
 }: FiltersProps<V, O>) {
@@ -939,8 +942,8 @@ export function Filters<V = unknown, O = unknown>({
   )
 
   const renderContext = React.useMemo(
-    () => ({ renderValue, renderChip, renderEmpty }),
-    [renderValue, renderChip, renderEmpty]
+    () => ({ renderValue, renderChip, renderEmpty, compactChips }),
+    [renderValue, renderChip, renderEmpty, compactChips]
   )
 
   return (

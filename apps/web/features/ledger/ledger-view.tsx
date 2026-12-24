@@ -575,6 +575,7 @@ export function LedgerView({
                   showRecords: "按以下条件筛选",
                 }}
                 operatorLabels={{ is: "等于", is_not: "不等于" }}
+                compactChips
               />
 
               {search ? (

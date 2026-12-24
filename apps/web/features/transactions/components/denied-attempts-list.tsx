@@ -187,9 +187,9 @@ export function DeniedAttemptsList({
           <FrameTitle>待完善档案</FrameTitle>
           <FrameDescription className="text-xs">
             {scoped
-              ? "Selected window only"
+              ? "仅当前时间窗"
               : oldest
-                ? `Newest first, oldest ${formatAgo(oldest.at)}`
+                ? `最新在前，最早 ${formatAgo(oldest.at)}`
                 : "未审核，最新在前"}
           </FrameDescription>
         </div>

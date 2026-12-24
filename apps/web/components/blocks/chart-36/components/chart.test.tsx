@@ -72,7 +72,7 @@ describe("chart-36 库存趋势数据接入", () => {
     // 年份与快照日口径跟随 payload，而不是 demo 的 AS_OF（11月27日）。
     expect(html).toContain("2026年")
     // Intl 的 zh-CN 输出随 Node ICU 版本变化（浏览器 12月1日 / 精简 ICU 12/1）。
-    expect(html).toMatch(/截至 (12月1日|12\/1)/)
+    expect(html).not.toMatch(/截至 (12月1日|12\/1)/)
     // 副标题与图注按默认 30 天真窗口描述，不再说「按月」。
     expect(html).toContain("近30天，19 个真实快照日")
     expect(html).toContain("近30天对比原材料与产品库存（19 个真实快照日）")
@@ -98,7 +98,7 @@ describe("chart-36 库存趋势数据接入", () => {
 
     expect(html).toContain("11月覆盖率")
     expect(html).toContain("81.0%")
-    expect(html).toMatch(/截至 (11月27日|11\/27)/)
+    expect(html).not.toMatch(/截至 (11月27日|11\/27)/)
     expect(html).toContain("11月进行中")
     // demo 路径逐字不变：工具栏仍是按月/按季，不露真数据的 7天/30天。
     expect(html).toContain("按月")
