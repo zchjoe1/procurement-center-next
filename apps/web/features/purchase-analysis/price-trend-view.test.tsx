@@ -145,7 +145,7 @@ describe("价格趋势视图", () => {
     // 手机端 7 列撑开后外层容器才能横滑；只 w-full 会把右 4 列裁掉。
     const watchTable = screen.getByText("最新价 元/吨").closest("table")
     expect(watchTable?.className).toContain("min-w-[640px]")
-    expect(screen.getByText("左右滑动查看全部列")).toBeInTheDocument()
+    expect(screen.queryByText("左右滑动查看全部列")).not.toBeInTheDocument()
     // 盯盘表两行都在；没有「下钻中」这类常驻选中态
     expect(screen.getByText("盘条H08A")).toBeInTheDocument()
     expect(screen.getByText("金属铬")).toBeInTheDocument()
@@ -154,13 +154,9 @@ describe("价格趋势视图", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     // 卡头搜索框对所有登录用户可见
     expect(screen.getByLabelText("查询材料")).toBeInTheDocument()
-    // 数据截至月露出 + 「当前价」改「最新价」
+    // 「当前价」改「最新价」
     expect(screen.getByText("最新价 元/吨")).toBeInTheDocument()
-    expect(screen.getAllByText(/数据截至 2026 年 8 月/).length).toBeGreaterThan(0)
-    // 品类指数条带基期 100 刻度 + 口径说明（避免 100.0 被画成垫底）
-    expect(
-      screen.getByText("竖线 = 基期 100（上年加权均价）· 高于 100 为价格高于上年")
-    ).toBeInTheDocument()
+    // 品类指数条带基期 100 刻度（避免 100.0 被画成垫底）
     expect(
       document.querySelectorAll('[data-slot="category-base-tick"]').length
     ).toBe(2)
@@ -551,7 +547,7 @@ describe("价格趋势视图", () => {
     expect(low.className).toContain("bg-success")
     // 样本不足：不画进度条，只显示「—」
     expect(screen.queryByLabelText("无值料 历史分位")).not.toBeInTheDocument()
-    expect(screen.getByText(/≥80% 高位 · ≤20% 低位/)).toBeInTheDocument()
+    expect(screen.queryByText(/≥80% 高位 · ≤20% 低位/)).not.toBeInTheDocument()
   })
 
   it("抽屉历史分位徽章随分档换色：高位警告、低位绿", async () => {

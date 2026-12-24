@@ -5,13 +5,12 @@ import { Badge } from "@/components/reui/badge"
 import { Rating } from "@/components/reui/rating"
 import { cn } from "cn"
 
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 
 import {
-  ECOMMERCE_LINK_CLASS_NAME,
-  PRODUCT,
-  REVIEWS,
-  TOPICS,
+  WEEKLY_PRODUCT,
+  WEEKLY_REVIEWS,
+  WEEKLY_TOPICS,
   type Product,
   type Review,
   type SentimentTopic,
@@ -19,9 +18,9 @@ import {
 import { ReviewTile } from "./review-tile"
 
 export function Reviews({
-  product = PRODUCT,
-  topics = TOPICS,
-  reviews = REVIEWS,
+  product = WEEKLY_PRODUCT,
+  topics = WEEKLY_TOPICS,
+  reviews = WEEKLY_REVIEWS,
 }: {
   product?: Product
   topics?: SentimentTopic[]
@@ -55,16 +54,12 @@ export function Reviews({
               aria-hidden="true"
               className="bg-muted-foreground/40 size-1 shrink-0 rounded-full"
             />
-            <a
-              href={product.allReviewsHref}
-              aria-label={`查看 ${product.reviewCount} 项材料的全部行情`}
-              className={cn("text-muted-foreground", ECOMMERCE_LINK_CLASS_NAME)}
-            >
+            <span className="text-muted-foreground">
               <span className="text-foreground font-medium tabular-nums">
                 {product.reviewCount}
               </span>{" "}
               项材料
-            </a>
+            </span>
           </div>
         </div>
         <Button type="button" variant="outline" size="sm" className="shrink-0">
@@ -119,16 +114,6 @@ export function Reviews({
         ))}
       </div>
 
-      {/* Footer CTA */}
-      <div className="mt-10 flex flex-wrap items-center justify-center gap-4 md:mt-12">
-        <a
-          href={product.allReviewsHref}
-          aria-label={`查看全部 ${product.reviewCount} 项材料`}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          查看全部 {product.reviewCount} 项材料
-        </a>
-      </div>
     </section>
   )
 }

@@ -1531,10 +1531,6 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
                   />
                   {data.prevYear} 年同期
                 </span>
-                <span className="ml-auto">
-                  按{granLabel}采购额加权 · 样本 {data.sampleCount} 种材料 · 数据截至{" "}
-                  {fmtYmCn(data.anchorYm)}
-                </span>
               </div>
             </FrameFooter>
           </Frame>
@@ -1594,9 +1590,6 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
                       </div>
                     ))}
                   </div>
-                  <p className="text-muted-foreground text-[11px] leading-relaxed">
-                    竖线 = 基期 100（上年加权均价）· 高于 100 为价格高于上年
-                  </p>
                 </>
               )}
             </FramePanel>
@@ -1652,11 +1645,8 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
             />
           ) : (
             <>
-          {/* 手机端行最小宽度由内容撑开（7 列约 657px），外层 Table 容器才能
+          {/* Table 行最小宽度由内容撑开（7 列约 657px），外层 Table 容器才能
               真正横向滚动；只写 w-full 会把 thead 裁在 panel 里且 scrollLeft 无效。 */}
-          <p className="text-muted-foreground px-4 pt-2 text-xs sm:hidden">
-            左右滑动查看全部列
-          </p>
           <Table className="min-w-[640px]">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -1743,28 +1733,21 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
             </>
           )}
         </FramePanel>
-        <FrameFooter>
-          <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span>
-              历史分位 = 最新价在近 5 年采购价中的位置 · ≥80% 高位 · ≤20% 低位
-            </span>
-            <span className="flex items-center gap-2">
-              数据截至 {fmtYmCn(data.anchorYm)} · 共 {data.watch.rows.length}{" "}
-              种盯盘材料
-              {data.watch.custom && isAdmin ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  disabled={busy != null}
-                  onClick={() => void resetWatch()}
-                >
-                  恢复默认清单
-                </Button>
-              ) : null}
-            </span>
-          </div>
-        </FrameFooter>
+        {data.watch.custom && isAdmin ? (
+          <FrameFooter>
+            <div className="text-muted-foreground flex flex-wrap items-center justify-end gap-2 text-xs">
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={busy != null}
+                onClick={() => void resetWatch()}
+              >
+                恢复默认清单
+              </Button>
+            </div>
+          </FrameFooter>
+        ) : null}
       </Frame>
 
       <MaterialDrillSheet

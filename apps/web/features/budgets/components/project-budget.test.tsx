@@ -456,9 +456,9 @@ describe("Line CRUD", () => {
     const submit = within(sheet).getByRole("button", { name: "Add Line" })
 
     await user.click(submit)
-    expect(within(sheet).getByText("Name the line.")).toBeInTheDocument()
+    expect(within(sheet).getByText("请填写明细名称。")).toBeInTheDocument()
     expect(
-      within(sheet).getByText("Add hours, licenses or a fixed fee.")
+      within(sheet).getByText("请填写工时、数量或固定费用。")
     ).toBeInTheDocument()
     expect(name).toHaveAttribute("aria-invalid", "true")
     expect(name).toHaveFocus()
@@ -472,7 +472,7 @@ describe("Line CRUD", () => {
     }
     expect(
       within(sheet)
-        .getByText("Add hours, licenses or a fixed fee.")
+        .getByText("请填写工时、数量或固定费用。")
         .closest('[data-slot="field"]')
     ).toHaveAttribute("data-invalid", "true")
     expect(tilesOf()[0]).toContain("现存量: 9,263 吨")
@@ -481,14 +481,14 @@ describe("Line CRUD", () => {
     await user.type(within(sheet).getByLabelText("Hours"), "40")
     // Hours clears "add a part", and asks for its rate at once.
     expect(
-      within(sheet).queryByText("Add hours, licenses or a fixed fee.")
+      within(sheet).queryByText("请填写工时、数量或固定费用。")
     ).toBeNull()
     expect(
-      within(sheet).getByText("Enter the hourly rate.")
+      within(sheet).getByText("请填写工时单价。")
     ).toBeInTheDocument()
     await user.type(within(sheet).getByLabelText("Rate"), "150")
-    expect(within(sheet).queryByText("Enter the hourly rate.")).toBeNull()
-    expect(within(sheet).queryByText("Name the line.")).toBeNull()
+    expect(within(sheet).queryByText("请填写工时单价。")).toBeNull()
+    expect(within(sheet).queryByText("请填写明细名称。")).toBeNull()
     expect(within(sheet).getByText("$6,000")).toBeInTheDocument()
     await user.click(submit)
 
@@ -630,13 +630,13 @@ describe("Form refusals", () => {
     await user.click(submit)
 
     expect(
-      within(sheet).getByText("Keep the name under 40 characters.")
+      within(sheet).getByText("名称请控制在 40 字以内。")
     ).toBeInTheDocument()
     expect(
-      within(sheet).getByText("Pick who does the work.")
+      within(sheet).getByText("请选择经办人。")
     ).toBeInTheDocument()
     expect(
-      within(sheet).getByText("Enter the hourly rate.")
+      within(sheet).getByText("请填写工时单价。")
     ).toBeInTheDocument()
     const owner = within(sheet).getByRole("combobox", { name: "Owner" })
     expectRefused(name)
@@ -652,14 +652,14 @@ describe("Form refusals", () => {
     await user.clear(name)
     await user.type(name, "Payout retries")
     expect(
-      within(sheet).queryByText("Keep the name under 40 characters.")
+      within(sheet).queryByText("名称请控制在 40 字以内。")
     ).toBeNull()
     await user.click(submit)
     expect(owner).toHaveFocus()
 
     await user.click(owner)
     await user.click(await screen.findByRole("option", { name: /Priya Shah/ }))
-    expect(within(sheet).queryByText("Pick who does the work.")).toBeNull()
+    expect(within(sheet).queryByText("请选择经办人。")).toBeNull()
     await user.click(submit)
     expect(within(sheet).getByLabelText("Rate")).toHaveFocus()
 
@@ -690,7 +690,7 @@ describe("Form refusals", () => {
 
     // Typed past the bound, the figure stays as typed and is refused.
     expect(hours).toHaveValue("12,000")
-    expect(within(sheet).getByText("Enter 9,999 or fewer.")).toBeInTheDocument()
+    expect(within(sheet).getByText("请输入不超过 9,999 的数。")).toBeInTheDocument()
     expect(groupOf(hours)).toHaveAttribute("aria-invalid", "true")
     expect(hours.closest('[data-slot="field"]')).toHaveAttribute(
       "data-invalid",
@@ -701,7 +701,7 @@ describe("Form refusals", () => {
 
     await user.clear(hours)
     await user.type(hours, "40")
-    expect(within(sheet).queryByText("Enter 9,999 or fewer.")).toBeNull()
+    expect(within(sheet).queryByText("请输入不超过 9,999 的数。")).toBeNull()
   })
 
   it("keeps a line's end on or after its start", () => {
@@ -717,7 +717,7 @@ describe("Form refusals", () => {
     expect(result.error?.issues).toEqual([
       expect.objectContaining({
         path: ["end"],
-        message: "End on or after the start.",
+        message: "结束日期不能早于开始日期。",
       }),
     ])
   })
@@ -746,10 +746,10 @@ describe("Form refusals", () => {
 
     expect(hours).toHaveValue("12,000")
     expect(
-      within(popover).getByText("Enter 9,999 or fewer.")
+      within(popover).getByText("请输入不超过 9,999 的数。")
     ).toBeInTheDocument()
     expect(
-      within(popover).getByText("Keep the reason under 80 characters.")
+      within(popover).getByText("原因请控制在 80 字以内。")
     ).toBeInTheDocument()
     expect(groupOf(hours)).toHaveAttribute("aria-invalid", "true")
     expectRefused(reason)
@@ -765,9 +765,9 @@ describe("Form refusals", () => {
     await user.type(hours, "80")
     await user.clear(reason)
     await user.type(reason, "Two more export formats")
-    expect(within(popover).queryByText("Enter 9,999 or fewer.")).toBeNull()
+    expect(within(popover).queryByText("请输入不超过 9,999 的数。")).toBeNull()
     expect(
-      within(popover).queryByText("Keep the reason under 80 characters.")
+      within(popover).queryByText("原因请控制在 80 字以内。")
     ).toBeNull()
     await user.click(apply)
 
@@ -790,7 +790,7 @@ describe("Form refusals", () => {
     await user.click(save)
 
     expect(
-      within(sheet).getByText("Change what is left first.")
+      within(sheet).getByText("请先修改剩余量。")
     ).toBeInTheDocument()
     expect(groupOf(hours)).toHaveAttribute("aria-invalid", "true")
     await waitFor(() => expect(hours).toHaveFocus())
@@ -798,7 +798,7 @@ describe("Form refusals", () => {
 
     await user.clear(hours)
     await user.type(hours, "70")
-    expect(within(sheet).queryByText("Change what is left first.")).toBeNull()
+    expect(within(sheet).queryByText("请先修改剩余量。")).toBeNull()
     expect(groupOf(hours)).not.toHaveAttribute("aria-invalid", "true")
     await user.click(save)
 
@@ -821,7 +821,7 @@ describe("Form refusals", () => {
 
     await user.click(save)
     expect(
-      within(sheet).getByText("Say why, it goes in the change log.")
+      within(sheet).getByText("请填写变更原因，将记入变更日志。")
     ).toBeInTheDocument()
     expectRefused(note)
     expect(note).toHaveFocus()
@@ -831,17 +831,17 @@ describe("Form refusals", () => {
     // to Hold brings it again.
     await user.click(within(sheet).getByRole("button", { name: "Adjust" }))
     expect(
-      within(sheet).queryByText("Say why, it goes in the change log.")
+      within(sheet).queryByText("请填写变更原因，将记入变更日志。")
     ).toBeNull()
     await user.click(within(sheet).getByRole("button", { name: "Hold" }))
     expect(
-      within(sheet).getByText("Say why, it goes in the change log.")
+      within(sheet).getByText("请填写变更原因，将记入变更日志。")
     ).toBeInTheDocument()
 
     await user.click(note)
     await user.paste("x".repeat(241))
     expect(
-      within(sheet).getByText("Keep the note under 240 characters.")
+      within(sheet).getByText("备注请控制在 240 字以内。")
     ).toBeInTheDocument()
     await user.click(save)
     expect(note).toHaveFocus()
@@ -850,7 +850,7 @@ describe("Form refusals", () => {
     await user.clear(note)
     await user.type(note, "Fit the remaining work in the plan.")
     expect(
-      within(sheet).queryByText("Keep the note under 240 characters.")
+      within(sheet).queryByText("备注请控制在 240 字以内。")
     ).toBeNull()
     await user.click(save)
 
@@ -873,7 +873,7 @@ describe("Form refusals", () => {
     expect(result.error?.issues).toEqual([
       expect.objectContaining({
         path: ["decision"],
-        message: "Contingency has $3,000 left, short of $4,800.",
+        message: "预备费剩余 $3,000，不足以覆盖 $4,800。",
       }),
     ])
   })

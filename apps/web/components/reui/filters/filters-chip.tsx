@@ -981,7 +981,10 @@ function FilterChipImpl<V, O>({ rule, index }: FilterChipProps<V>) {
         /* Dropped while the path is collapsed: the ellipsis inside carries the
            same sentence as a tooltip, and the two would stack. */
         title={pathCollapsed ? undefined : pathText}
-        className="cursor-default gap-1.5 bg-background dark:bg-input/30"
+        className={cn(
+          "cursor-default gap-1.5 bg-background dark:bg-input/30",
+          render.compactChips && "hidden sm:flex"
+        )}
       >
         {field.icon}
         {/* Zero gap INSIDE the path, so the separator's own margin is the only
@@ -1000,7 +1003,8 @@ function FilterChipImpl<V, O>({ rule, index }: FilterChipProps<V>) {
               /* The operator is connective tissue between the field and the
                  value, so it reads quieter than either - unless it is still
                  the prompt "Select condition", the one thing to act on. */
-              incomplete ? "text-foreground" : "text-muted-foreground"
+              incomplete ? "text-foreground" : "text-muted-foreground",
+              render.compactChips && "hidden sm:flex"
             )}
             onPointerDown={() => focusSegment("operator")}
           >
@@ -1029,7 +1033,8 @@ function FilterChipImpl<V, O>({ rule, index }: FilterChipProps<V>) {
               title={valueFullText === valueText ? undefined : valueFullText}
               className={cn(
                 "cursor-default bg-background hover:bg-accent dark:bg-input/30",
-                valueEmpty && "text-muted-foreground"
+                valueEmpty && "text-muted-foreground",
+                render.compactChips && "max-sm:rounded-l-md! max-sm:border-l!"
               )}
               onPointerDown={() => focusSegment("value")}
             >

@@ -38,25 +38,25 @@ export const AMOUNT_MAX = {
 const count = (max: number) =>
   z
     .number()
-    .min(0, "Enter 0 or more.")
-    .max(max, `Enter ${max.toLocaleString("en-US")} or fewer.`)
+    .min(0, "请输入 0 或更大的数。")
+    .max(max, `请输入不超过 ${max.toLocaleString("en-US")} 的数。`)
 
 const money = (max: number) =>
   z
     .number()
-    .min(0, "Enter 0 or more.")
-    .max(max, `Enter ${formatMoney(max)} or less.`)
+    .min(0, "请输入 0 或更大的数。")
+    .max(max, `请输入不超过 ${formatMoney(max)} 的金额。`)
 
 /** Shown under the budget; it lands on Hours, the first of the three. */
-export const PARTS_MESSAGE = "Add hours, licenses or a fixed fee."
+export const PARTS_MESSAGE = "请填写工时、数量或固定费用。"
 
 export const lineSchema = z
   .object({
     name: z
       .string()
       .trim()
-      .min(1, "Name the line.")
-      .max(NAME_MAX, `Keep the name under ${NAME_MAX} characters.`),
+      .min(1, "请填写明细名称。")
+      .max(NAME_MAX, `名称请控制在 ${NAME_MAX} 字以内。`),
     workstream: z.enum(WORKSTREAM_IDS),
     vendorId: z.enum(VENDOR_IDS),
     ownerId: z
@@ -79,7 +79,7 @@ export const lineSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["ownerId"],
-        message: "Pick who does the work.",
+        message: "请选择经办人。",
       })
     if (!values.hours && !values.qty && !values.fixed)
       ctx.addIssue({ code: "custom", path: ["hours"], message: PARTS_MESSAGE })
@@ -87,19 +87,19 @@ export const lineSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["rate"],
-        message: "Enter the hourly rate.",
+        message: "请填写工时单价。",
       })
     if (values.qty && !values.price)
       ctx.addIssue({
         code: "custom",
         path: ["price"],
-        message: "Enter the unit price.",
+        message: "请填写单价。",
       })
     if (values.end < values.start)
       ctx.addIssue({
         code: "custom",
         path: ["end"],
-        message: "End on or after the start.",
+        message: "结束日期不能早于开始日期。",
       })
   })
 
@@ -115,7 +115,7 @@ export const forecastSchema = z.object({
   reason: z
     .string()
     .trim()
-    .max(REASON_MAX, `Keep the reason under ${REASON_MAX} characters.`),
+    .max(REASON_MAX, `原因请控制在 ${REASON_MAX} 字以内。`),
 })
 
 const sameAmounts = (a: Amounts, b: Amounts) =>
@@ -143,20 +143,20 @@ export function decisionSchemaFor({
       note: z
         .string()
         .trim()
-        .max(NOTE_MAX, `Keep the note under ${NOTE_MAX} characters.`),
+        .max(NOTE_MAX, `备注请控制在 ${NOTE_MAX} 字以内。`),
     })
     .superRefine((values, ctx) => {
       if (values.decision === "move" && shortfall > 0 && shortfall > reserve)
         ctx.addIssue({
           code: "custom",
           path: ["decision"],
-          message: `Contingency has ${formatMoney(reserve)} left, short of ${formatMoney(shortfall)}.`,
+          message: `预备费剩余 ${formatMoney(reserve)}，不足以覆盖 ${formatMoney(shortfall)}。`,
         })
       if (values.decision === "adjust" && sameAmounts(values.left, current))
         ctx.addIssue({
           code: "custom",
           path: ["left"],
-          message: "Change what is left first.",
+          message: "请先修改剩余量。",
         })
       if (
         (values.decision === "move" || values.decision === "hold") &&
@@ -165,7 +165,7 @@ export function decisionSchemaFor({
         ctx.addIssue({
           code: "custom",
           path: ["note"],
-          message: "Say why, it goes in the change log.",
+          message: "请填写变更原因，将记入变更日志。",
         })
     })
 }
