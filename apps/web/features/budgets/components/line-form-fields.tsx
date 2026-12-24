@@ -321,11 +321,11 @@ export function LineFormFields({
           control={control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={id("name")}>Name</FieldLabel>
+              <FieldLabel htmlFor={id("name")}>名称</FieldLabel>
               <Input
                 {...field}
                 id={id("name")}
-                placeholder="What the money buys"
+                placeholder="请输入明细名称"
                 aria-invalid={fieldState.invalid}
               />
               {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
@@ -338,7 +338,7 @@ export function LineFormFields({
           rules={{ deps: ["ownerId"] }}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={id("vendor")}>Vendor</FieldLabel>
+              <FieldLabel htmlFor={id("vendor")}>供应商</FieldLabel>
               <Select
                 name={field.name}
                 value={field.value}
@@ -385,7 +385,7 @@ export function LineFormFields({
                 data-invalid={fieldState.invalid}
                 className="sm:col-start-2"
               >
-                <FieldLabel htmlFor={id("owner")}>Owner</FieldLabel>
+                <FieldLabel htmlFor={id("owner")}>经办人</FieldLabel>
                 <Select
                   name={field.name}
                   value={field.value}
@@ -401,7 +401,7 @@ export function LineFormFields({
                     className="w-full"
                     aria-invalid={fieldState.invalid}
                   >
-                    <SelectValue placeholder="Pick a person" />
+                    <SelectValue placeholder="请选择人员" />
                   </SelectTrigger>
                   <SelectContent align="start" alignItemWithTrigger={false}>
                     <SelectGroup>
@@ -430,7 +430,7 @@ export function LineFormFields({
           control={control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={id("workstream")}>Workstream</FieldLabel>
+              <FieldLabel htmlFor={id("workstream")}>工作流</FieldLabel>
               <Select
                 name={field.name}
                 value={field.value}
@@ -469,7 +469,7 @@ export function LineFormFields({
           control={control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={id("status")}>Status</FieldLabel>
+              <FieldLabel htmlFor={id("status")}>状态</FieldLabel>
               <Select
                 name={field.name}
                 value={field.value}
@@ -513,10 +513,10 @@ export function LineFormFields({
               ) : (
                 <FieldDescription>
                   {field.value === "done"
-                    ? "Done locks the forecast to the actual"
+                    ? "已完成：预测锁定为实际数"
                     : spent
-                      ? "Spend to date means it has started"
-                      : "A line not started forecasts its plan"}
+                      ? "已有支出，表示已开始"
+                      : "未开始的明细按计划预测"}
                 </FieldDescription>
               )}
             </Field>
@@ -534,10 +534,10 @@ export function LineFormFields({
           render={({ field, fieldState }) => (
             <DayField
               id={id("start")}
-              label="Starts"
+              label="开始日期"
               value={field.value}
               locked={spent}
-              hint={spent ? "Spend to date fixes the start" : undefined}
+              hint={spent ? "已有支出，开始日期不可修改" : undefined}
               invalid={fieldState.invalid}
               error={fieldState.error}
               buttonRef={field.ref}
@@ -554,7 +554,7 @@ export function LineFormFields({
           render={({ field, fieldState }) => (
             <DayField
               id={id("end")}
-              label="Ends"
+              label="结束日期"
               value={field.value}
               min={values.start}
               invalid={fieldState.invalid}
@@ -568,7 +568,7 @@ export function LineFormFields({
 
       {/* The three parts, named as the grid's column groups. */}
       <FieldSet>
-        <FieldLegend className="sr-only">Labor</FieldLegend>
+        <FieldLegend className="sr-only">人工</FieldLegend>
         <div className="grid gap-4 sm:grid-cols-2">
           <Controller
             name="hours"
@@ -578,7 +578,7 @@ export function LineFormFields({
               const own = fieldState.invalid && !partsError
               return (
                 <Field data-invalid={own}>
-                  <FieldLabel htmlFor={id("hours")}>Hours</FieldLabel>
+                  <FieldLabel htmlFor={id("hours")}>工时</FieldLabel>
                   <AmountInput
                     id={id("hours")}
                     value={field.value}
@@ -597,7 +597,7 @@ export function LineFormFields({
             control={control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={id("rate")}>Rate</FieldLabel>
+                <FieldLabel htmlFor={id("rate")}>工时单价</FieldLabel>
                 <AmountInput
                   id={id("rate")}
                   value={field.value}
@@ -612,7 +612,7 @@ export function LineFormFields({
                   <FieldError errors={[fieldState.error]} />
                 ) : rateLocked ? (
                   <FieldDescription>
-                    Locked, hours are billed at it
+                    已锁定，工时按此单价计费
                   </FieldDescription>
                 ) : null}
               </Field>
@@ -625,7 +625,7 @@ export function LineFormFields({
           labels name each part, so the group titles are for readers only. */}
       <div className="grid gap-4 sm:grid-cols-4">
         <FieldSet className="sm:col-span-3">
-          <FieldLegend className="sr-only">Licenses</FieldLegend>
+          <FieldLegend className="sr-only">许可</FieldLegend>
           <div className="grid gap-4 sm:grid-cols-3">
             <Controller
               name="qty"
@@ -633,7 +633,7 @@ export function LineFormFields({
               rules={{ deps: ["hours", "price"] }}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={id("qty")}>Licenses</FieldLabel>
+                  <FieldLabel htmlFor={id("qty")}>许可数量</FieldLabel>
                   <AmountInput
                     id={id("qty")}
                     value={field.value}
@@ -653,7 +653,7 @@ export function LineFormFields({
               control={control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={id("unit")}>Unit</FieldLabel>
+                  <FieldLabel htmlFor={id("unit")}>单位</FieldLabel>
                   <Select
                     name={field.name}
                     value={field.value}
@@ -695,7 +695,7 @@ export function LineFormFields({
               control={control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={id("price")}>Price</FieldLabel>
+                  <FieldLabel htmlFor={id("price")}>许可单价</FieldLabel>
                   <AmountInput
                     id={id("price")}
                     value={field.value}
@@ -715,20 +715,20 @@ export function LineFormFields({
           </div>
           {priceLocked ? (
             <FieldDescription>
-              Unit and price are locked, invoices are in
+              单位和单价已锁定，已有账单
             </FieldDescription>
           ) : null}
         </FieldSet>
 
         <FieldSet>
-          <FieldLegend className="sr-only">Fixed</FieldLegend>
+          <FieldLegend className="sr-only">固定费用</FieldLegend>
           <Controller
             name="fixed"
             control={control}
             rules={{ deps: ["hours"] }}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={id("fixed")}>Fixed Fee</FieldLabel>
+                <FieldLabel htmlFor={id("fixed")}>固定费用</FieldLabel>
                 <AmountInput
                   id={id("fixed")}
                   value={field.value}
@@ -753,7 +753,7 @@ export function LineFormFields({
           aria-live="polite"
           className="flex items-center justify-between gap-3 text-sm"
         >
-          <span className={cn("text-muted-foreground", CAP_BOX)}>Budget</span>
+          <span className={cn("text-muted-foreground", CAP_BOX)}>预算</span>
           <span
             className={cn("flex items-center gap-1.5 tabular-nums", CAP_BOX)}
           >
@@ -762,7 +762,7 @@ export function LineFormFields({
                 <span className="text-muted-foreground line-through">
                   {formatMoney(saved)}
                 </span>
-                <span className="sr-only">to</span>
+                <span className="sr-only">改为</span>
               </>
             ) : null}
             {formatMoney(budget)}

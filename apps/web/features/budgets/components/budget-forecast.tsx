@@ -38,9 +38,9 @@ interface Point {
 }
 
 const config = {
-  planned: { label: "Planned" },
-  actual: { label: "Actual" },
-  forecast: { label: "Forecast" },
+  planned: { label: "计划" },
+  actual: { label: "实际" },
+  forecast: { label: "预测" },
 } satisfies ChartConfig
 
 const PLANNED = "var(--color-violet-500)"
@@ -102,23 +102,23 @@ function Tip({ active, payload }: { active?: boolean; payload?: unknown[] }) {
   if (!active || !point) return null
   return (
     <span className="flex min-w-44 flex-col items-stretch gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs text-background">
-      <span className="font-medium">{`Week of ${weekLabel(point.week)}`}</span>
+      <span className="font-medium">{`${weekLabel(point.week)} 当周`}</span>
       <TipRow
         dot="bg-violet-400"
-        label="Planned"
+        label="计划"
         value={formatMoney(point.planned)}
       />
       {point.actual !== null ? (
         <TipRow
           dot="bg-emerald-400"
-          label="Actual"
+          label="实际"
           value={formatMoney(point.actual)}
         />
       ) : null}
       {point.forecast !== null ? (
         <TipRow
           dot="bg-red-400"
-          label="Forecast"
+          label="预测"
           value={formatMoney(point.forecast)}
         />
       ) : null}
@@ -177,11 +177,11 @@ export function BudgetForecast({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Key mark={<span className="size-2 rounded-full bg-violet-500" />}>
-            Planned
+            计划
           </Key>
           {hasActual ? (
             <Key mark={<span className="size-2 rounded-full bg-emerald-500" />}>
-              Actual
+              实际
             </Key>
           ) : null}
           {hasForecast ? (
@@ -190,7 +190,7 @@ export function BudgetForecast({
                 <span className="w-4 border-t-[1.5px] border-dashed border-red-500" />
               }
             >
-              Forecast
+              预测
             </Key>
           ) : null}
           <Key
@@ -198,7 +198,7 @@ export function BudgetForecast({
               <span className="w-4 border-t-[1.5px] border-dashed border-muted-foreground" />
             }
           >
-            Budget limit
+            预算上限
           </Key>
         </div>
         {long ? (
@@ -209,10 +209,10 @@ export function BudgetForecast({
               if (value[0] === "all" || value[0] === "near") setRange(value[0])
             }}
             variant="outline"
-            aria-label="Chart range"
+            aria-label="图表范围"
           >
-            <ToggleGroupItem value="all">All</ToggleGroupItem>
-            <ToggleGroupItem value="near">3M</ToggleGroupItem>
+            <ToggleGroupItem value="all">全部</ToggleGroupItem>
+            <ToggleGroupItem value="near">3个月</ToggleGroupItem>
           </ToggleGroup>
         ) : null}
       </div>
@@ -222,7 +222,7 @@ export function BudgetForecast({
         initialDimension={{ width: 480, height: 208 }}
         className="aspect-auto h-52 w-full [&_.recharts-surface]:overflow-visible"
         role="img"
-        aria-label={`${line.name}: planned, actual and forecast to date against a ${formatMoney(budget)} budget`}
+        aria-label={`${line.name}：对照 ${formatMoney(budget)} 预算的计划、实际与截至目前预测`}
       >
         <ComposedChart
           data={points}
@@ -331,15 +331,15 @@ export function BudgetForecast({
                 gap > 0 ? "text-destructive" : "text-success-foreground"
               )}
             >
-              {`Forecast is ${formatMoney(gap)} ${gap > 0 ? "over" : "under"} budget.`}
+              {`预测${gap > 0 ? "超出" : "低于"}预算 ${formatMoney(gap)}。`}
             </span>{" "}
             {gap > 0
-              ? "Cover it from contingency or adjust what is left."
-              : "Release it back to contingency."}
+              ? "可从预备费补足或调整剩余量。"
+              : "可退回预备费。"}
           </AlertDescription>
           <AlertAction>
             <Button variant="outline" size="sm" onClick={onDecide}>
-              Decide
+              作出决策
               {UI_ICONS.chevron}
             </Button>
           </AlertAction>

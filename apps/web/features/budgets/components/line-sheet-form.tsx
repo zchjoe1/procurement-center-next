@@ -86,7 +86,7 @@ function FormShell({
               className="me-auto"
               onClick={back}
             >
-              Back
+              返回
             </Button>
           ) : null}
           <SheetClose
@@ -98,7 +98,7 @@ function FormShell({
               />
             }
           >
-            Cancel
+            取消
           </SheetClose>
           <Button type="submit">
             {submitIcon}
@@ -145,16 +145,16 @@ export function LineForm({
 
   return (
     <FormShell
-      title={line ? "Edit Line" : "Add Line"}
+      title={line ? "编辑明细" : "添加明细"}
       description={
         line
-          ? `${line.name}. Spend to date stays as billed.`
-          : "Budget is built from hours, licenses and a fee."
+          ? `${line.name}。截至目前支出按已开票金额保留。`
+          : "预算由工时、许可和固定费用构成。"
       }
       bodyRef={bodyRef}
       onSubmit={submit}
       back={from ? () => actions.onBackToView(from) : undefined}
-      submitLabel={line ? "Save Changes" : "Add Line"}
+      submitLabel={line ? "保存修改" : "添加明细"}
       submitIcon={line ? null : UI_ICONS.plus}
     >
       <LineFormFields idPrefix={PREFIX} form={form} line={line} />

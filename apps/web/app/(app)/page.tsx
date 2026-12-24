@@ -37,9 +37,9 @@ export default async function DashboardPage() {
     certInitial,
   ] = await Promise.all([
     getHomeKpi().catch(() => null),
-    // 采购趋势真数据；失败时传 null，chart-9 回退到原 demo，整页不受影响。
+    // 采购趋势真数据；失败传 null，首页显示中文空态，不回退 demo 假数据。
     getHomeProcurementTrend().catch(() => null),
-    // 库存趋势真数据；失败时传 null，chart-36 回退到原 demo。
+    // 库存趋势真数据；失败传 null，首页显示中文空态，不回退 demo 假数据。
     getHomeStockTrend().catch(() => null),
     // KPI 卡迷你趋势真数据；失败时传 null，相应卡趋势留空。
     getHomeKpiTrend().catch(() => null),

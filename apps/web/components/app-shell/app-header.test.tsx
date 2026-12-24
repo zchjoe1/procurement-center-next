@@ -37,7 +37,7 @@ describe("AppHeader", () => {
         (child) =>
           child.getAttribute("aria-label") ?? child.getAttribute("data-slot")
       )
-    ).toEqual(["打开全局搜索", expect.stringMatching(/^Notifications, \d+ unread$/)])
+    ).toEqual(["打开全局搜索", expect.stringMatching(/^通知，\d+ 条未读$/)])
     expect(
       within(actions).queryByRole("button", { name: "Settings" })
     ).not.toBeInTheDocument()

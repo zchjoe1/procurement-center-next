@@ -40,7 +40,7 @@ export function FlowKeys({
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Keyboard shortcuts"
+            aria-label="键盘快捷键"
             className="max-md:hidden"
           />
         }
@@ -49,7 +49,7 @@ export function FlowKeys({
       </PopoverTrigger>
       <PopoverContent align="end" aria-labelledby={titleId}>
         <PopoverHeader>
-          <PopoverTitle id={titleId}>Shortcuts</PopoverTitle>
+          <PopoverTitle id={titleId}>快捷键</PopoverTitle>
         </PopoverHeader>
         <dl className="flex flex-col gap-2">
           {shortcuts.map((shortcut) => (

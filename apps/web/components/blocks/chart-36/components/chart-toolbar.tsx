@@ -181,7 +181,7 @@ export function ChartToolbar({
             )}
           </TooltipTrigger>
           <TooltipContent>
-            Sync now
+            立即同步
             <Kbd>{SHORTCUTS.sync}</Kbd>
           </TooltipContent>
         </Tooltip>
@@ -230,11 +230,11 @@ function MoreMenu({
         >
           {UI_ICONS.more}
         </TooltipTrigger>
-        <TooltipContent>More actions</TooltipContent>
+        <TooltipContent>更多操作</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-auto min-w-48">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Show</DropdownMenuLabel>
+          <DropdownMenuLabel>显示</DropdownMenuLabel>
           <DropdownMenuCheckboxItem
             checked={view.forecast}
             onCheckedChange={(next: boolean) =>
@@ -243,7 +243,7 @@ function MoreMenu({
             closeOnClick={false}
           >
             {UI_ICONS.forecast}
-            Forecast
+            预测
             <DropdownMenuShortcut>{SHORTCUTS.forecast}</DropdownMenuShortcut>
           </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem
@@ -252,24 +252,24 @@ function MoreMenu({
             closeOnClick={false}
           >
             {UI_ICONS.target}
-            Margin Target
+            目标
             <DropdownMenuShortcut>{SHORTCUTS.target}</DropdownMenuShortcut>
           </DropdownMenuCheckboxItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Export</DropdownMenuLabel>
+          <DropdownMenuLabel>导出</DropdownMenuLabel>
           <DropdownMenuItem disabled={!hasData} onClick={actions.downloadCsv}>
             {UI_ICONS.download}
-            Download CSV
+            下载 CSV
           </DropdownMenuItem>
           <DropdownMenuItem disabled={!hasData} onClick={actions.copyData}>
             {UI_ICONS.table}
-            Copy Data
+            复制数据
           </DropdownMenuItem>
           <DropdownMenuItem disabled={!hasData} onClick={actions.copySummary}>
             {UI_ICONS.summary}
-            Copy Summary
+            复制摘要
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>

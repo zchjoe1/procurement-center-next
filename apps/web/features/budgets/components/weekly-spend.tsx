@@ -36,9 +36,9 @@ interface Point {
 }
 
 const config = {
-  billed: { label: "Actual" },
-  ahead: { label: "Forecast" },
-  line: { label: "This line" },
+  billed: { label: "实际" },
+  ahead: { label: "预测" },
+  line: { label: "本明细" },
 } satisfies ChartConfig
 
 /** Past this many weeks the blocks turn thin, so a long workstream shows
@@ -152,25 +152,25 @@ function Tip({
   if (!active || !point) return null
   return (
     <span className="flex min-w-48 flex-col items-stretch gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs text-background">
-      <span className="font-medium">{`Week of ${weekLabel(point.key)}`}</span>
+      <span className="font-medium">{`${weekLabel(point.key)} 当周`}</span>
       {point.billed > 0 || point.ahead === 0 ? (
         <TipRow
           dot="bg-info"
-          label={`${workstream}, actual`}
+          label={`${workstream}实际`}
           value={format(point.billed)}
         />
       ) : null}
       {point.ahead > 0 ? (
         <TipRow
           dot="bg-info/40"
-          label={`${workstream}, forecast`}
+          label={`${workstream}预测`}
           value={format(point.ahead)}
         />
       ) : null}
       {point.line !== null ? (
         <TipRow
           dot="bg-current opacity-60"
-          label="This line"
+          label="本明细"
           value={format(point.line)}
         />
       ) : null}
@@ -227,14 +227,14 @@ export function WeeklySpend({ line, lines }: { line: Line; lines: Line[] }) {
   const tiles: { value: Measure; label: string; pace: number | null }[] = [
     {
       value: "spend",
-      label: `${workstream} Spend`,
+      label: `${workstream}支出`,
       pace: paceOf(weekly.spend),
     },
     ...(hasHours
       ? [
           {
             value: "hours" as const,
-            label: `${workstream} Hours`,
+            label: `${workstream}工时`,
             pace: paceOf(weekly.hours),
           },
         ]
@@ -248,7 +248,7 @@ export function WeeklySpend({ line, lines }: { line: Line; lines: Line[] }) {
       <FrameHeader className="px-0">
         <div
           role="group"
-          aria-label="Chart measure"
+          aria-label="图表指标"
           className={cn(
             "grid gap-(--frame-panel-header-py) px-(--frame-panel-header-py)",
             tiles.length > 1 && "grid-cols-2"
@@ -284,13 +284,13 @@ export function WeeklySpend({ line, lines }: { line: Line; lines: Line[] }) {
                   )}
                 >
                   {tile.pace === null
-                    ? "Not Started"
+                    ? "未开始"
                     : formatOf(tile.value)(tile.pace)}
                   {tile.pace === null ? null : (
                     // One unit: on a phone it goes under the 24px figure
                     // whole, not split across two lines.
                     <span className="ms-1 text-xs font-normal whitespace-nowrap text-muted-foreground">
-                      per week
+                      / 周
                     </span>
                   )}
                 </span>
@@ -305,7 +305,7 @@ export function WeeklySpend({ line, lines }: { line: Line; lines: Line[] }) {
           initialDimension={{ width: 480, height: 208 }}
           className="aspect-auto h-52 w-full [&_.recharts-surface]:overflow-visible"
           role="img"
-          aria-label={`${workstream} ${measure} by week${billed ? ", actual to date" : ""}${ahead ? ", forecast ahead" : ""}${showsLine ? `, ${line.name} dashed` : ""}`}
+          aria-label={`${workstream}${measure === "spend" ? "支出" : "工时"}按周分布${billed ? "，截至目前实际" : ""}${ahead ? "，后续预测" : ""}${showsLine ? `，${line.name} 虚线` : ""}`}
         >
           <ComposedChart
             data={points}
@@ -421,12 +421,12 @@ export function WeeklySpend({ line, lines }: { line: Line; lines: Line[] }) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
           {billed ? (
             <Key mark={<span className="size-2.5 rounded-full bg-info" />}>
-              Actual
+              实际
             </Key>
           ) : null}
           {ahead ? (
             <Key mark={<span className="size-2.5 rounded-full bg-info/40" />}>
-              Forecast
+              预测
             </Key>
           ) : null}
           {showsLine ? (
@@ -435,12 +435,12 @@ export function WeeklySpend({ line, lines }: { line: Line; lines: Line[] }) {
                 <span className="w-4 border-t-[1.5px] border-dashed border-foreground" />
               }
             >
-              This line
+              本明细
             </Key>
           ) : null}
           {today ? (
             <Key mark={<span className="h-3 w-px bg-foreground/30" />}>
-              Today
+              本周
             </Key>
           ) : null}
         </div>

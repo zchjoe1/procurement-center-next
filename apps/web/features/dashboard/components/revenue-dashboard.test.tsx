@@ -192,6 +192,15 @@ describe("RevenueDashboard", () => {
     expect(screen.queryByText(/94.5%/)).toBeNull()
   })
 
+  it("采购/库存趋势取数失败显中文空态，不回退 demo 假数据", () => {
+    renderDashboard()
+
+    expect(screen.getByText("采购趋势")).toBeTruthy()
+    expect(screen.getByText("库存趋势")).toBeTruthy()
+    expect(screen.getAllByText("数据暂不可用")).toHaveLength(2)
+    expect(screen.queryByText("Revenue by Plan")).toBeNull()
+  })
+
   it("shows the four KPI tiles", async () => {
     renderDashboard()
 

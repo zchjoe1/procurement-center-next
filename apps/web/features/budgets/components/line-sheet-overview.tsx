@@ -38,7 +38,7 @@ function SpendCard({ line }: { line: Line }) {
     <Frame dense spacing="default" className="min-w-0">
       <FramePanel className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
-          <span className={cn("text-sm font-medium", CAP_BOX)}>Spend</span>
+          <span className={cn("text-sm font-medium", CAP_BOX)}>支出</span>
           <span
             className={cn(
               "text-xs tabular-nums",
@@ -48,10 +48,10 @@ function SpendCard({ line }: { line: Line }) {
               CAP_BOX
             )}
           >
-            {`Finish ${formatShort(finish)}`}
+            {`预计完成 ${formatShort(finish)}`}
             {slipDays === 0
               ? ""
-              : `, ${plural(Math.abs(slipDays), "day")} ${slipDays > 0 ? "late" : "early"}`}
+              : `，${plural(Math.abs(slipDays), "天", "天")}${slipDays > 0 ? "延期" : "提前"}`}
           </span>
         </div>
         <div className="flex items-center gap-3">
@@ -69,7 +69,7 @@ function SpendCard({ line }: { line: Line }) {
               size="lg"
               className="tabular-nums"
             >
-              {`${over ? "+" : "−"}${percentOfBudget(overUnder, budget)}% vs. budget`}
+              {`${over ? "+" : "−"}${percentOfBudget(overUnder, budget)}% 较预算`}
             </Badge>
           ) : null}
         </div>
@@ -78,10 +78,10 @@ function SpendCard({ line }: { line: Line }) {
         <p
           className={cn("text-sm text-muted-foreground tabular-nums", CAP_BOX)}
         >
-          {`${Math.round(budgetUsedOf(line) * 100)}% of ${formatMoney(budget)} spent`}
+          {`已支出 ${formatMoney(budget)} 的 ${Math.round(budgetUsedOf(line) * 100)}%`}
           {forecast !== actual && forecast !== budget ? (
             <>
-              {", forecast "}
+              {"，预测 "}
               <span
                 className={cn(
                   "font-medium",
@@ -143,25 +143,25 @@ function SpendCard({ line }: { line: Line }) {
           {actual > 0 ? (
             <span className="flex items-center gap-1.5">
               <span className="size-2.5 rounded-full bg-info" />
-              <span className={CAP_BOX}>Actual</span>
+              <span className={CAP_BOX}>实际</span>
             </span>
           ) : null}
           {forecast > actual ? (
             <span className="flex items-center gap-1.5">
               <span className="size-2.5 rounded-full bg-info/30" />
-              <span className={CAP_BOX}>Forecast</span>
+              <span className={CAP_BOX}>预测</span>
             </span>
           ) : null}
           {over ? (
             <span className="flex items-center gap-1.5">
               <span className="size-2.5 rounded-full bg-destructive/30" />
-              <span className={CAP_BOX}>Over</span>
+              <span className={CAP_BOX}>超支</span>
             </span>
           ) : null}
           {forecast !== budget ? (
             <span className="flex items-center gap-1.5">
               <span className="size-2.5 rounded-full bg-muted" />
-              <span className={CAP_BOX}>Budget</span>
+              <span className={CAP_BOX}>预算</span>
             </span>
           ) : null}
         </div>
@@ -189,8 +189,8 @@ export function OverviewTab({
       <SpendCard line={line} />
 
       <FramedSection
-        title="Budget vs Forecast"
-        hint="Planned, actual and forecast to date"
+        title="预算与预测"
+        hint="计划、实际与截至目前预测"
       >
         <BudgetForecast line={line} onDecide={onDecide} />
       </FramedSection>
@@ -198,7 +198,7 @@ export function OverviewTab({
       {related.length > 0 ? (
         <FramedSection
           title={relatedTitle}
-          hint={`${plural(related.length, "other line")}, forecast and balance`}
+          hint={`${plural(related.length, "条其他明细", "条其他明细")}，含预测与结余`}
           flush
         >
           <ul className="flex flex-col">
@@ -231,7 +231,7 @@ export function OverviewTab({
                             CAP_TRUNCATE
                           )}
                         >
-                          {relatedTitle === "Same Vendor"
+                          {relatedTitle === "同供应商"
                             ? WORKSTREAMS[item.workstream].label
                             : vendorNameOf(item)}
                         </span>

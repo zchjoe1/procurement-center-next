@@ -15,30 +15,6 @@ import {
 
 export type RangeMode = "year" | "month" | "quarter"
 
-export const RANGE_MODES: { value: RangeMode; label: string }[] = [
-  { value: "year", label: "全年" },
-  { value: "month", label: "月均" },
-  { value: "quarter", label: "季均" },
-]
-
-/** Tailwind 静态类名：色值只用于品类身份（不是状态），且都带 dark 对。 */
-export const SWATCH: Record<string, string> = {
-  sky: "bg-sky-500 dark:bg-sky-400",
-  violet: "bg-violet-500 dark:bg-violet-400",
-  teal: "bg-teal-500 dark:bg-teal-400",
-  emerald: "bg-emerald-500 dark:bg-emerald-400",
-  amber: "bg-amber-500 dark:bg-amber-400",
-  rose: "bg-rose-500 dark:bg-rose-400",
-  fuchsia: "bg-fuchsia-500 dark:bg-fuchsia-400",
-  orange: "bg-orange-500 dark:bg-orange-400",
-  indigo: "bg-indigo-500 dark:bg-indigo-400",
-  green: "bg-green-500 dark:bg-green-400",
-  slate: "bg-slate-500 dark:bg-slate-400",
-  zinc: "bg-zinc-500 dark:bg-zinc-400",
-}
-
-export const swatchOf = (color: string) => SWATCH[color] ?? SWATCH.zinc
-
 /** Excel 明细与封面汇总的两处简称差异，色源与取数都走这里，避免漂移。 */
 const CATEGORY_ALIAS: Record<string, string> = {
   药芯焊丝: "药芯焊丝钢带",
@@ -60,9 +36,6 @@ const ACTUAL_KEYS: Readonly<Record<string, readonly string[]>> = {
 }
 export const actualKeysOf = (name: string): readonly string[] =>
   ACTUAL_KEYS[name] ?? [name]
-
-/** 单 key 旧调用兼容：多 key（化工原料）请用 actualAmountOf 求和。 */
-export const actualKeyOf = (name: string) => actualKeysOf(name)[0] ?? name
 
 /** 分类去年实际（元）：按 actualKeysOf 全部旧 key 求和；无映射/无数据为 0。 */
 export function actualAmountOf(

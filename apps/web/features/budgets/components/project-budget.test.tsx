@@ -399,9 +399,9 @@ describe("ProjectBudget", () => {
 
     const sheet = await screen.findByRole("dialog")
     expect(
-      within(sheet).getByRole("heading", { name: "Add Line" })
+      within(sheet).getByRole("heading", { name: "添加明细" })
     ).toBeInTheDocument()
-    expect(within(sheet).getByLabelText("Name")).toBeInTheDocument()
+    expect(within(sheet).getByLabelText("名称")).toBeInTheDocument()
     expect(sheet.className).toContain(FIELD_LABEL_LINE)
   })
 
@@ -415,7 +415,7 @@ describe("ProjectBudget", () => {
       within(sheet).getByRole("heading", { name: "Plan catalog" })
     ).toBeInTheDocument()
     expect(within(sheet).getByText("In Progress")).toBeInTheDocument()
-    expect(within(sheet).getAllByText(/\$4,800 over budget/).length).toBe(1)
+    expect(within(sheet).getAllByText(/预测超出预算 \$4,800/).length).toBe(1)
   })
 })
 
@@ -432,18 +432,18 @@ describe("Line CRUD", () => {
       within(sheet).getByRole("heading", { name: "Order history" })
     ).toBeInTheDocument()
     expect(within(sheet).getByText("Not Started")).toBeInTheDocument()
-    for (const tab of ["Overview", "Decision", "Activity"]) {
+    for (const tab of ["概览", "决策", "动态"]) {
       expect(within(sheet).getByRole("tab", { name: tab })).toBeInTheDocument()
     }
 
     await user.click(
-      within(sheet).getByRole("button", { name: "More actions" })
+      within(sheet).getByRole("button", { name: "更多操作" })
     )
     expect(
-      await screen.findByRole("menuitem", { name: "Edit Line" })
+      await screen.findByRole("menuitem", { name: "编辑明细" })
     ).toBeInTheDocument()
     expect(
-      screen.getByRole("menuitem", { name: "Delete Line" })
+      screen.getByRole("menuitem", { name: "删除明细" })
     ).toBeInTheDocument()
   })
 
@@ -452,8 +452,8 @@ describe("Line CRUD", () => {
 
     await user.click(screen.getByRole("button", { name: "Add Line" }))
     const sheet = await screen.findByRole("dialog")
-    const name = within(sheet).getByLabelText("Name")
-    const submit = within(sheet).getByRole("button", { name: "Add Line" })
+    const name = within(sheet).getByLabelText("名称")
+    const submit = within(sheet).getByRole("button", { name: "添加明细" })
 
     await user.click(submit)
     expect(within(sheet).getByText("请填写明细名称。")).toBeInTheDocument()
@@ -464,7 +464,7 @@ describe("Line CRUD", () => {
     expect(name).toHaveFocus()
     expectRefused(name)
     // "Add a part" marks all three parts and the budget it is shown under.
-    for (const part of ["Hours", "Licenses", "Fixed Fee"]) {
+    for (const part of ["工时", "许可数量", "固定费用"]) {
       expect(groupOf(within(sheet).getByLabelText(part))).toHaveAttribute(
         "aria-invalid",
         "true"
@@ -478,7 +478,7 @@ describe("Line CRUD", () => {
     expect(tilesOf()[0]).toContain("现存量: 9,263 吨")
 
     await user.type(name, "Webhook retries")
-    await user.type(within(sheet).getByLabelText("Hours"), "40")
+    await user.type(within(sheet).getByLabelText("工时"), "40")
     // Hours clears "add a part", and asks for its rate at once.
     expect(
       within(sheet).queryByText("请填写工时、数量或固定费用。")
@@ -486,7 +486,7 @@ describe("Line CRUD", () => {
     expect(
       within(sheet).getByText("请填写工时单价。")
     ).toBeInTheDocument()
-    await user.type(within(sheet).getByLabelText("Rate"), "150")
+    await user.type(within(sheet).getByLabelText("工时单价"), "150")
     expect(within(sheet).queryByText("请填写工时单价。")).toBeNull()
     expect(within(sheet).queryByText("请填写明细名称。")).toBeNull()
     expect(within(sheet).getByText("$6,000")).toBeInTheDocument()
@@ -515,15 +515,15 @@ describe("Line CRUD", () => {
     await user.click(screen.getByRole("button", { name: "Order history" }))
     const sheet = await screen.findByRole("dialog")
     await user.click(
-      within(sheet).getByRole("button", { name: "More actions" })
+      within(sheet).getByRole("button", { name: "更多操作" })
     )
-    await user.click(await screen.findByRole("menuitem", { name: "Edit Line" }))
+    await user.click(await screen.findByRole("menuitem", { name: "编辑明细" }))
 
     expect(
-      await within(sheet).findByRole("heading", { name: "Edit Line" })
+      await within(sheet).findByRole("heading", { name: "编辑明细" })
     ).toBeInTheDocument()
-    const name = within(sheet).getByLabelText("Name")
-    const hours = within(sheet).getByLabelText("Hours")
+    const name = within(sheet).getByLabelText("名称")
+    const hours = within(sheet).getByLabelText("工时")
     expect(name).toHaveValue("Order history")
     expect(name).toHaveFocus()
     expect(hours).toHaveValue("64")
@@ -531,7 +531,7 @@ describe("Line CRUD", () => {
     await user.clear(hours)
     await user.type(hours, "80")
     await user.click(
-      within(sheet).getByRole("button", { name: "Save Changes" })
+      within(sheet).getByRole("button", { name: "保存修改" })
     )
 
     expect(
@@ -619,14 +619,14 @@ describe("Form refusals", () => {
     const { user } = await renderBudget()
     await user.click(screen.getByRole("button", { name: "Add Line" }))
     const sheet = await screen.findByRole("dialog")
-    const name = within(sheet).getByLabelText("Name")
-    const submit = within(sheet).getByRole("button", { name: "Add Line" })
+    const name = within(sheet).getByLabelText("名称")
+    const submit = within(sheet).getByRole("button", { name: "添加明细" })
 
     await user.click(name)
     await user.paste("x".repeat(41))
-    await user.click(within(sheet).getByRole("combobox", { name: "Vendor" }))
+    await user.click(within(sheet).getByRole("combobox", { name: "供应商" }))
     await user.click(await screen.findByRole("option", { name: /In-house/ }))
-    await user.type(within(sheet).getByLabelText("Hours"), "40")
+    await user.type(within(sheet).getByLabelText("工时"), "40")
     await user.click(submit)
 
     expect(
@@ -638,10 +638,10 @@ describe("Form refusals", () => {
     expect(
       within(sheet).getByText("请填写工时单价。")
     ).toBeInTheDocument()
-    const owner = within(sheet).getByRole("combobox", { name: "Owner" })
+    const owner = within(sheet).getByRole("combobox", { name: "经办人" })
     expectRefused(name)
     expectRefused(owner)
-    expect(groupOf(within(sheet).getByLabelText("Rate"))).toHaveAttribute(
+    expect(groupOf(within(sheet).getByLabelText("工时单价"))).toHaveAttribute(
       "aria-invalid",
       "true"
     )
@@ -661,9 +661,9 @@ describe("Form refusals", () => {
     await user.click(await screen.findByRole("option", { name: /Priya Shah/ }))
     expect(within(sheet).queryByText("请选择经办人。")).toBeNull()
     await user.click(submit)
-    expect(within(sheet).getByLabelText("Rate")).toHaveFocus()
+    expect(within(sheet).getByLabelText("工时单价")).toHaveFocus()
 
-    await user.type(within(sheet).getByLabelText("Rate"), "150")
+    await user.type(within(sheet).getByLabelText("工时单价"), "150")
     await user.click(submit)
     expect(
       await screen.findByText("Payout retries, $6,000 budget.")
@@ -674,7 +674,7 @@ describe("Form refusals", () => {
     const { user } = await renderBudget()
     await user.click(screen.getByRole("button", { name: "Add Line" }))
     const sheet = await screen.findByRole("dialog")
-    const hours = within(sheet).getByLabelText("Hours")
+    const hours = within(sheet).getByLabelText("工时")
 
     // The steppers keep their bound: plus stops at 9,999.
     await user.type(hours, "9999")
@@ -682,11 +682,11 @@ describe("Form refusals", () => {
     expect(stepperOf(hours, "increment")).toBeDisabled()
     expect(stepperOf(hours, "decrement")).toBeEnabled()
 
-    await user.type(within(sheet).getByLabelText("Name"), "Load testing")
+    await user.type(within(sheet).getByLabelText("名称"), "Load testing")
     await user.clear(hours)
     await user.type(hours, "12000")
-    await user.type(within(sheet).getByLabelText("Rate"), "150")
-    await user.click(within(sheet).getByRole("button", { name: "Add Line" }))
+    await user.type(within(sheet).getByLabelText("工时单价"), "150")
+    await user.click(within(sheet).getByRole("button", { name: "添加明细" }))
 
     // Typed past the bound, the figure stays as typed and is refused.
     expect(hours).toHaveValue("12,000")
@@ -728,7 +728,7 @@ describe("Form refusals", () => {
       screen.getByRole("button", { name: /^Update forecast for Order history/ })
     )
     const popover = await screen.findByRole("dialog")
-    const hours = within(popover).getByLabelText("Hours Left")
+    const hours = within(popover).getByLabelText("剩余工时")
     const reason = within(popover).getByLabelText("Reason")
     const apply = within(popover).getByRole("button", { name: "Apply" })
 
@@ -783,9 +783,9 @@ describe("Form refusals", () => {
     const { user } = await renderBudget()
     await user.click(screen.getByRole("button", { name: "Order history" }))
     const sheet = await screen.findByRole("dialog")
-    await user.click(within(sheet).getByRole("tab", { name: "Decision" }))
-    const save = within(sheet).getByRole("button", { name: "Save Decision" })
-    const hours = within(sheet).getByLabelText("Hours Left")
+    await user.click(within(sheet).getByRole("tab", { name: "决策" }))
+    const save = within(sheet).getByRole("button", { name: "保存决策" })
+    const hours = within(sheet).getByLabelText("剩余工时")
 
     await user.click(save)
 
@@ -814,10 +814,10 @@ describe("Form refusals", () => {
     const { user } = await renderBudget()
     await user.click(screen.getByRole("button", { name: "Plan catalog" }))
     const sheet = await screen.findByRole("dialog")
-    await user.click(within(sheet).getByRole("tab", { name: "Decision" }))
-    await user.click(within(sheet).getByRole("button", { name: "Hold" }))
-    const note = within(sheet).getByLabelText(/^Note to/)
-    const save = within(sheet).getByRole("button", { name: "Save Decision" })
+    await user.click(within(sheet).getByRole("tab", { name: "决策" }))
+    await user.click(within(sheet).getByRole("button", { name: "维持计划" }))
+    const note = within(sheet).getByLabelText(/^给 .* 的备注/)
+    const save = within(sheet).getByRole("button", { name: "保存决策" })
 
     await user.click(save)
     expect(
@@ -829,11 +829,11 @@ describe("Form refusals", () => {
 
     // Adjust needs no note: switching to it drops the refusal, and back
     // to Hold brings it again.
-    await user.click(within(sheet).getByRole("button", { name: "Adjust" }))
+    await user.click(within(sheet).getByRole("button", { name: "调整" }))
     expect(
       within(sheet).queryByText("请填写变更原因，将记入变更日志。")
     ).toBeNull()
-    await user.click(within(sheet).getByRole("button", { name: "Hold" }))
+    await user.click(within(sheet).getByRole("button", { name: "维持计划" }))
     expect(
       within(sheet).getByText("请填写变更原因，将记入变更日志。")
     ).toBeInTheDocument()
@@ -931,7 +931,7 @@ describe("ProjectBudget type", () => {
 
     await user.click(screen.getByRole("button", { name: "Portal theme build" }))
     const sheet = await screen.findByRole("dialog")
-    const range = within(sheet).getByRole("group", { name: "Chart range" })
+    const range = within(sheet).getByRole("group", { name: "图表范围" })
     expect(range).not.toHaveAttribute("data-size", "sm")
   })
 
@@ -940,7 +940,7 @@ describe("ProjectBudget type", () => {
 
     await user.click(screen.getByRole("button", { name: "Add Line" }))
     const sheet = await screen.findByRole("dialog")
-    const hours = within(sheet).getByLabelText("Hours")
+    const hours = within(sheet).getByLabelText("工时")
     expect(NUMBER_TEXT).toContain("md:text-xs/relaxed")
     for (const name of NUMBER_TEXT.split(" ")) {
       expect(hours.className.split(" ")).toContain(name)

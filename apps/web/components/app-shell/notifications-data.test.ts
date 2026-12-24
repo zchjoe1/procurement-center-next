@@ -20,19 +20,19 @@ describe("the notification feed, on Margin's records", () => {
   it("runs on the demo clock Transactions reads", () => {
     expect(NOW).toBe(REFERENCE_DATE)
     expect(NOTIFICATIONS.map((item) => timeOf(item.at))).toEqual([
-      "2m ago",
-      "14m ago",
-      "16m ago",
-      "28m ago",
-      "42m ago",
-      "1h ago",
-      "2h ago",
-      "3h ago",
-      "4h ago",
-      "5h ago",
-      "Yesterday",
-      "Yesterday",
-      "1 week ago",
+      "2 分钟前",
+      "14 分钟前",
+      "16 分钟前",
+      "28 分钟前",
+      "42 分钟前",
+      "1 小时前",
+      "2 小时前",
+      "3 小时前",
+      "4 小时前",
+      "5 小时前",
+      "昨天",
+      "昨天",
+      "1 周前",
     ])
   })
 

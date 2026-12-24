@@ -65,7 +65,6 @@ import {
   type EntryDraft,
 } from "./entry-draft"
 import { TOAST_SUCCESS_ICON } from "./icons"
-import { publishRangeControls } from "./range-controls"
 import { SignalRow } from "./signal-row"
 import type { SupplierSaved } from "./data-types"
 import type { EventSheetProps } from "./supplier-event-sheet"
@@ -371,26 +370,6 @@ export function AuditLogBase({
     },
     [resetPage]
   )
-
-  const handleRangeChange = useCallback(
-    (range: TimeRange) => scheduleApply({ range }),
-    [scheduleApply]
-  )
-
-  // The block's page header is gone: its title went on 2026-11-14 and its
-  // range toggle and Export sit in the app header at every width, outside
-  // this tree (header-actions.tsx). They read here what it passed them.
-  useEffect(() => {
-    publishRangeControls({
-      range: timeRange,
-      appliedRange,
-      onRangeChange: handleRangeChange,
-      filtered: gridEvents,
-      // 供应商页没有勾选列，导出只走「当前筛选」。
-      selected: supplierView ? [] : selectedEvents,
-    })
-  }, [timeRange, appliedRange, handleRangeChange, gridEvents, selectedEvents, supplierView])
-  useEffect(() => () => publishRangeControls(null), [])
 
   // ── Views ──
 

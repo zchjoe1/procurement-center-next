@@ -117,7 +117,7 @@ function CloseButton() {
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="Close"
+          aria-label="关闭"
         />
       }
     >
@@ -204,16 +204,16 @@ function YearFacts({ line }: { line: IFinanceLine }) {
     facts = [
       [first.label, start, "", null],
       [last.label, end, "", null],
-      ["Change", end - start, VARIANCE_TONE(end - start), null],
+      ["变动", end - start, VARIANCE_TONE(end - start), null],
     ]
   } else {
     const totals = totalsOf(line)
     const variance = totals.actual - totals.plan
     facts = [
-      ["Actual", totals.actual, "", null],
-      ["Plan", totals.plan, "", null],
+      ["实际", totals.actual, "", null],
+      ["计划", totals.plan, "", null],
       [
-        "Variance",
+        "差异",
         variance,
         VARIANCE_TONE(variance),
         variancePercent(totals.actual, totals.plan),
@@ -276,13 +276,13 @@ function LineView({
       <div className={SHEET_BODY}>
         <div className="flex flex-col gap-4 p-4">
           <FramedSection
-            title="Year"
+            title="年度"
             hint={
               owned
-                ? "Actuals are booked; the plan is yours to set."
+                ? "实际数已入账，计划可由您设定。"
                 : balance
-                  ? "Cash on hand as each month opens: the month before's close."
-                  : "Calculated: an edit here is shared across the lines it comes from."
+                  ? "每月月初可用现金：即上月期末余额。"
+                  : "计算项：此处修改会同步影响其来源明细。"
             }
           >
             <YearFacts line={line} />
@@ -290,8 +290,8 @@ function LineView({
 
           {sources ? (
             <FramedSection
-              title="Comes from"
-              hint="Open a line to read it or edit its plan."
+              title="来源明细"
+              hint="打开明细可查看或编辑其计划。"
               flush
             >
               <ul className="flex flex-col">
@@ -314,8 +314,8 @@ function LineView({
           ) : null}
 
           <FramedSection
-            title="Months"
-            hint="Each month's actual against its plan."
+            title="月度"
+            hint="各月实际数与计划数对比。"
             flush
           >
             <MonthsDataGrid line={line} />
@@ -329,10 +329,10 @@ function LineView({
             <Button type="button" variant="outline" className="ms-auto" />
           }
         >
-          Done
+          完成
         </SheetClose>
         <Button type="button" onClick={onEdit}>
-          Edit Line
+          编辑明细
         </Button>
       </div>
     </>
@@ -434,18 +434,18 @@ function LineForm({
       >
         <div className={SHEET_BODY}>
           <div className="flex flex-col gap-4 p-4">
-            <FramedSection title="Line" hint="What it is and where it sits.">
+            <FramedSection title="明细" hint="名称及所属分类。">
               <FieldGroup className="gap-5">
                 <Controller
                   name="label"
                   control={form.control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor={`${ID}-name`}>Name</FieldLabel>
+                      <FieldLabel htmlFor={`${ID}-name`}>名称</FieldLabel>
                       <Input
                         {...field}
                         id={`${ID}-name`}
-                        placeholder="Contractors"
+                        placeholder="例如：供应商"
                         autoComplete="off"
                         aria-invalid={fieldState.invalid}
                       />
@@ -461,7 +461,7 @@ function LineForm({
                     control={form.control}
                     render={({ field, fieldState }) => (
                       <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel htmlFor={`${ID}-section`}>Under</FieldLabel>
+                        <FieldLabel htmlFor={`${ID}-section`}>所属分类</FieldLabel>
                         <Select
                           name={field.name}
                           value={field.value}
@@ -486,7 +486,7 @@ function LineForm({
                             alignItemWithTrigger={false}
                           >
                             <SelectGroup>
-                              <SelectLabel>Lines</SelectLabel>
+                              <SelectLabel>分类</SelectLabel>
                               {PARENTS.map((item) => (
                                 <SelectItem key={item.id} value={item.id}>
                                   {item.label}
@@ -500,8 +500,8 @@ function LineForm({
                         ) : (
                           <FieldDescription>
                             {parentMeta(field.value).spend
-                              ? "Spend: entered positive, it reads as cash out."
-                              : "Cash in, before spend."}
+                              ? "支出类：填正数，按现金流出显示。"
+                              : "收入类：支出前的现金流入。"}
                           </FieldDescription>
                         )}
                       </Field>
@@ -511,20 +511,20 @@ function LineForm({
               </FieldGroup>
             </FramedSection>
 
-            <FramedSection title="Plan" hint={spec.planHint}>
+            <FramedSection title="计划" hint={spec.planHint}>
               <FieldGroup className="gap-5">
                 {spec.planLocked ? null : (
                   // A helper, not a field: Apply writes it to every month,
                   // and the months are what the form checks.
                   <Field>
-                    <FieldLabel htmlFor={`${ID}-every`}>Every month</FieldLabel>
+                    <FieldLabel htmlFor={`${ID}-every`}>每月</FieldLabel>
                     <InputGroup>
                       <InputGroupAddon>$</InputGroupAddon>
                       <InputGroupInput
                         id={`${ID}-every`}
                         inputMode="decimal"
                         value={every}
-                        placeholder="12.5"
+                        placeholder="例如 12.5"
                         autoComplete="off"
                         className="tabular-nums"
                         onChange={(event) => setEvery(event.target.value)}
@@ -537,7 +537,7 @@ function LineForm({
                           disabled={every.trim() === ""}
                           onClick={applyEvery}
                         >
-                          Apply
+                          应用
                         </InputGroupButton>
                       </InputGroupAddon>
                     </InputGroup>
@@ -545,7 +545,7 @@ function LineForm({
                 )}
                 <div
                   role="group"
-                  aria-label="Plan by month"
+                  aria-label="按月计划"
                   aria-describedby={planError ? PLAN_ERROR : undefined}
                   className="grid grid-cols-3 gap-3"
                 >
@@ -601,7 +601,7 @@ function LineForm({
               className="ms-auto"
               onClick={onCancel}
             >
-              Cancel
+              取消
             </Button>
           ) : (
             <SheetClose
@@ -609,7 +609,7 @@ function LineForm({
                 <Button type="button" variant="outline" className="ms-auto" />
               }
             >
-              Cancel
+              取消
             </SheetClose>
           )}
           <Button type="submit">{spec.submit}</Button>
@@ -628,27 +628,27 @@ function editSpec(
   const own = draftOf(book, id)
   if (own)
     return {
-      title: "Edit Line",
-      description: `${own.label}, under ${parentMeta(own.parent).label}`,
+      title: "编辑明细",
+      description: `${own.label}，属于${parentMeta(own.parent).label}`,
       start: own,
       pickParent: false,
       planLocked: false,
-      planHint: "Each month in $ thousands; actuals are booked and stay.",
+      planHint: "单位：千美元；实际数已入账不可修改。",
       rules: ownLineRules(book, id),
-      submit: "Save Line",
+      submit: "保存明细",
     }
   if (!isDerivedId(id)) return null
   const shown = findShown(lines, id)
   const meta = DERIVED[id]
   return {
-    title: "Edit Line",
-    description: `${shown?.line.label ?? id}, under ${shown?.group ?? "Cash"}`,
+    title: "编辑明细",
+    description: `${shown?.line.label ?? id}，属于${shown?.group ?? "现金"}`,
     start: derivedDraftOf(lines, id),
     pickParent: false,
     planLocked: meta.sources === null,
     planHint: meta.hint,
     rules: derivedLineRules(book, lines, id),
-    submit: "Save Line",
+    submit: "保存明细",
   }
 }
 
@@ -689,7 +689,7 @@ export function LineSheet({
 }) {
   const popupRef = useRef<HTMLDivElement>(null)
 
-  let body: ReactNode = <SheetTitle className="sr-only">Line</SheetTitle>
+  let body: ReactNode = <SheetTitle className="sr-only">明细</SheetTitle>
   if (state?.mode === "view") {
     const shown = findShown(lines, state.id)
     if (shown)
@@ -720,14 +720,14 @@ export function LineSheet({
       <LineForm
         key="create"
         spec={{
-          title: "New Line",
-          description: "A planned line; its actuals start at $0.",
+          title: "新建明细",
+          description: "新建计划明细，实际数从 $0 开始。",
           start: null,
           pickParent: true,
           planLocked: false,
-          planHint: "Each month in $ thousands; actuals are booked and stay.",
+          planHint: "单位：千美元；实际数已入账不可修改。",
           rules: ownLineRules(book, null),
-          submit: "Add Line",
+          submit: "添加明细",
         }}
         onSave={(draft) => onSave(draft, null)}
         onCancel={null}
@@ -781,7 +781,7 @@ function MonthsDataGrid({ line }: { line: IFinanceLine }) {
     () => [
       {
         id: "month",
-        header: ({ column }) => <DataGridColumnHeader title="Month" column={column} />,
+        header: ({ column }) => <DataGridColumnHeader title="月份" column={column} />,
         accessorFn: (row) => row.label,
         cell: ({ row }) => (
           <span className="text-muted-foreground font-normal">{row.original.label}</span>
@@ -792,7 +792,7 @@ function MonthsDataGrid({ line }: { line: IFinanceLine }) {
       {
         id: "actual",
         header: ({ column }) => (
-          <DataGridColumnHeader title="Actual" column={column} className="w-full justify-end text-right" />
+          <DataGridColumnHeader title="实际" column={column} className="w-full justify-end text-right" />
         ),
         accessorFn: (row) => row.actual,
         cell: ({ row }) => <span className="tabular-nums">{formatFinanceCurrency(row.original.actual)}</span>,
@@ -801,7 +801,7 @@ function MonthsDataGrid({ line }: { line: IFinanceLine }) {
       {
         id: "plan",
         header: ({ column }) => (
-          <DataGridColumnHeader title="Plan" column={column} className="w-full justify-end text-right" />
+          <DataGridColumnHeader title="计划" column={column} className="w-full justify-end text-right" />
         ),
         accessorFn: (row) => row.plan,
         cell: ({ row }) => <span className="tabular-nums">{formatFinanceCurrency(row.original.plan)}</span>,
@@ -810,7 +810,7 @@ function MonthsDataGrid({ line }: { line: IFinanceLine }) {
       {
         id: "variance",
         header: ({ column }) => (
-          <DataGridColumnHeader title="Variance" column={column} className="w-full justify-end text-right" />
+          <DataGridColumnHeader title="差异" column={column} className="w-full justify-end text-right" />
         ),
         accessorFn: (row) => row.variance ?? 0,
         cell: ({ row }) => (

@@ -122,10 +122,10 @@ export function DecisionTab({
 
   const effect: Record<Decision, string> = {
     move: covering
-      ? `Moves ${formatMoney(amount)} from contingency into the plan.`
-      : `Returns ${formatMoney(amount)} to contingency.`,
-    adjust: "Changes what is left. The plan stays.",
-    hold: "Holds the vendor to the plan: what is left shrinks to fit.",
+      ? `从预备费划入 ${formatMoney(amount)} 至本明细计划。`
+      : `将 ${formatMoney(amount)} 退回预备费。`,
+    adjust: "调整剩余量，计划不变。",
+    hold: "按计划约束供应商：缩减剩余量以匹配计划。",
   }
 
   const forecastParts = forecastAmountsOf(line)
@@ -134,7 +134,7 @@ export function DecisionTab({
     moveRows.push(
       <ChangeRow
         key="hours"
-        label="Hours"
+        label="工时"
         before={formatCount(line.plan.hours)}
         after={formatCount(forecastParts.hours)}
       />
@@ -152,7 +152,7 @@ export function DecisionTab({
     moveRows.push(
       <ChangeRow
         key="fixed"
-        label="Fixed"
+        label="固定费用"
         before={formatMoney(line.plan.fixed)}
         after={formatMoney(forecastParts.fixed)}
       />
@@ -161,11 +161,11 @@ export function DecisionTab({
   const options = [
     {
       value: "move" as const,
-      label: covering || shortfall === 0 ? "Cover" : "Release",
+      label: covering || shortfall === 0 ? "补足" : "释放",
       icon: UI_ICONS.reserve,
     },
-    { value: "adjust" as const, label: "Adjust", icon: UI_ICONS.forecast },
-    { value: "hold" as const, label: "Hold", icon: UI_ICONS.hold },
+    { value: "adjust" as const, label: "调整", icon: UI_ICONS.forecast },
+    { value: "hold" as const, label: "维持计划", icon: UI_ICONS.hold },
   ]
 
   return (
@@ -181,8 +181,8 @@ export function DecisionTab({
       {decision === null ? (
         <Empty className="border">
           <EmptyHeader>
-            <EmptyTitle>No Decision Needed</EmptyTitle>
-            <EmptyDescription>The line is done and on budget.</EmptyDescription>
+            <EmptyTitle>无需决策</EmptyTitle>
+            <EmptyDescription>本明细已完成且未超预算。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
@@ -193,7 +193,7 @@ export function DecisionTab({
             rules={{ deps: ["left", "note"] }}
             render={({ field, fieldState }) => (
               <FieldSet className="gap-2" data-invalid={fieldState.invalid}>
-                <FieldLegend variant="label">Decision</FieldLegend>
+                <FieldLegend variant="label">决策</FieldLegend>
                 <ToggleGroup
                   multiple={false}
                   value={field.value ? [field.value] : []}
@@ -203,7 +203,7 @@ export function DecisionTab({
                   }}
                   variant="outline"
                   spacing={0}
-                  aria-label="Decision"
+                  aria-label="决策"
                   // Refused only when the contingency is short; the alert
                   // under the figures says so.
                   aria-invalid={fieldState.invalid}
@@ -233,12 +233,12 @@ export function DecisionTab({
             <div className="flex flex-col gap-3">
               {moveRows}
               <ChangeRow
-                label="Line budget"
+                label="明细预算"
                 before={formatMoney(budget)}
                 after={formatMoney(budget + shortfall)}
               />
               <ChangeRow
-                label="Contingency"
+                label="预备费"
                 before={formatMoney(reserve)}
                 after={formatMoney(reserve - shortfall)}
               />
@@ -246,8 +246,8 @@ export function DecisionTab({
                 <Alert id={shortId} variant="destructive">
                   {UI_ICONS.warning}
                   <AlertDescription>
-                    Contingency has {formatMoney(reserve)} left, short of{" "}
-                    {formatMoney(amount)}.
+                    预备费剩余 {formatMoney(reserve)}，不足以覆盖{" "}
+                    {formatMoney(amount)}。
                   </AlertDescription>
                 </Alert>
               ) : null}
@@ -261,13 +261,13 @@ export function DecisionTab({
                 </FormProvider>
               </div>
               <div className="flex flex-col gap-3">
-                <PreviewRow label="Forecast">
+                <PreviewRow label="预测">
                   <ChangeFigure
                     before={formatMoney(forecast)}
                     after={formatMoney(afterAdjust)}
                   />
                 </PreviewRow>
-                <PreviewRow label="Over/Under">
+                <PreviewRow label="结余/超支">
                   <OverUnder value={budget - afterAdjust} />
                 </PreviewRow>
               </div>
@@ -279,27 +279,27 @@ export function DecisionTab({
             <div className="flex flex-col gap-3">
               {line.left.hours !== held.hours ? (
                 <ChangeRow
-                  label="Hours Left"
+                  label="剩余工时"
                   before={formatCount(line.left.hours)}
                   after={formatCount(held.hours)}
                 />
               ) : null}
               {line.left.qty !== held.qty ? (
                 <ChangeRow
-                  label={`${UNITS[line.plan.unit].label} Left`}
+                  label="剩余数量"
                   before={formatCount(line.left.qty)}
                   after={formatCount(held.qty)}
                 />
               ) : null}
               {line.left.fixed !== held.fixed ? (
                 <ChangeRow
-                  label="Fixed Left"
+                  label="剩余固定费用"
                   before={formatMoney(line.left.fixed)}
                   after={formatMoney(held.fixed)}
                 />
               ) : null}
               <ChangeRow
-                label="Forecast"
+                label="预测"
                 before={formatMoney(forecast)}
                 after={formatMoney(actualOf(line) + priceOf(held, line.plan))}
               />
@@ -312,7 +312,7 @@ export function DecisionTab({
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor={`${DECISION_PREFIX}-note`}>
-                  Note to {recipient}
+                  给 {recipient} 的备注
                 </FieldLabel>
                 <Textarea
                   {...field}
@@ -320,10 +320,10 @@ export function DecisionTab({
                   rows={3}
                   placeholder={
                     decision === "hold"
-                      ? "What has to fit inside the plan"
+                      ? "说明需要如何压回计划内"
                       : decision === "adjust"
-                        ? "What changed, if anything"
-                        : "Why the budget moves"
+                        ? "说明变更内容（如有）"
+                        : "说明预算调整原因"
                   }
                   aria-invalid={fieldState.invalid}
                 />

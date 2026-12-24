@@ -878,5 +878,3 @@ export function MembersGrid() {
     </TooltipProvider>
   )
 }
-
-export { MembersGrid as DataGridView }

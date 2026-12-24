@@ -274,7 +274,7 @@ function Outcome({
         className="h-5 px-0 text-muted-foreground hover:text-foreground"
         onClick={onUndo}
       >
-        Undo
+        撤销
       </Button>
     </div>
   )
@@ -357,7 +357,7 @@ function NotificationItem({
             ) : (
               <span className="font-medium">{title}</span>
             )}
-            {unread && <span className="sr-only">, unread</span>}
+            {unread && <span className="sr-only">，未读</span>}
           </p>
           {badge && (
             <Badge
@@ -405,7 +405,7 @@ function NotificationItem({
               <Button
                 variant="outline"
                 size="sm"
-                aria-label={`Open ${attachment.name}`}
+                aria-label={`打开 ${attachment.name}`}
                 onClick={() => feed.follow(notification)}
               >
                 <PaperclipIcon aria-hidden="true" />
@@ -415,7 +415,7 @@ function NotificationItem({
               <Button
                 variant="outline"
                 size="icon-sm"
-                aria-label={`Download ${attachment.name}`}
+                aria-label={`下载 ${attachment.name}`}
                 onClick={() => feed.download(notification)}
               >
                 <DownloadIcon aria-hidden="true" />
@@ -548,7 +548,7 @@ function FeedHeader({
                   variant="ghost"
                   size="icon-xs"
                   className="opacity-60 hover:opacity-100"
-                  aria-label="Mark all as read"
+                  aria-label="全部标为已读"
                   disabled={unreadCount === 0}
                   onClick={onMarkAllRead}
                 />
@@ -556,7 +556,7 @@ function FeedHeader({
             >
               <CheckCheckIcon className="size-3.5" aria-hidden="true" />
             </TooltipTrigger>
-            <TooltipContent>Mark all as read</TooltipContent>
+            <TooltipContent>全部标为已读</TooltipContent>
           </Tooltip>
         </TooltipProvider>
         {close}
@@ -588,7 +588,7 @@ function NotificationsPanel({
         unreadCount={unreadCount}
         onMarkAllRead={onMarkAllRead}
         title={
-          <span className="truncate text-sm font-semibold">Notifications</span>
+          <span className="truncate text-sm font-semibold">通知</span>
         }
       />
 
@@ -612,7 +612,7 @@ function NotificationsPanel({
           className="w-full text-xs"
           onClick={onViewAll}
         >
-          View All Notifications
+          查看全部通知
         </Button>
       </div>
     </>
@@ -625,7 +625,7 @@ function NotificationsPanel({
 const SHEET_SHELL =
   "left-auto flex flex-col gap-0 overflow-hidden rounded-xl p-0 outline-none data-[side=right]:inset-y-4 data-[side=right]:right-4 data-[side=right]:h-[calc(100svh-2rem)] data-[side=right]:w-[min(28rem,calc(100vw-2rem))] data-[side=right]:sm:max-w-none"
 
-const GROUPS: NotificationGroup[] = ["Today", "Yesterday", "Earlier"]
+const GROUPS: NotificationGroup[] = ["今天", "昨天", "更早"]
 
 type SheetTab = "all" | "unread"
 
@@ -668,13 +668,13 @@ function AllNotificationsSheet({
           onMarkAllRead={onMarkAllRead}
           title={
             <SheetTitle className="truncate text-sm font-semibold">
-              Notifications
+              通知
             </SheetTitle>
           }
           close={
             <SheetClose
               render={
-                <Button variant="ghost" size="icon-xs" aria-label="Close" />
+                <Button variant="ghost" size="icon-xs" aria-label="关闭" />
               }
             >
               <XIcon className="size-3.5" aria-hidden="true" />
@@ -682,7 +682,7 @@ function AllNotificationsSheet({
           }
         />
         <SheetDescription className="sr-only">
-          Every notification, newest first.
+          所有通知，按时间从新到旧排列。
         </SheetDescription>
 
         <Tabs
@@ -700,13 +700,13 @@ function AllNotificationsSheet({
               value="all"
               className="h-full flex-none px-0 py-2 after:-bottom-px!"
             >
-              All
+              全部
             </TabsTrigger>
             <TabsTrigger
               value="unread"
               className="h-full flex-none gap-1.5 px-0 py-2 after:-bottom-px!"
             >
-              Unread
+              未读
               {unreadCount > 0 && (
                 <Badge variant="outline" radius="full" className="tabular-nums">
                   {unreadCount}
@@ -723,9 +723,9 @@ function AllNotificationsSheet({
                 className="size-5 text-muted-foreground"
                 aria-hidden="true"
               />
-              <p className="text-sm font-medium">You are all caught up</p>
+              <p className="text-sm font-medium">已全部处理完毕</p>
               <p className="text-xs text-muted-foreground">
-                Nothing is unread.
+                没有未读通知。
               </p>
             </div>
           ) : (
@@ -852,14 +852,14 @@ export function NotificationsMenu({
         .build()
         .then(({ body, type, summary }) => {
           saveFile(file.name, body, type)
-          toast.success("CSV downloaded", {
+          toast.success("CSV 已下载", {
             description: `${file.name}, ${summary}`,
             icon: TOAST_SUCCESS_ICON,
           })
         })
         .catch(() =>
-          toast.error("Download failed", {
-            description: "This browser blocked the download.",
+          toast.error("下载失败", {
+            description: "浏览器阻止了本次下载。",
             icon: TOAST_ERROR_ICON,
           })
         )
@@ -882,12 +882,12 @@ export function NotificationsMenu({
       return next
     })
     persistRead(unreadIds)
-    toast.success("All caught up", {
-      description: `${count === 1 ? "1 notification" : `${count} notifications`} marked as read`,
+    toast.success("已全部读完", {
+      description: `${count === 1 ? "1 条通知" : `${count} 条通知`}已标为已读`,
       icon: TOAST_SUCCESS_ICON,
       duration: UNDO_MS,
       action: {
-        label: "Undo",
+        label: "撤销",
         onClick: () => {
           setOverrides((current) => ({ ...current, ...prior }))
           persistRead(unreadIds, true)
@@ -900,12 +900,12 @@ export function NotificationsMenu({
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
-          aria-label="Open notifications"
+          aria-label="打开通知"
           render={
             <Button
               variant={variant === "panel" ? "outline" : "ghost"}
               size="icon"
-              aria-label={`Notifications, ${unreadCount} unread`}
+              aria-label={`通知，${unreadCount} 条未读`}
               className={
                 variant === "panel" ? "relative size-11 shrink-0" : undefined
               }

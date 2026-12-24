@@ -26,17 +26,16 @@ export default function Error({
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-6 text-center">
       <div className="flex flex-col gap-2">
         <p className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
-          Error
+          错误
         </p>
         <h1 className="text-2xl font-semibold tracking-tight text-balance">
-          Something went wrong
+          页面出错了
         </h1>
         <p className="text-sm text-pretty text-muted-foreground">
-          The page failed to render. Try again, and if it keeps happening the
-          details are in the console.
+          页面未能正常渲染。请重试；如果问题持续出现，详情可在控制台查看。
         </p>
       </div>
-      <Button onClick={reset}>Try again</Button>
+      <Button onClick={reset}>重试</Button>
     </main>
   )
 }

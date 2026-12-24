@@ -98,7 +98,7 @@ export const FINANCE_MONTHS: IFinanceMonth[] = Array.from(
 
     return {
       key: format(month, "yyyy-MM"),
-      label: format(month, "MMM yyyy"),
+      label: format(month, "yyyy年M月"),
     }
   }
 )
@@ -343,11 +343,11 @@ export interface LineBook {
 
 /** The lines under Cash and Operating Flow, by id, with their own names. */
 export const DERIVED_LABELS = {
-  collections: "Customer Cash Collections",
-  "operating-outflows": "Operating Cash Outflows",
-  "opening-cash-balance": "Opening Cash Balance",
-  "operating-cash-movement": "Operating Cash Movement",
-  "treasury-income": "Interest Income",
+  collections: "客户回款",
+  "operating-outflows": "经营现金流出",
+  "opening-cash-balance": "期初现金余额",
+  "operating-cash-movement": "经营现金净变动",
+  "treasury-income": "利息收入",
 } as const
 
 export type DerivedId = keyof typeof DERIVED_LABELS
@@ -366,7 +366,7 @@ export const SEED_BOOK: LineBook = {
 export function buildTreasuryLines(book: LineBook): IFinanceLine[] {
   const incomeLine: IFinanceLine = {
     id: "income",
-    label: "Income",
+    label: "收入",
     section: "revenue",
     searchTerms: ["revenue", "collections"],
     values: sumSeries(book.income),
@@ -375,7 +375,7 @@ export function buildTreasuryLines(book: LineBook): IFinanceLine[] {
 
   const expensesLine: IFinanceLine = {
     id: "expenses",
-    label: "Expenses",
+    label: "支出",
     section: "operating",
     searchTerms: ["opex", "spend", "burn"],
     values: sumSeries(book.expenses),
@@ -384,7 +384,7 @@ export function buildTreasuryLines(book: LineBook): IFinanceLine[] {
 
   const fundingLine: IFinanceLine = {
     id: "funding",
-    label: "Treasury",
+    label: "资金",
     section: "funding",
     searchTerms: ["interest", "treasury", "deposits"],
     values: sumSeries(book.funding),
