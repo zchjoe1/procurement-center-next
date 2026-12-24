@@ -34,12 +34,10 @@ import {
   BUILT_IN_VIEWS,
   EMPTY_FILTER_QUERY,
   matchesAuditFilters,
-  OPEN_DENIALS_VIEW_ID,
   withRule,
-} from "./audit-filters"
+} from "./audit-filter-core"
 import { AuditGridView } from "./audit-grid-view"
 import {
-  inPriorRange,
   inRange,
   inSpan,
   matchesSearch,
@@ -47,17 +45,14 @@ import {
   type BucketSpan,
 } from "./audit-query"
 import { NEW_ENTRY, type EntrySheetState } from "./columns"
-import {
-  ACTORS,
-  CURRENT_REVIEWER,
-  ENTITY_BOOKS,
-  EVENTS,
-  formatMoney,
-  type AuditEvent,
-  type Outcome,
-  type SavedView,
-  type TimeRange,
-} from "./data"
+import { ACTORS, CURRENT_REVIEWER, ENTITY_BOOKS } from "./data-constants"
+import type {
+  AuditEvent,
+  Outcome,
+  SavedView,
+  SupplierSaved,
+  TimeRange,
+} from "./data-types"
 import {
   editEntry,
   entryFromDraft,
@@ -65,8 +60,6 @@ import {
   type EntryDraft,
 } from "./entry-draft"
 import { TOAST_SUCCESS_ICON } from "./icons"
-import { SignalRow } from "./signal-row"
-import type { SupplierSaved } from "./data-types"
 import type { EventSheetProps } from "./supplier-event-sheet"
 import { SUPPLIER_VIEWS } from "./supplier-filters"
 import { supplierSummaryOf } from "./supplier-summary"
@@ -78,13 +71,13 @@ const UNDO_TOAST_MS = 8000
 
 type ReviewFields = Pick<AuditEvent, "reviewedBy" | "reviewedAt">
 
-/** The seed's highest entry number: new entries count on from it. */
-const SEED_ENTRY_NUMBER = highestEntryNumber(EVENTS)
+const formatCurrency = (amount: number, currency: string) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount)
 
 /** "JE-4130, $1,200.00 to 6400 Software": a journal in one toast line. */
 const entryLine = (event: AuditEvent) =>
   event.journal
-    ? `${event.journal.entry}, ${formatMoney(
+    ? `${event.journal.entry}, ${formatCurrency(
         event.journal.amount,
         ENTITY_BOOKS[event.environment].currency
       )} to ${event.journal.debit}`
@@ -120,10 +113,9 @@ export type AuditLogProps = {
 }
 
 export function AuditLogBase({
-  initialEvents,
+  initialEvents = [],
   initialSearch,
   columnFactory,
-  outcomeLabels,
   signalModules,
   summaryStrip,
   showNewEntry = true,
@@ -136,64 +128,7 @@ export function AuditLogBase({
   /** 侧边抽屉组件：供应商页传 SupplierEventSheet，审计日志默认传 EventSheet。 */
   SheetComponent: ComponentType<EventSheetProps>
 }) {
-  const seedEvents = initialEvents ?? EVENTS
-  const [events, setEvents] = useState<AuditEvent[]>(seedEvents)
-
-  // 供应商编辑成功：就地更新事件里的供应商字段，抽屉与表格立即回显
-  // （块把 events 存在本地 state 里，router.refresh() 不会替换它）。
-  const applySupplierSave = useCallback(
-    (updated: SupplierSaved) => {
-      setEvents((current) =>
-        current.map((event) => {
-          const supplier = event.supplier
-          if (!supplier || supplier.id !== updated.id) return event
-          const nextSupplier = {
-            ...supplier,
-            grade: gradeOfCategory(
-              updated.category === "A" || updated.category === "B" || updated.category === "C"
-                ? updated.category
-                : ""
-            ),
-            designated: updated.status,
-            contact: updated.contact || "—",
-            phone: updated.phone || "—",
-            address: updated.address || "—",
-            materials: updated.materials || "—",
-            version: updated.version,
-          }
-          return {
-            ...event,
-            summary: supplierSummaryOf(nextSupplier),
-            supplier: nextSupplier,
-          }
-        })
-      )
-    },
-    [setEvents]
-  )
-
-  const handleSupplierSaved = useCallback(
-    (updated: SupplierSaved) => {
-      applySupplierSave(updated)
-      onSupplierSaved?.(updated)
-    },
-    [applySupplierSave, onSupplierSaved]
-  )
-
-  // 供应商删除成功：从本地 events 移除该行，并清掉它的勾选状态
-  // （块把 events 存在本地 state 里，router.refresh() 只刷 RSC 的 KPI/覆盖率）。
-  // event.id 是 `SUP-<supplierId>`，必须按 event.supplier.id 比，不能用 supplier.id 比 event.id。
-  const handleSupplierDeleted = useCallback((id: string) => {
-    setEvents((current) => withoutSupplierEvent(current, id))
-    setRowSelection((current) => {
-      const eventId = `SUP-${id}`
-      if (!current[id] && !current[eventId]) return current
-      const next = { ...current }
-      delete next[id]
-      delete next[eventId]
-      return next
-    })
-  }, [])
+  const [events, setEvents] = useState<AuditEvent[]>(initialEvents)
   const [views, setViews] = useState<SavedView[]>(
     supplierView ? SUPPLIER_VIEWS : BUILT_IN_VIEWS
   )
@@ -221,15 +156,16 @@ export function AuditLogBase({
   // intact.
   const sheet = useDetachedState<EntrySheetState>({
     activeId: null,
-    retainedId: EVENTS[0].id,
+    retainedId: initialEvents[0]?.id ?? "",
     open: false,
     form: null,
     focusAfterClose: null,
   })
   // Entry numbers only grow, so an entry added, undone and added again takes
   // a new one, as the Dashboard's invoice numbers do.
-  const entrySeq = useRef(SEED_ENTRY_NUMBER)
-  const [nextEntryNumber, setNextEntryNumber] = useState(SEED_ENTRY_NUMBER + 1)
+  const seedEntryNumber = highestEntryNumber(initialEvents)
+  const entrySeq = useRef(seedEntryNumber)
+  const [nextEntryNumber, setNextEntryNumber] = useState(seedEntryNumber + 1)
 
   const pendingRef = useRef<number | null>(null)
   const gridRef = useRef<HTMLElement>(null)
@@ -251,6 +187,91 @@ export function AuditLogBase({
       appliedRange,
     }
   })
+
+  // 供应商编辑成功：就地更新事件里的供应商字段、summary 与 outcome，抽屉与表格立即回显
+  // （块把 events 存在本地 state 里，router.refresh() 不会替换它）。
+  const applySupplierSave = useCallback((updated: SupplierSaved) => {
+    setEvents((current) =>
+      current.map((event) => {
+        const supplier = event.supplier
+        if (!supplier || supplier.id !== updated.id) return event
+        const nextSupplier = {
+          ...supplier,
+          grade: gradeOfCategory(
+            updated.category === "A" || updated.category === "B" || updated.category === "C"
+              ? updated.category
+              : ""
+          ),
+          designated: updated.status,
+          contact: updated.contact || "—",
+          phone: updated.phone || "—",
+          address: updated.address || "—",
+          materials: updated.materials || "—",
+          version: updated.version,
+        }
+        const outcome: Outcome =
+          updated.status === "已定点" ? "success" : "denied"
+        return {
+          ...event,
+          outcome,
+          summary: supplierSummaryOf(nextSupplier),
+          supplier: nextSupplier,
+        }
+      })
+    )
+  }, [])
+
+  const handleSupplierSaved = useCallback(
+    (updated: SupplierSaved) => {
+      applySupplierSave(updated)
+      onSupplierSaved?.(updated)
+    },
+    [applySupplierSave, onSupplierSaved]
+  )
+
+  // 供应商删除成功：从本地 events 移除该行，并清掉它的勾选状态
+  // （块把 events 存在本地 state 里，router.refresh() 只刷 RSC 的 KPI/覆盖率）。
+  // event.id 是 `SUP-<supplierId>`，必须按 event.supplier.id 比，不能用 supplier.id 比 event.id。
+  const handleSupplierDeleted = useCallback((id: string) => {
+    setEvents((current) => withoutSupplierEvent(current, id))
+    setRowSelection((current) => {
+      const eventId = `SUP-${id}`
+      if (!current[id] && !current[eventId]) return current
+      const next = { ...current }
+      delete next[id]
+      delete next[eventId]
+      return next
+    })
+  }, [])
+
+  // 抽屉内上传/删除证件、增删开票抬头别名后，按 id 刷新该供应商的本地事件快照
+  // （certCount / certs / yearSupplyCents / summary 等立即同步，无需整页刷新）。
+  const handleSupplierRefresh = useCallback(
+    async (supplierId: string) => {
+      if (!resolveEventDetail) return
+      const target = latestRef.current.events.find(
+        (event) => event.supplier?.id === supplierId
+      )
+      if (!target?.supplier) return
+      const detail = await resolveEventDetail(target).catch(() => null)
+      if (!detail) return
+      setEvents((current) =>
+        current.map((event) => {
+          if (event.supplier?.id !== supplierId) return event
+          const nextSupplier = { ...event.supplier, ...detail }
+          const outcome: Outcome =
+            nextSupplier.designated === "已定点" ? "success" : "denied"
+          return {
+            ...event,
+            outcome,
+            summary: supplierSummaryOf(nextSupplier),
+            supplier: nextSupplier,
+          }
+        })
+      )
+    },
+    [resolveEventDetail]
+  )
   useEffect(() => {
     return () => {
       if (pendingRef.current !== null) window.clearTimeout(pendingRef.current)
@@ -281,28 +302,9 @@ export function AuditLogBase({
     () => rangeEvents.filter(matchesQuery),
     [rangeEvents, matchesQuery]
   )
-  // The same chips over the window before, so the chart compares like with like.
-  const priorTotal = useMemo(
-    () => inPriorRange(events, appliedRange).filter(matchesQuery).length,
-    [events, appliedRange, matchesQuery]
-  )
   const gridEvents = useMemo(
     () => (bucketSpan ? queryEvents.filter(matchesGrid) : queryEvents),
     [queryEvents, bucketSpan, matchesGrid]
-  )
-  // The queue ignores the chips but follows the chart's time selection.
-  const deniedInScope = useMemo(
-    () =>
-      rangeEvents.filter(
-        (event) =>
-          event.outcome === "denied" &&
-          (!bucketSpan || inSpan(event, bucketSpan, appliedRange))
-      ),
-    [rangeEvents, bucketSpan, appliedRange]
-  )
-  const deniedQueue = useMemo(
-    () => deniedInScope.filter((event) => !event.reviewedBy),
-    [deniedInScope]
   )
   const viewCounts = useMemo(
     () =>
@@ -687,20 +689,6 @@ export function AuditLogBase({
     )
   }
 
-  function handleReviewAll() {
-    // No search or bar narrows it, so the grid count equals the queue's.
-    setSearch("")
-    setBucketSpan(null)
-    setRowSelection({})
-    resetPage()
-    handleSelectView(OPEN_DENIALS_VIEW_ID)
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    gridRef.current?.scrollIntoView({
-      behavior: reduce ? "auto" : "smooth",
-      block: "start",
-    })
-  }
-
   return (
     <TooltipProvider delay={200}>
       {/* Inside the shell the inset is the page: it pads it and sets its
@@ -724,7 +712,7 @@ export function AuditLogBase({
                   ? "grid grid-cols-1 gap-4"
                   : signalModules
                     ? "grid grid-cols-1 items-start gap-4 @4xl:grid-cols-5"
-                    : "grid grid-cols-1 items-stretch gap-4 @4xl:grid-cols-5"
+                    : "grid grid-cols-1 gap-4"
               }
             >
               {summaryStrip ? null : signalModules ? (
@@ -732,31 +720,12 @@ export function AuditLogBase({
                   <div className="min-w-0 @4xl:col-span-3">{signalModules.left}</div>
                   <div className="min-w-0 @4xl:col-span-2">{signalModules.right}</div>
                 </>
-              ) : (
-              <SignalRow
-                events={queryEvents}
-                priorTotal={priorTotal}
-                range={appliedRange}
-                selection={bucketSpan}
-                onSelectionChange={(span) => {
-                  setBucketSpan(span)
-                  setRowSelection({})
-                  resetPage()
-                }}
-                denied={deniedQueue}
-                inScope={deniedInScope}
-                sheet={sheet}
-                onOpenEvent={handleOpenEvent}
-                onReview={handleToggleReview}
-                onReviewAll={handleReviewAll}
-                outcomeLabels={outcomeLabels}
-              />
-              )}
+              ) : null}
               <section
                 ref={gridRef}
                 aria-label={supplierView ? "供应商列表" : "记录"}
                 className={
-                  summaryStrip
+                  summaryStrip || !signalModules
                     ? "min-w-0 scroll-mt-4"
                     : "min-w-0 scroll-mt-4 @4xl:col-span-5"
                 }
@@ -804,6 +773,7 @@ export function AuditLogBase({
                   canEditSupplier={canEditSupplier}
                   onSupplierSaved={handleSupplierSaved}
                   onSupplierDeleted={handleSupplierDeleted}
+                  onSupplierRefresh={handleSupplierRefresh}
                   SheetComponent={SheetComponent}
                   onNewEntry={handleNewEntry}
                   onEditEntry={handleEditEntry}

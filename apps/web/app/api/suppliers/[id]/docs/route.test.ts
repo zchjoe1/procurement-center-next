@@ -90,11 +90,16 @@ afterAll(async () => {
   delete process.env.ALLOW_SUPPLIER_DOC_WRITES
 })
 
-function multipart(fields: Record<string, string>, withFile = false, fileName = "营业执照.pdf") {
+function multipart(
+  fields: Record<string, string>,
+  withFile = false,
+  fileName = "营业执照.pdf",
+  content = "%PDF-1.4 fake-pdf-content"
+) {
   const form = new FormData()
   for (const [k, v] of Object.entries(fields)) form.set(k, v)
   if (withFile) {
-    form.set("file", new File([Buffer.from("fake-pdf-content")], fileName, { type: "application/pdf" }))
+    form.set("file", new File([Buffer.from(content)], fileName, { type: "application/pdf" }))
   }
   return form
 }
@@ -139,6 +144,15 @@ describe.skipIf(!schemaReady)("资质写入接口闸门", () => {
     process.env.ALLOW_SUPPLIER_DOC_WRITES = "1"
     const res = await post(multipart({ type: "营业执照", name: "营业执照" }, true, "bad.exe"), adminCookie)
     if (res.status !== 400) console.error("[调试] 非法扩展名响应:", res.status, await res.clone().text())
+    expect(res.status).toBe(400)
+  })
+
+  it("伪装后缀（魔数不匹配）400（不落盘、不写库）", async () => {
+    process.env.ALLOW_SUPPLIER_DOC_WRITES = "1"
+    const res = await post(
+      multipart({ type: "营业执照", name: "伪装PDF" }, true, "spoof.pdf", "MZ-not-a-pdf"),
+      adminCookie
+    )
     expect(res.status).toBe(400)
   })
 

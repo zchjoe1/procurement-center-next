@@ -13,6 +13,7 @@
  */
 
 import { getChannelValue } from "@/lib/channel-config"
+import { validateChannelBaseUrl } from "@/lib/channel-url-guard"
 
 export interface LlmChannelConfig {
   baseUrl: string
@@ -20,7 +21,7 @@ export interface LlmChannelConfig {
   model: string
 }
 
-/** 调用时解析全部四个键（页面改完即刻生效）。 */
+/** 调用时解析全部配置键（页面改完即刻生效）。 */
 export async function llmConfig(): Promise<LlmChannelConfig> {
   const [baseUrl, apiKey, model] = await Promise.all([
     getChannelValue("llm.baseUrl"),
@@ -44,12 +45,11 @@ export async function llmKeyMissing(): Promise<boolean> {
 type LlmResult = { ok: boolean; answer?: string; message?: string }
 
 async function callChat(
-  model: string,
   content: unknown,
   timeoutMs: number,
   system: string
 ): Promise<LlmResult> {
-  const { baseUrl, apiKey } = await llmConfig()
+  const { baseUrl, apiKey, model } = await llmConfig()
   if (!apiKey) {
     return {
       ok: false,
@@ -57,10 +57,15 @@ async function callChat(
         "未配置大模型网关 Key（系统设置 → 外部通道 → 大模型网关，或环境变量 LLM_API_KEY）。标准识别走 New API 网关（需鉴权），请配置后重试。",
     }
   }
+  const checkedUrl = validateChannelBaseUrl(baseUrl, "大模型网关地址")
+  if (!checkedUrl.ok) {
+    return { ok: false, message: checkedUrl.error }
+  }
+
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
   try {
-    const resp = await fetch(chatCompletionsUrl(baseUrl), {
+    const resp = await fetch(chatCompletionsUrl(checkedUrl.normalized), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -104,27 +109,21 @@ async function callChat(
  * 视觉识别（标准文件图片）。图片/PDF 抽取较慢，实测约 15~109s，内置 180s 硬上限。
  */
 export function callVisionLLM(dataUrl: string, prompt: string): Promise<LlmResult> {
-  return llmConfig().then(({ model }) =>
-    callChat(
-      model,
-      [
-        { type: "text", text: prompt },
-        { type: "image_url", image_url: { url: dataUrl } },
-      ],
-      180_000,
-      "你是原材料采购标准识别助手，擅长从标准文件图片/扫描件中准确提取结构化字段。只输出要求的结构化内容，不要编造未见信息。"
-    )
+  return callChat(
+    [
+      { type: "text", text: prompt },
+      { type: "image_url", image_url: { url: dataUrl } },
+    ],
+    180_000,
+    "你是原材料采购标准识别助手，擅长从标准文件图片/扫描件中准确提取结构化字段。只输出要求的结构化内容，不要编造未见信息。"
   )
 }
 
 /** 文本解析（PDF 抽取出的全文走文本模型）。 */
 export function callTextLLM(prompt: string, userText: string): Promise<LlmResult> {
-  return llmConfig().then(({ model }) =>
-    callChat(
-      model,
-      prompt + "\n\n以下是标准文件全文文本：\n\n" + userText.slice(0, 60_000),
-      120_000,
-      "你是原材料采购标准识别助手，擅长从标准文件文本中准确提取结构化字段。只输出要求的结构化内容，不要编造未见信息。"
-    )
+  return callChat(
+    prompt + "\n\n以下是标准文件全文文本：\n\n" + userText.slice(0, 60_000),
+    120_000,
+    "你是原材料采购标准识别助手，擅长从标准文件文本中准确提取结构化字段。只输出要求的结构化内容，不要编造未见信息。"
   )
 }

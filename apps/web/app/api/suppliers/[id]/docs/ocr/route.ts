@@ -2,13 +2,12 @@ import { randomUUID } from "node:crypto"
 
 import { NextRequest, NextResponse } from "next/server"
 
-import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { CERT_PROMPT, fieldsFromAnswer } from "@/lib/cert-ocr"
 import { NO_STORE } from "@/lib/http-cache"
+import { callTextLLM, callVisionLLM, llmKeyMissing } from "@/lib/llm"
+import { requireAdminUser } from "@/lib/require-admin"
 
 const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
-import { callTextLLM, callVisionLLM, llmKeyMissing } from "@/lib/llm"
-import { requireAdmin } from "@/lib/require-admin"
 
 /**
  * 供应商资质 OCR 识别（管理员专属，异步任务制）。
@@ -73,13 +72,10 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  // 权限：未登录 401、非 admin 403（不让 viewer 白嫖模型额度）。
-  const denied = await requireAdmin(request)
-  if (denied) return denied
-  const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
-  if (!user) {
-    return NextResponse.json({ ok: false, error: "未登录" }, { status: 401 })
-  }
+  // 权限：未登录 401、非 admin 403（不让 viewer 白嫖模型额度；单次查库取操作者）。
+  const auth = await requireAdminUser(request)
+  if (!auth.ok) return auth.response
+  const user = auth.user
 
   const id = Number((await params).id)
   if (!Number.isInteger(id) || id <= 0) {
@@ -164,15 +160,9 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const denied = await requireAdmin(request)
-  if (denied) return denied
-  const user = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
-  if (!user) {
-    return NextResponse.json(
-      { ok: false, error: "未登录" },
-      { status: 401, headers: NO_STORE_HEADERS }
-    )
-  }
+  const auth = await requireAdminUser(request)
+  if (!auth.ok) return auth.response
+  const user = auth.user
 
   const id = Number((await params).id)
   if (!Number.isInteger(id) || id <= 0) {

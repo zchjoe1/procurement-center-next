@@ -162,7 +162,10 @@ const CSV_STATUS: Record<CertStatus, string> = {
 };
 
 function csvCell(value: string | number): string {
-  const text = String(value ?? "");
+  let text = String(value ?? "");
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
@@ -497,8 +500,6 @@ export function SupplierCertView({
 
   return (
     <div className="@container flex min-w-0 flex-col gap-3">
-      <h1 className="sr-only">资质管理</h1>
-
       <div className="no-scrollbar flex snap-x snap-mandatory scroll-smooth items-stretch gap-4 overflow-x-auto @2xl:grid @2xl:grid-cols-4 @2xl:snap-none @2xl:overflow-visible">
         <KpiCard
           className={KPI_CARD_CLASS}

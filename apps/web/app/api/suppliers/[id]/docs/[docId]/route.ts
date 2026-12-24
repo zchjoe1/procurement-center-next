@@ -2,9 +2,8 @@ import { unlink } from "node:fs/promises"
 
 import { NextRequest, NextResponse } from "next/server"
 
-import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { prisma } from "@/lib/db"
-import { requireAdmin } from "@/lib/require-admin"
+import { requireAdminUser } from "@/lib/require-admin"
 import { docWritesEnabled, resolveStoredDoc } from "@/lib/supplier-doc-write"
 
 /**
@@ -26,8 +25,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; docId: string }> }
 ) {
-  const denied = await requireAdmin(request)
-  if (denied) return denied
+  const auth = await requireAdminUser(request)
+  if (!auth.ok) return auth.response
+  const actor = auth.user
   if (!docWritesEnabled()) {
     return fail("资质删除功能尚未开启（需设置 ALLOW_SUPPLIER_DOC_WRITES=1）", 503)
   }
@@ -40,9 +40,6 @@ export async function DELETE(
 
   const doc = await prisma.supplierDoc.findUnique({ where: { id: docId } })
   if (!doc || doc.supplierId !== supplierId) return fail("证件不存在", 404)
-
-  const actor = await getSessionUser(tokenFromCookie(request.headers.get("cookie")))
-  if (!actor) return fail("未登录", 401)
 
   const after = {
     id: doc.id,

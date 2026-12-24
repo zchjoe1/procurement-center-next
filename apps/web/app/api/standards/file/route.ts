@@ -17,7 +17,7 @@ import { requireSession } from "@/lib/require-session"
  */
 
 const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads", "standards")
-const ALLOWED = /\.(pdf|docx|jpe?g|png)$/i
+const ALLOWED = /\.(pdf|docx|jpe?g|png|gif)$/i
 
 const MIME: Record<string, string> = {
   pdf: "application/pdf",
@@ -25,6 +25,7 @@ const MIME: Record<string, string> = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   png: "image/png",
+  gif: "image/gif",
 }
 
 export async function GET(request: Request) {

@@ -27,6 +27,7 @@ import { GET as getStandardById } from "./standards/[id]/route"
 import { GET as getStandardsByMaterial } from "./standards/by-material/route"
 import { GET as getStandardsFile } from "./standards/file/route"
 import { GET as getStandards } from "./standards/route"
+import { GET as getSupplierDocFile } from "./suppliers/[id]/docs/[docId]/file/route"
 import { GET as getVisitPhoto } from "./suppliers/visit-photo/route"
 
 /**
@@ -57,6 +58,13 @@ describe("GET API handler 层鉴权补齐", () => {
     { name: "/api/standards/by-material", run: () => getStandardsByMaterial(new NextRequest("http://localhost/api/standards/by-material?material=萤石")) },
     { name: "/api/standards/file", run: () => getStandardsFile(new Request("http://localhost/api/standards/file?name=a.pdf")) },
     { name: "/api/standards", run: () => getStandards(new Request("http://localhost/api/standards")) },
+    {
+      name: "/api/suppliers/[id]/docs/[docId]/file",
+      run: () =>
+        getSupplierDocFile(new NextRequest("http://localhost/api/suppliers/1/docs/1/file"), {
+          params: Promise.resolve({ id: "1", docId: "1" }),
+        }),
+    },
     { name: "/api/suppliers/visit-photo", run: () => getVisitPhoto(new Request("http://localhost/api/suppliers/visit-photo?file=a.jpg")) },
   ]
 

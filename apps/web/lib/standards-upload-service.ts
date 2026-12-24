@@ -19,6 +19,7 @@ import path from "node:path"
 import type { Prisma } from "@prisma/client"
 
 import { prisma } from "./db"
+import { checkFileSignature } from "./file-signature"
 import { hasUncertainCells } from "./std-extract"
 import { classifyCategory, conflictLevel, matchSubcategory, normNo } from "./standards-upload"
 
@@ -143,6 +144,8 @@ export async function uploadStandard(
       if (!ALLOWED_EXT.has(fileExt)) return fail("仅支持 PDF / DOCX / JPG / PNG / GIF 原件")
       if (file.size > MAX_BYTES) return fail("原件超过 20 MB，请压缩后重试")
       fileBuffer = Buffer.from(await file.arrayBuffer())
+      const sig = checkFileSignature(fileBuffer, fileExt)
+      if (!sig.ok) return fail(sig.message || "文件内容与扩展名不符")
       sha256 = createHash("sha256").update(fileBuffer).digest("hex")
       if (fileBuffer.length > 0 && !safeCategoryDir(category)) return fail("品类名称不合法")
     }

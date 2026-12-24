@@ -61,6 +61,8 @@ export type EventSheetProps = {
   onSupplierSaved?: (updated: SupplierSaved) => void
   /** 删除成功后把 id 交给上层，从本地列表 state 移除该行。 */
   onSupplierDeleted?: (id: string) => void
+  /** 抽屉内证件/别名变更后刷新本家明细，保持抽屉与列表同步。 */
+  onSupplierRefresh?: (id: string) => Promise<void> | void
   /** Where focus goes once the sheet has closed. */
   finalFocus: () => HTMLElement | boolean
 }
@@ -76,6 +78,7 @@ function SupplierEventView({
   onStartSupplierEdit,
   onSavedSupplier,
   onDeletedSupplier,
+  onRefreshSupplier,
   onCancelSupplier,
 }: {
   event: AuditEvent
@@ -88,6 +91,7 @@ function SupplierEventView({
   onStartSupplierEdit: () => void
   onSavedSupplier: (updated: SupplierSaved) => void
   onDeletedSupplier: (id: string) => void
+  onRefreshSupplier?: (id: string) => Promise<void> | void
   onCancelSupplier: () => void
 }) {
   const inGrid = index >= 0
@@ -157,6 +161,9 @@ function SupplierEventView({
         editing={supplierEditing}
         canEditSupplier={canEditSupplier}
         onSaved={onSavedSupplier}
+        onRefresh={
+          onRefreshSupplier ? () => onRefreshSupplier(supplier.id) : undefined
+        }
         onCancel={onCancelSupplier}
       />
 
@@ -263,6 +270,7 @@ export function SupplierEventSheet({
   canEditSupplier = false,
   onSupplierSaved,
   onSupplierDeleted,
+  onSupplierRefresh,
   finalFocus,
   index,
   total,
@@ -325,6 +333,7 @@ export function SupplierEventSheet({
               onSupplierSaved?.(updated)
             }}
             onDeletedSupplier={(id) => onSupplierDeleted?.(id)}
+            onRefreshSupplier={onSupplierRefresh}
             onCancelSupplier={() => setEditingSupplierId(null)}
           />
         ) : (

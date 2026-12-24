@@ -49,33 +49,35 @@ async function pdfToPayload(file: File): Promise<
   const pdfjs = await loadPdfjs()
   const data = await file.arrayBuffer()
   const loadingTask = pdfjs.getDocument({ data })
-  const doc = await loadingTask.promise
-  const parts: string[] = []
-  const pageCount = Math.min(doc.numPages, MAX_PDF_PAGES)
-  for (let i = 1; i <= pageCount; i++) {
-    const page = await doc.getPage(i)
-    const content = await page.getTextContent()
-    parts.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "))
+  try {
+    const doc = await loadingTask.promise
+    const parts: string[] = []
+    const pageCount = Math.min(doc.numPages, MAX_PDF_PAGES)
+    for (let i = 1; i <= pageCount; i++) {
+      const page = await doc.getPage(i)
+      const content = await page.getTextContent()
+      parts.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "))
+    }
+    const text = parts.join("\n").replace(/\s+/g, " ").trim()
+    if (text.length >= TEXT_MIN_CHARS) {
+      return { mode: "text", text }
+    }
+    // 扫描件：首页渲染成图（宽度约 1600px，保证表格数字可辨）
+    const page = await doc.getPage(1)
+    const base = page.getViewport({ scale: 1 })
+    const scale = Math.min(3, RENDER_TARGET_WIDTH / base.width)
+    const viewport = page.getViewport({ scale })
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.floor(viewport.width)
+    canvas.height = Math.floor(viewport.height)
+    const ctx = canvas.getContext("2d")
+    if (!ctx) throw new Error("无法创建画布渲染 PDF 首页")
+    await page.render({ canvas, canvasContext: ctx, viewport }).promise
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.9)
+    return { mode: "image", dataUrl }
+  } finally {
+    await loadingTask.destroy().catch(() => {})
   }
-  const text = parts.join("\n").replace(/\s+/g, " ").trim()
-  if (text.length >= TEXT_MIN_CHARS) {
-    await loadingTask.destroy()
-    return { mode: "text", text }
-  }
-  // 扫描件：首页渲染成图（宽度约 1600px，保证表格数字可辨）
-  const page = await doc.getPage(1)
-  const base = page.getViewport({ scale: 1 })
-  const scale = Math.min(3, RENDER_TARGET_WIDTH / base.width)
-  const viewport = page.getViewport({ scale })
-  const canvas = document.createElement("canvas")
-  canvas.width = Math.floor(viewport.width)
-  canvas.height = Math.floor(viewport.height)
-  const ctx = canvas.getContext("2d")
-  if (!ctx) throw new Error("无法创建画布渲染 PDF 首页")
-  await page.render({ canvas, canvasContext: ctx, viewport }).promise
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.9)
-  await loadingTask.destroy()
-  return { mode: "image", dataUrl }
 }
 
 async function startExtract(
@@ -94,10 +96,12 @@ async function startExtract(
   return data.taskId
 }
 
-async function pollExtract(taskId: string): Promise<ExtractResult> {
+async function pollExtract(taskId: string, initialDelayMs = 2000): Promise<ExtractResult> {
   const deadline = Date.now() + 200_000 // 与服务端视觉 180s 上限对齐，留轮询余量
+  let delayMs = initialDelayMs
   while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 2000))
+    if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs))
+    delayMs = 2000
     const resp = await fetch(`/api/standards/extract?taskId=${encodeURIComponent(taskId)}`)
     if (!resp.ok) throw new Error("查询识别状态失败")
     const data = (await resp.json()) as {
@@ -126,5 +130,6 @@ export async function extractStandard(file: File): Promise<ExtractResult> {
         ? await pdfToPayload(file)
         : { mode: "image" as const, dataUrl: await fileToDataUrl(file) }
   const taskId = await startExtract(payload)
-  return pollExtract(taskId)
+  // DOCX 服务端几毫秒内同步完成，首次轮询不白等 2 秒。
+  return pollExtract(taskId, payload.mode === "docx" ? 0 : 2000)
 }

@@ -15,10 +15,16 @@ import { classifyCategory } from "./standards-upload"
 const XML_NAME = "word/document.xml"
 const MAX_UNZIP_BYTES = 20 * 1024 * 1024
 
+function safeCodePoint(cp: number, fallback: string): string {
+  return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff
+    ? String.fromCodePoint(cp)
+    : fallback
+}
+
 function decodeXmlEntities(s: string): string {
   return s
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (m, h) => safeCodePoint(parseInt(h, 16), m))
+    .replace(/&#(\d+);/g, (m, d) => safeCodePoint(Number(d), m))
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
@@ -45,10 +51,12 @@ export function readZipEntry(buf: Buffer, target: string): string | null {
     if (cdOffset + 46 > buf.length || buf.readUInt32LE(cdOffset) !== 0x02014b50) return null
     const method = buf.readUInt16LE(cdOffset + 10)
     const compSize = buf.readUInt32LE(cdOffset + 20)
+    const uncompSize = buf.readUInt32LE(cdOffset + 24)
     const nameLen = buf.readUInt16LE(cdOffset + 28)
     const extraLen = buf.readUInt16LE(cdOffset + 30)
     const commentLen = buf.readUInt16LE(cdOffset + 32)
     const localOffset = buf.readUInt32LE(cdOffset + 42)
+    if (cdOffset + 46 + nameLen + extraLen + commentLen > buf.length) return null
     const name = buf.subarray(cdOffset + 46, cdOffset + 46 + nameLen).toString("utf8")
     cdOffset += 46 + nameLen + extraLen + commentLen
 
@@ -57,10 +65,17 @@ export function readZipEntry(buf: Buffer, target: string): string | null {
     const localNameLen = buf.readUInt16LE(localOffset + 26)
     const localExtraLen = buf.readUInt16LE(localOffset + 28)
     const dataStart = localOffset + 30 + localNameLen + localExtraLen
+    if (dataStart > buf.length || compSize > buf.length - dataStart) return null
+    if (compSize > MAX_UNZIP_BYTES || uncompSize > MAX_UNZIP_BYTES) return null
     const data = buf.subarray(dataStart, dataStart + compSize)
-    if (data.length > MAX_UNZIP_BYTES) return null
     if (method === 0) return data.toString("utf8")
-    if (method === 8) return inflateRawSync(data).toString("utf8")
+    if (method === 8) {
+      try {
+        return inflateRawSync(data, { maxOutputLength: MAX_UNZIP_BYTES }).toString("utf8")
+      } catch {
+        return null
+      }
+    }
     return null
   }
   return null
@@ -74,21 +89,82 @@ function textOf(xml: string): string {
   return parts.join("").trim()
 }
 
-function cellsOf(rowXml: string): string[] {
-  const cells: string[] = []
-  for (const m of rowXml.matchAll(/<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g)) {
-    cells.push(textOf(m[1]).replace(/\s+/g, " ").trim())
+function extractDirectElements(xml: string, targetTag: "tr" | "tc"): string[] {
+  const out: string[] = []
+  let tblDepth = 0
+  let targetDepth = 0
+  let start = 0
+  const re =
+    targetTag === "tr"
+      ? /<(\/?)w:(tbl|tr)(?=[\s/>])([^>]*)>/g
+      : /<(\/?)w:(tbl|tc)(?=[\s/>])([^>]*)>/g
+  for (const m of xml.matchAll(re)) {
+    const isClose = m[1] === "/"
+    const tag = m[2]
+    const isSelfClose = !isClose && m[3].trimEnd().endsWith("/")
+    if (isSelfClose) continue
+    if (tag === "tbl") {
+      tblDepth += isClose ? -1 : 1
+      if (tblDepth < 0) tblDepth = 0
+      continue
+    }
+    if (tblDepth > 0) continue
+    if (!isClose) {
+      if (targetDepth === 0) start = m.index! + m[0].length
+      targetDepth++
+    } else if (targetDepth > 0) {
+      targetDepth--
+      if (targetDepth === 0) {
+        out.push(xml.slice(start, m.index!))
+      }
+    }
   }
-  return cells
+  return out
+}
+
+function cellsOf(rowXml: string): string[] {
+  return extractDirectElements(rowXml, "tc").map((cellXml) =>
+    textOf(cellXml).replace(/\s+/g, " ").trim()
+  )
 }
 
 function rowsOf(tblXml: string): string[][] {
   const rows: string[][] = []
-  for (const m of tblXml.matchAll(/<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g)) {
-    const cells = cellsOf(m[1])
+  for (const rowXml of extractDirectElements(tblXml, "tr")) {
+    const cells = cellsOf(rowXml)
     if (cells.some(Boolean)) rows.push(cells)
   }
   return rows
+}
+
+function extractTopLevelBlocks(body: string): { tag: "p" | "tbl"; content: string }[] {
+  const out: { tag: "p" | "tbl"; content: string }[] = []
+  let activeTag: "p" | "tbl" | null = null
+  let depth = 0
+  let start = 0
+  for (const m of body.matchAll(/<(\/?)w:(p|tbl)(?=[\s/>])([^>]*)>/g)) {
+    const isClose = m[1] === "/"
+    const tag = m[2] as "p" | "tbl"
+    const isSelfClose = !isClose && m[3].trimEnd().endsWith("/")
+    if (activeTag === null) {
+      if (!isClose && !isSelfClose) {
+        activeTag = tag
+        depth = 1
+        start = m.index! + m[0].length
+      }
+    } else if (tag === activeTag && !isSelfClose) {
+      if (!isClose) {
+        depth++
+      } else {
+        depth--
+        if (depth === 0) {
+          out.push({ tag: activeTag, content: body.slice(start, m.index!) })
+          activeTag = null
+        }
+      }
+    }
+  }
+  return out
 }
 
 function normalizeCell(v: string): string {
@@ -127,12 +203,12 @@ export function parseDocxStandard(buf: Buffer): DocxStandardFields | null {
   const body = bodyMatch ? bodyMatch[1] : xml
   const paragraphs: string[] = []
   const tables: string[][][] = []
-  for (const m of body.matchAll(/<w:(p|tbl)\b[^>]*>([\s\S]*?)<\/w:\1>/g)) {
-    if (m[1] === "p") {
-      const t = textOf(m[2])
+  for (const block of extractTopLevelBlocks(body)) {
+    if (block.tag === "p") {
+      const t = textOf(block.content)
       if (t) paragraphs.push(t)
     } else {
-      const rows = rowsOf(m[2])
+      const rows = rowsOf(block.content)
       if (rows.length > 1) tables.push(rows)
     }
   }

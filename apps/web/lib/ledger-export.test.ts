@@ -112,4 +112,27 @@ describe("台账导出 CSV", () => {
       })
     )
   })
+
+  it("公式注入防护：= + - @ 开头的文本字段前置单引号，数值金额不受影响", async () => {
+    mocks.invoiceFindMany.mockResolvedValue([
+      {
+        billcode: "=SUM(A1:A2)",
+        billdate: "2026-12-18 09:00:00",
+        supplierName: "+EVIL@corp",
+        amountCents: BigInt(-5000),
+        statusCode: "3",
+        currency: "人民币",
+        buyMethod: "@cmd",
+        bizName: "-张三",
+        month: "2026-12",
+      },
+    ])
+    const csv = await exportLedgerCsv("invoice", { month: "2026-12" }, "000271")
+    const line = csv.replace(/^\uFEFF/, "").split("\r\n")[1]
+    expect(line).toContain("'=SUM(A1:A2)")
+    expect(line).toContain("'+EVIL@corp")
+    expect(line).toContain("'@cmd")
+    expect(line).toContain("'-张三")
+    expect(line).toContain(",-50,")
+  })
 })

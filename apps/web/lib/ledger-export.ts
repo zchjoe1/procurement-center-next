@@ -14,7 +14,10 @@ import { contractStatusZh, invoiceStatusZh, type ListQuery } from "@/lib/ledger-
 export type ExportKind = "contract" | "invoice"
 
 function csvCell(value: unknown): string {
-  const s = String(value ?? "")
+  let s = String(value ?? "")
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`
+  }
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 

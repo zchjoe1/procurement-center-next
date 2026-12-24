@@ -97,6 +97,42 @@ describe("docx-parse", () => {
     expect(parseDocxStandard(makeDocx("<w:body><w:p>无表格</w:p></w:body>"))).toBeNull()
   })
 
+  it("安全防护：超限 ZIP 炸弹 / 截断载荷 / 越界数字实体 / 嵌套表格", () => {
+    // 1) ZIP 炸弹：解压后 > 20MB 必须返回 null 而不是 OOM
+    const huge = "A".repeat(21 * 1024 * 1024)
+    const bomb = makeDocx(huge, 8)
+    expect(bomb.length).toBeLessThan(1024 * 1024)
+    expect(readZipEntry(bomb, "word/document.xml")).toBeNull()
+    // 即便伪造 central directory 的 uncompSize 为小值，inflateRawSync maxOutputLength 也能拦住
+    const spoofed = Buffer.from(bomb)
+    const cdSig = spoofed.lastIndexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]))
+    spoofed.writeUInt32LE(100, cdSig + 24)
+    expect(readZipEntry(spoofed, "word/document.xml")).toBeNull()
+
+    // 2) 截断的 zip 载荷（dataStart + compSize 越界）返回 null
+    const normal = makeDocx(SAMPLE_XML, 8)
+    const trunc = Buffer.from(normal)
+    const normalCd = trunc.lastIndexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]))
+    trunc.writeUInt32LE(trunc.length + 9999, normalCd + 20)
+    expect(readZipEntry(trunc, "word/document.xml")).toBeNull()
+
+    // 3) 越界数字实体（如 &#x110000; / &#9999999;）不抛 RangeError
+    const xmlWithBadEntity = SAMPLE_XML.replace("H08A", "H08A&#x110000;&#9999999;")
+    const parsedEntity = parseDocxStandard(makeDocx(xmlWithBadEntity, 8))
+    expect(parsedEntity).not.toBeNull()
+    expect(parsedEntity!.chem_composition).toContain("H08A")
+
+    // 4) 嵌套 <w:tbl> 不提前截断外层成分表
+    const xmlWithNestedTbl = SAMPLE_XML.replace(
+      "<w:t>0.10</w:t>",
+      "<w:t>0.10</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t></w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t></w:t>"
+    )
+    const parsedNested = parseDocxStandard(makeDocx(xmlWithNestedTbl, 8))
+    expect(parsedNested).not.toBeNull()
+    expect(parsedNested!.chem_composition).toContain("H08A 0.10 —")
+    expect(parsedNested!.chem_composition).toContain("H08B 0.10 0.008")
+  })
+
   // 本地实测：DOCX_FIXTURE_PATH 指向真实标准原件时核对完整解析结果
   const fixture = process.env.DOCX_FIXTURE_PATH
   it("真实盘条 docx 原件完整还原 4 表 14 牌号", () => {

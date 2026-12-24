@@ -623,7 +623,7 @@ function NotificationsPanel({
  *  scrolls. Mira's Sheet sets a right sheet's edge, height and width under
  *  `data-[side=right]:`, so the inset is restated under the same variant. */
 const SHEET_SHELL =
-  "left-auto flex flex-col gap-0 overflow-hidden rounded-xl p-0 outline-none data-[side=right]:inset-y-4 data-[side=right]:right-4 data-[side=right]:h-[calc(100svh-2rem)] data-[side=right]:w-[min(28rem,calc(100vw-2rem))] data-[side=right]:sm:max-w-none"
+  "left-auto flex flex-col gap-0 overflow-hidden rounded-xl p-0 outline-none data-[side=right]:top-[calc(1rem+env(safe-area-inset-top))] data-[side=right]:bottom-[calc(1rem+var(--sheet-safe-bottom))] data-[side=right]:right-[calc(1rem+env(safe-area-inset-right))] data-[side=right]:!h-auto data-[side=right]:w-[min(28rem,calc(100vw-2rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] data-[side=right]:sm:max-w-none"
 
 const GROUPS: NotificationGroup[] = ["今天", "昨天", "更早"]
 

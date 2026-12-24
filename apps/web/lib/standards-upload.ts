@@ -147,34 +147,3 @@ export function conflictLevel(
   if (newD === oldD) return "same"
   return "older"
 }
-
-/**
- * 同名物料补充合并：把新副本里原文没有的条目按行追加，不重复。
- * 老项目走 mergeSupplementTexts 做表格化，这里保留「去重重行 + 来源标记」的语义，
- * 不重写原文表格结构（那部分要靠视觉解析，新栈暂未接）。
- */
-export function mergeSupplement(
-  original: string,
-  supplement: string,
-  tag: string
-): { merged: string; added: boolean } {
-  const base = String(original ?? "").trim()
-  const extra = String(supplement ?? "").trim()
-  if (!extra) return { merged: base, added: false }
-
-  const seen = new Set(
-    base
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
-  )
-  const additions = extra
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line && !seen.has(line))
-  if (!additions.length) return { merged: base, added: false }
-
-  const mark = `【补充来源：${tag || "补充件"}｜${new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" })}】`
-  const withMark = base.includes(mark) ? base : [base, mark].filter(Boolean).join("\n")
-  return { merged: [...withMark.split("\n"), ...additions].join("\n"), added: true }
-}

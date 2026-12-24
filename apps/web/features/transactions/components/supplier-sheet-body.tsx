@@ -249,6 +249,7 @@ export function SupplierSheetBody({
   editing = false,
   canEditSupplier = false,
   onSaved,
+  onRefresh,
   onCancel,
 }: {
   event: AuditEvent
@@ -257,6 +258,8 @@ export function SupplierSheetBody({
   /** 是否显示资质上传入口（写操作试点，仅 admin）。 */
   canEditSupplier?: boolean
   onSaved?: (updated: SupplierSaved) => void
+  /** 证件或开票抬头别名变更后通知上层刷新本家事件快照。 */
+  onRefresh?: () => Promise<void> | void
   onCancel?: () => void
 }) {
   const supplier = event.supplier
@@ -317,6 +320,7 @@ export function SupplierSheetBody({
       toast.success("已关联开票抬头")
       setAliasPick("")
       setAliasRefreshKey((key) => key + 1)
+      await onRefresh?.()
       router.refresh()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "关联失败")
@@ -339,6 +343,7 @@ export function SupplierSheetBody({
       if (!res.ok || !data?.ok) throw new Error(data?.error || "解除关联失败")
       toast.success("已解除抬头关联")
       setAliasRefreshKey((key) => key + 1)
+      await onRefresh?.()
       router.refresh()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "解除关联失败")
@@ -369,6 +374,7 @@ export function SupplierSheetBody({
       }
       toast.success(`已删除 ${pendingDelete.label}`)
       setPendingDelete(null)
+      await onRefresh?.()
       router.refresh()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "删除失败")
@@ -978,7 +984,10 @@ export function SupplierSheetBody({
           onOpenChange={setUploadOpen}
           supplierId={supplier.id}
           supplierName={supplier.name}
-          onUploaded={() => router.refresh()}
+          onUploaded={() => {
+            void onRefresh?.()
+            router.refresh()
+          }}
         />
       ) : null}
     </>

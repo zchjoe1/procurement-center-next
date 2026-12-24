@@ -88,7 +88,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { Building2, LayoutGrid, List } from "lucide-react"
 import { Detached, type DetachedState } from "@/hooks/use-detached-state"
 
-import { AUDIT_FILTER_FIELDS, COMPACT_OPERATORS } from "./audit-filters"
+import { COMPACT_OPERATORS } from "./audit-filter-core"
 import { withReview } from "./audit-query"
 import {
   createAuditColumns,
@@ -98,8 +98,12 @@ import {
   type EntrySheetState,
 } from "./columns"
 import { useCopyFeedback } from "./copy-token"
-import { type AuditEvent, type SavedView, type TimeRange } from "./data"
-import type { SupplierSaved } from "./data-types"
+import type {
+  AuditEvent,
+  SavedView,
+  SupplierSaved,
+  TimeRange,
+} from "./data-types"
 import { type EntryDraft } from "./entry-draft"
 import { SupplierCards, SupplierCompactList } from "./supplier-cards-view"
 import { exportSupplierCsv } from "./supplier-export"
@@ -225,6 +229,8 @@ type AuditGridViewProps = {
   onSupplierSaved?: (updated: SupplierSaved) => void
   /** 供应商删除成功后从本地列表移除该行。 */
   onSupplierDeleted?: (id: string) => void
+  /** 抽屉内资质/别名变更后重新拉取该供应商最新明细并回写本地列表。 */
+  onSupplierRefresh?: (id: string) => Promise<void> | void
   /** 侧边抽屉组件：供应商页注入轻量 SupplierEventSheet，避免静态拖入 shiki。 */
   SheetComponent: ComponentType<EventSheetProps>
   onNewEntry: () => void
@@ -290,6 +296,7 @@ export function AuditGridView({
   canEditSupplier = false,
   onSupplierSaved,
   onSupplierDeleted,
+  onSupplierRefresh,
   SheetComponent,
   onNewEntry,
   onEditEntry,
@@ -669,7 +676,7 @@ export function AuditGridView({
               {/* Own trigger, so it can go icon-only below sm. The bar fills the row:
                   chips stay by search, the trigger takes the trailing edge. */}
               <Filters
-                fields={supplierView ? SUPPLIER_FILTER_FIELDS : AUDIT_FILTER_FIELDS}
+                fields={SUPPLIER_FILTER_FIELDS}
                 query={query}
                 onQueryChange={onQueryChange}
                 size="default"
@@ -841,6 +848,7 @@ export function AuditGridView({
               canEditSupplier={canEditSupplier}
               onSupplierSaved={onSupplierSaved}
               onSupplierDeleted={onSupplierDeleted}
+              onSupplierRefresh={onSupplierRefresh}
               nextEntryNumber={nextEntryNumber}
               onEdit={(event) => onEditEntry(event.id)}
               onSaveEntry={onSaveEntry}

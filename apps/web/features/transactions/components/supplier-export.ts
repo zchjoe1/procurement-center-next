@@ -1,7 +1,7 @@
 import { toast } from "sonner"
 
 import { downloadFile } from "./audit-query"
-import type { AuditEvent } from "./data"
+import type { AuditEvent } from "./data-types"
 import { TOAST_ERROR_ICON, TOAST_SUCCESS_ICON } from "./icons"
 
 const supplierCsvHeader = [
@@ -11,17 +11,21 @@ const supplierCsvHeader = [
   "资质(张)",
   "考察(份)",
   "联系人",
+  "电话",
   "供货物资",
   "地址",
 ]
 
 function cell(value: unknown) {
   const text = value == null ? "" : String(value)
-  const display = text.trim() === "" || text.trim() === "—" ? "—" : text
+  let display = text.trim() === "" || text.trim() === "—" ? "—" : text
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(display)) {
+    display = `'${display}`
+  }
   return `"${display.replaceAll('"', '""')}"`
 }
 
-/** 供应商列表批量导出：只导出供应商字段，不混用审计事件列。 */
+/** 供应商列表批量导出：只导出供应商字段（带 UTF-8 BOM + 公式注入防护），不混用审计事件列。 */
 export function supplierCsv(events: AuditEvent[]): string {
   const rows = events.map((event) => {
     const s = event.supplier
@@ -32,13 +36,14 @@ export function supplierCsv(events: AuditEvent[]): string {
       s?.certCount ?? 0,
       s?.visitCount ?? 0,
       s?.contact ?? "—",
+      s?.phone ?? "—",
       s?.materials ?? "—",
       s?.address ?? "—",
     ]
       .map(cell)
       .join(",")
   })
-  return [supplierCsvHeader.map(cell).join(","), ...rows].join("\n")
+  return "\ufeff" + [supplierCsvHeader.map(cell).join(","), ...rows].join("\n")
 }
 
 export function exportSupplierCsv(events: AuditEvent[]) {
