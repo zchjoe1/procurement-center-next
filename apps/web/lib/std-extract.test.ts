@@ -207,4 +207,32 @@ describe("标准识别解析器（照老项目 lib/stdparse.js 口径）", () =>
     expect(fields.chem_composition).toContain("表1 常用不锈钢丝 %\nC Cr\nH08Cr9Mo 0.100 8.5-10.0")
     expect(fields.chem_composition).toContain("表2 其他不锈钢丝 %\nC Ni\nH0Cr19Ni12Mo2 0.060 11.0-14.0")
   })
+
+  it("首列行标签（新要求）保留为牌号，表头星号 Cr* 不被归一抹掉", () => {
+    const vf = parseVisionStandard(
+      JSON.stringify({
+        standard_no: "技原2026-27",
+        material_name: "喷雾硅铁(药)",
+        remark: "产品化学成分按表1验收，带*符号的成分按照质保书验收。产品颗粒度按表2验收。",
+        chem_composition: [
+          {
+            grade: "新要求",
+            Mn: "≤0.50",
+            Si: "43.0-47.0",
+            C: "≤0.08",
+            S: "≤0.020",
+            P: "≤0.030",
+            "Cr*": "≤0.5",
+          },
+        ],
+        particle_size: [{ grade: "新要求", "-100目": "100", "-200目": "≤50" }],
+      })
+    )
+    const fields = finalizeStandardFields(vf!)
+    expect(fields.chem_composition).toContain("Cr*")
+    expect(fields.chem_composition).toContain(
+      "新要求 ≤0.50 43.0-47.0 ≤0.08 ≤0.020 ≤0.030 ≤0.5"
+    )
+    expect(fields.particle_size).toContain("新要求 100 ≤50")
+  })
 })
