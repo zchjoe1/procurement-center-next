@@ -52,7 +52,7 @@ describe("库存页工具栏 · 中文适配", () => {
     expect(
       screen.getByPlaceholderText("搜索物料名称 / 规格 / 分类…")
     ).toBeTruthy()
-    expect(screen.queryByPlaceholderText("Line, vendor or person...")).toBeNull()
+    expect(screen.queryByPlaceholderText("明细 / 供应商 / 人员…")).toBeNull()
   })
 
   it("表头有上下排序箭头（含状态列，照质量明细表同款）", async () => {

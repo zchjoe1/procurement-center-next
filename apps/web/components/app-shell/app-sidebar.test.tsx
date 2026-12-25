@@ -21,7 +21,7 @@ describe("AppSidebar", () => {
     )
 
     const foot = screen
-      .getByRole("button", { name: "Open user menu" })
+      .getByRole("button", { name: "打开用户菜单" })
       .closest("[data-slot=sidebar-footer]") as HTMLElement
     expect(foot.className).toContain(
       "[&:not(:has(>[data-footer-end]))]:invisible"

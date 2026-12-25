@@ -165,7 +165,7 @@ export const SalesControl = memo(function SalesControl({
       // 同排左图同高（每行高度由更高的那一块决定），所以两卡分别与
       // 采购趋势、库存趋势上下对齐；窄屏按 DOM 顺序堆叠（两图在上、两卡在下）。
       className="grid min-w-0 gap-4 @[53rem]/board:grid-cols-[minmax(0,1fr)_19rem]"
-      aria-label="Revenue analytics"
+      aria-label="采购与库存分析"
     >
       <div className="min-w-0 @[53rem]/board:col-start-1 @[53rem]/board:row-start-1">
         {/* 换回 ReUI chart-9 原版视觉；真实数据可用时只换数据源，失败给空态。 */}

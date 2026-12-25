@@ -30,7 +30,7 @@ async function openMenu(user: ShellUser = ADMIN_USER) {
       <NavUser user={user} />
     </SidebarProvider>
   )
-  await userEvent_.click(screen.getByRole("button", { name: "Open user menu" }))
+  await userEvent_.click(screen.getByRole("button", { name: "打开用户菜单" }))
   return { user: userEvent_, menu: await screen.findByRole("menu") }
 }
 

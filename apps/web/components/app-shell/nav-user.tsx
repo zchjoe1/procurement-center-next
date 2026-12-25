@@ -244,7 +244,7 @@ export function NavUser({ user = null }: { user?: ShellUser | null }) {
         <DropdownMenu>
           <DropdownMenuTrigger
             className="h-auto shrink-0 p-1.5 text-sm"
-            render={<SidebarMenuButton size="lg" aria-label="Open user menu" />}
+            render={<SidebarMenuButton size="lg" aria-label="打开用户菜单" />}
           >
             <Avatar className="size-7 transition-[margin] duration-300 ease-in-out in-data-[state=collapsed]:mx-0.5!">
               <AvatarFallback className="text-xs">
