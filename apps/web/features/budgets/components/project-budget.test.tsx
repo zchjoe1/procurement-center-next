@@ -235,7 +235,7 @@ describe("ProjectBudget", () => {
     await renderBudget()
 
     expect(screen.getByText("Project Budget")).toBeInTheDocument()
-    expect(screen.getByText(PROJECT.name)).toBeInTheDocument()
+    expect(screen.queryByText(PROJECT.name)).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Add Line" })).toBeInTheDocument()
   })
 

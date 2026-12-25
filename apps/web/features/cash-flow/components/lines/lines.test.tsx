@@ -167,7 +167,7 @@ describe("检测数据表格", () => {
     expect(
       within(mainFrame()).queryByRole("button", { name: /展开/ })
     ).not.toBeInTheDocument()
-    expect(screen.getAllByText("8 条批次线")).toHaveLength(1)
+    expect(screen.queryByText("8 条批次线")).not.toBeInTheDocument()
     expect(screen.queryByText("检测汇总")).not.toBeInTheDocument()
     expect(screen.queryByText("检测净批次")).not.toBeInTheDocument()
   })
@@ -207,11 +207,11 @@ describe("检测数据表格", () => {
     await waitFor(() => expect(screen.queryByText("铝矾土")).not.toBeInTheDocument())
     expect(screen.getByText("萤石")).toBeInTheDocument()
     expect(screen.queryByText("铝矾土")).not.toBeInTheDocument()
-    expect(screen.getAllByText("1 条批次线").length).toBeGreaterThan(0)
+    expect(screen.queryByText("1 条批次线")).not.toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "清除筛选" }))
     await waitFor(() => expect(screen.getByText("铝矾土")).toBeInTheDocument())
-    expect(screen.getAllByText("8 条批次线").length).toBeGreaterThan(0)
+    expect(screen.queryByText("8 条批次线")).not.toBeInTheDocument()
   })
 
   it("切换视图时状态列标题固定，判定列表头已删除", async () => {
