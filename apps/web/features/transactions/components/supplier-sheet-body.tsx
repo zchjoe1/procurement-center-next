@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
@@ -27,6 +27,7 @@ import {
   TimelineTitle,
 } from "@/components/reui/timeline"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   Popover,
   PopoverContent,
@@ -42,13 +43,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   ChevronDown,
   CircleDollarSign,
@@ -271,14 +265,40 @@ export function SupplierSheetBody({
     label: string
   } | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [aliases, setAliases] = useState<{ id: number; alias: string }[]>([])
-  const [aliasCandidates, setAliasCandidates] = useState<
-    { name: string; cents: number; docs: number }[]
+  const [aliases, setAliases] = useState<
+    { id: number; alias: string; cents: number; docs: number }[]
   >([])
-  const [aliasPick, setAliasPick] = useState("")
+  const [aliasCandidates, setAliasCandidates] = useState<
+    { name: string; cents: number; docs: number; hasProfile: boolean }[]
+  >([])
+  const [aliasText, setAliasText] = useState("")
+  const [aliasOpen, setAliasOpen] = useState(false)
+  const aliasAnchorRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!aliasOpen) return
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (aliasAnchorRef.current?.contains(target)) return
+      if (
+        target instanceof Element &&
+        target.closest('[data-slot="popover-content"]')
+      ) {
+        return
+      }
+      setAliasOpen(false)
+    }
+    document.addEventListener("pointerdown", onPointerDown)
+    return () => document.removeEventListener("pointerdown", onPointerDown)
+  }, [aliasOpen])
   const [aliasBusy, setAliasBusy] = useState(false)
   const [aliasLoaded, setAliasLoaded] = useState(false)
   const [aliasRefreshKey, setAliasRefreshKey] = useState(0)
+  const [pendingAlias, setPendingAlias] = useState<{
+    name: string
+    cents: number
+    docs: number
+  } | null>(null)
   const supplierId = supplier?.id
 
   useEffect(() => {
@@ -288,8 +308,8 @@ export function SupplierSheetBody({
       .then((res) => res.json().catch(() => null))
       .then((data: {
         ok?: boolean
-        aliases?: { id: number; alias: string }[]
-        candidates?: { name: string; cents: number; docs: number }[]
+        aliases?: { id: number; alias: string; cents: number; docs: number }[]
+        candidates?: { name: string; cents: number; docs: number; hasProfile: boolean }[]
       } | null) => {
         if (cancelled || !data?.ok) return
         setAliases(data.aliases ?? [])
@@ -304,21 +324,39 @@ export function SupplierSheetBody({
     }
   }, [canEditSupplier, supplierId, aliasRefreshKey])
 
-  async function addAlias() {
-    if (!supplier || !aliasPick) return
+  function requestAlias(name: string) {
+    const trimmed = name.trim()
+    if (!supplier || !trimmed) return
+    const candidate = aliasCandidates.find((item) => item.name === trimmed)
+    if (candidate?.hasProfile) {
+      setPendingAlias(candidate)
+      return
+    }
+    if (candidate) {
+      void submitAlias(trimmed)
+      return
+    }
+    // 近三年发票中无此抬头：确认后仍绑定，后续出现该抬头发票时自动并入
+    setPendingAlias({ name: trimmed, cents: 0, docs: 0 })
+  }
+
+  async function submitAlias(alias: string) {
+    if (!supplier) return
     setAliasBusy(true)
     try {
       const res = await fetch(`/api/suppliers/${supplier.id}/aliases`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ alias: aliasPick }),
+        body: JSON.stringify({ alias }),
       })
       const data = (await res.json().catch(() => null)) as
         | { ok?: boolean; error?: string }
         | null
       if (!res.ok || !data?.ok) throw new Error(data?.error || "关联失败")
       toast.success("已关联开票抬头")
-      setAliasPick("")
+      setPendingAlias(null)
+      setAliasText("")
+      setAliasOpen(false)
       setAliasRefreshKey((key) => key + 1)
       await onRefresh?.()
       router.refresh()
@@ -631,6 +669,7 @@ export function SupplierSheetBody({
                   </FramePanel>
                 </Frame>
                 {canEditSupplier ? (
+                  <>
                   <Frame dense spacing="sm" className="min-w-0">
                     <FrameHeader>
                       <div className="flex min-w-0 items-center gap-2.5">
@@ -653,12 +692,19 @@ export function SupplierSheetBody({
                               key={item.id}
                               className="flex items-center gap-2 py-1.5 first:pt-0 last:pb-0"
                             >
-                              <span
-                                className="min-w-0 flex-1 truncate text-xs"
-                                title={item.alias}
-                              >
-                                {item.alias}
-                              </span>
+                              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <span
+                                  className="truncate text-xs"
+                                  title={item.alias}
+                                >
+                                  {item.alias}
+                                </span>
+                                {item.docs > 0 ? (
+                                  <span className="text-muted-foreground text-[11px] tabular-nums">
+                                    近三年 {aliasAmountLabel(item.cents)} · {item.docs} 张
+                                  </span>
+                                ) : null}
+                              </div>
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -681,47 +727,156 @@ export function SupplierSheetBody({
                         </p>
                       )}
                       <div className="flex flex-col gap-2 @[380px]:flex-row @[380px]:items-center">
-                        <Select
-                          value={aliasPick}
-                          onValueChange={(value) => {
-                            if (value) setAliasPick(String(value))
+                        <Popover
+                          open={aliasOpen && aliasCandidates.length > 0}
+                          onOpenChange={(open) => {
+                            if (open) setAliasOpen(true)
                           }}
                         >
-                          <SelectTrigger
-                            aria-label="选择要关联的开票抬头"
-                            disabled={aliasCandidates.length === 0}
-                            className="border-border bg-card h-8 w-full min-w-0 justify-between px-2.5 text-xs @[380px]:flex-1"
+                          <div
+                            ref={aliasAnchorRef}
+                            className="relative w-full min-w-0 @[380px]:flex-1"
                           >
-                            <SelectValue>
-                              {aliasPick || "选择近三年开票抬头"}
-                            </SelectValue>
-                          </SelectTrigger>
-                          <SelectContent align="start">
-                            {aliasCandidates.map((item) => (
-                              <SelectItem key={item.name} value={item.name}>
-                                {item.name} · {aliasAmountLabel(item.cents)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                            <Input
+                              value={aliasText}
+                              onChange={(event) => {
+                                setAliasText(event.target.value)
+                                setAliasOpen(true)
+                              }}
+                              onClick={() => setAliasOpen(true)}
+                              placeholder="输入或选择开票抬头"
+                              aria-label="输入或选择开票抬头"
+                              maxLength={120}
+                              disabled={aliasBusy}
+                              className="border-border bg-card h-8 w-full min-w-0 pe-8 text-xs"
+                            />
+                            <button
+                              type="button"
+                              aria-label="展开开票抬头候选"
+                              disabled={aliasBusy}
+                              onClick={() => setAliasOpen((open) => !open)}
+                              className="text-muted-foreground absolute inset-y-0 end-0 flex items-center px-2 disabled:opacity-50"
+                            >
+                              <ChevronDown
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                            </button>
+                          </div>
+                          <PopoverContent
+                            anchor={aliasAnchorRef}
+                            align="start"
+                            side="top"
+                            className="w-[var(--anchor-width,20rem)] p-0"
+                          >
+                            <div className="max-h-56 overflow-y-auto p-1">
+                              {aliasCandidates
+                                .filter((item) => {
+                                  const q = aliasText.trim()
+                                  return !q || item.name.includes(q)
+                                })
+                                .slice(0, 30)
+                                .map((item) => (
+                                  <button
+                                    key={item.name}
+                                    type="button"
+                                    onClick={() => {
+                                      setAliasText(item.name)
+                                      setAliasOpen(false)
+                                      requestAlias(item.name)
+                                    }}
+                                    className="hover:bg-accent hover:text-accent-foreground flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs"
+                                  >
+                                    <span className="min-w-0 flex-1 truncate">
+                                      {item.name}
+                                    </span>
+                                    <span className="text-muted-foreground shrink-0 tabular-nums">
+                                      {aliasAmountLabel(item.cents)}
+                                      {item.hasProfile ? "（已有档案）" : ""}
+                                    </span>
+                                  </button>
+                                ))}
+                              {!aliasCandidates.some((item) =>
+                                aliasText.trim()
+                                  ? item.name.includes(aliasText.trim())
+                                  : true
+                              ) ? (
+                                <p className="text-muted-foreground p-2 text-xs">
+                                  无匹配抬头，可直接点「关联」新增
+                                </p>
+                              ) : null}
+                            </div>
+                          </PopoverContent>
+                        </Popover>
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
                           className="h-8 shrink-0"
-                          disabled={!aliasPick || aliasBusy}
-                          onClick={() => void addAlias()}
+                          disabled={!aliasText.trim() || aliasBusy}
+                          onClick={() => {
+                            setAliasOpen(false)
+                            requestAlias(aliasText)
+                          }}
                         >
                           关联到这个供应商
                         </Button>
                       </div>
                       {aliasLoaded && aliasCandidates.length === 0 ? (
                         <p className="text-muted-foreground text-xs">
-                          近三年开票抬头都已关联到其他供应商，或与本供应商同名。
+                          近三年开票抬头均已关联或与本供应商同名。
                         </p>
                       ) : null}
                     </FramePanel>
                   </Frame>
+                  <AlertDialog
+                    open={pendingAlias !== null}
+                    onOpenChange={(open) => {
+                      if (!open && !aliasBusy) setPendingAlias(null)
+                    }}
+                  >
+                    <AlertDialogContent size="sm">
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          {pendingAlias?.docs
+                            ? "合并已有档案的开票抬头？"
+                            : "关联这个开票抬头？"}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          将{" "}
+                          <span className="text-foreground font-medium">
+                            {pendingAlias?.name}
+                          </span>{" "}
+                          {pendingAlias?.docs ? (
+                            <>
+                              近三年 {aliasAmountLabel(pendingAlias.cents)} ·{" "}
+                              {pendingAlias.docs} 张发票并入「{supplier.name}
+                              」。该抬头原档案的采购金额、材料与张数会同步扣减，双方统计口径都会变化。
+                            </>
+                          ) : (
+                            <>
+                              并入「{supplier.name}」。近三年发票中没有该抬头，关联后暂无金额并入；后续出现该抬头发票时会自动并入本供应商。
+                            </>
+                          )}
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel disabled={aliasBusy}>
+                          取消
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                          variant="destructive"
+                          disabled={aliasBusy}
+                          onClick={() => {
+                            if (pendingAlias) void submitAlias(pendingAlias.name)
+                          }}
+                        >
+                          {pendingAlias?.docs ? "确认并入" : "确认关联"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                  </>
                 ) : null}
               </div>
             </TabsContent>

@@ -10,6 +10,13 @@ export function gradeLabelOf(detail: StandardDetail): string {
   return names.join("、") || detail.grade || "按化学成分表取值"
 }
 
+/** 牌号多时只在卡片/概览行显示前几个，悬停 title 保留全量，避免四卡被拉长。 */
+export function summarizeGradeLabel(label: string, limit = 6): string {
+  const names = label.split("、").filter(Boolean)
+  if (names.length <= limit) return label
+  return `${names.slice(0, limit).join("、")} 等 ${names.length} 个`
+}
+
 export function buildOverviewRows(
   detail: StandardDetail,
   gradeLabel = gradeLabelOf(detail)
@@ -24,7 +31,10 @@ export function buildOverviewRows(
       label: "品类 / 子类",
       value: `${detail.category} · ${detail.subcategory}`,
     },
-    { label: "牌号", value: gradeLabel },
+    {
+      label: "牌号",
+      value: <span title={gradeLabel}>{summarizeGradeLabel(gradeLabel)}</span>,
+    },
     {
       label: "替代标准",
       value: detail.replaces ? (

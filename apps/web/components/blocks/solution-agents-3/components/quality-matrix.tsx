@@ -85,7 +85,7 @@ function CheckRow({ check }: { check: QualityCheck }) {
 /** 窄屏：一个样品一条折叠卡，展开是它的逐项实测值。 */
 function SampleCards({ samples }: { samples: SampleGroup[] }) {
   return (
-    <div className="flex flex-col gap-2 md:hidden">
+    <div className="flex flex-col divide-y divide-border md:hidden">
       {samples.map((sample, index) => {
         const measured = sample.checks.filter(
           (check) => check.value !== ""
@@ -279,7 +279,7 @@ export function QualityMatrix({ detail }: { detail: QualityDetail }) {
       <FramePanel className="p-0! shadow-none!">
         {/* 工具条单独一行：标题留在卡头，筛选贴着表头，窄屏也挤不着标题 */}
         {showToolbar && samples.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2 px-3 pt-2.5 pb-2">
+          <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 pt-2.5 pb-2">
             <InputGroup className="min-w-0 flex-1 sm:w-[180px] sm:flex-none">
               <InputGroupAddon align="inline-start">
                 <SearchIcon

@@ -9,6 +9,7 @@ import {
   buildOverviewRows,
   buildSourceRows,
   gradeLabelOf,
+  summarizeGradeLabel,
 } from "./standard-info-rows"
 
 const detail = (patch: Partial<StandardDetail> = {}): StandardDetail => ({
@@ -39,6 +40,14 @@ const detail = (patch: Partial<StandardDetail> = {}): StandardDetail => ({
     columns: ["SiO2"],
     rows: [{ grade: "合成云母", values: ["38.0-43.0"] }],
   },
+  chemTables: [
+    {
+      title: "化学成分",
+      note: "",
+      columns: ["SiO2"],
+      rows: [{ grade: "合成云母", values: ["38.0-43.0"] }],
+    },
+  ],
   particle: { title: "粒度要求", note: "", columns: [], rows: [] },
   ...patch,
 })
@@ -65,6 +74,26 @@ describe("标准详情三类信息表行构造", () => {
     expect(rows[5].value).toBe("未登记")
     expect(rows[6].value).toBe("未登记")
     expect(buildOverviewRows(detail({ replaces: "" }))[4].value).toBe("无")
+  })
+
+  it("牌号超过 6 个时概览行摘要展示，title 保留全量", () => {
+    const grades = Array.from({ length: 12 }, (_, i) => `H0${i + 1}`)
+    const d = detail({
+      chem: {
+        title: "化学成分",
+        note: "",
+        columns: ["C"],
+        rows: grades.map((grade) => ({ grade, values: ["0.10"] })),
+      },
+    })
+    const label = gradeLabelOf(d)
+    expect(summarizeGradeLabel(label)).toBe("H01、H02、H03、H04、H05、H06 等 12 个")
+    expect(summarizeGradeLabel("合成云母")).toBe("合成云母")
+    const row = buildOverviewRows(d)[3]
+    expect(infoValueText(row.value)).toBe("H01、H02、H03、H04、H05、H06 等 12 个")
+    expect(renderToStaticMarkup(row.value as ReactElement)).toContain(
+      `title="${label}"`
+    )
   })
 
   it("原件与版本：归档状态、文档编号、替代版本箭头", () => {

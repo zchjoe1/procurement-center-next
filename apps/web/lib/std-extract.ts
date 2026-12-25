@@ -6,6 +6,7 @@
  * （含模板对齐 + 牌号提取）。展示/比对下游 chem/particle 仍是既有 DSL 文本口径。
  */
 
+import { isTableCaption } from "@/lib/spec-dsl"
 import { classifyCategory, normStdDate } from "@/lib/standards-upload"
 
 /** 标准识别提示词（自老栈 lib/stdparse.js 逐字移植，含表格结构自检与分档多列约定）。 */
@@ -28,6 +29,7 @@ JSON 字段定义如下，请严格按此结构输出：
   "particle_size": [
     {"grade":"牌号如 大理石(粗)","-30目":"≥100","-40目":"≥70","-170目":"≤30"}
   ],
+  "chem_tables": "仅当原件有多张化学成分表时填写：[{"title":"表1 常用不锈钢丝","rows":[{"grade":"牌号","C":"0.10","Cr":"8.5-10.0"}]}, ...]；每张表按原件表题独立列出自己的列，绝不可把不同表的列并成一张宽表；单表标准可省略此字段",
   "table_structure": "（自检用，可不填）简述化学成分表与颗粒度表的列数、表头从左到右各列含义、是否存在跨列合并、每行代表什么；用于你内部自检行列对齐。该字段不会被展示或入库，写单行简要说明即可"
 }
 
@@ -37,6 +39,7 @@ JSON 字段定义如下，请严格按此结构输出：
 - 没有化学成分时 chem_composition 给空数组 []；没有颗粒度时 particle_size 给空数组 []。
 - 每个对象的 grade 写在本行最前，数值之间用单个空格分隔。
 - 单一物料不要拆成多行牌号。若某项指标按季节、月份或地区分档（例如 -200目 夏季≥90 / 冬季≥85，或 Cl- 泸州≤0.40 / 其它≤0.20），请用【多列】表示：列名加上分档说明（如 "-200目（1～8月）"、"-200目（冬季9～12月）"、"Cl-（泸州）"、"Cl-（其它）"），每个单元格只放一个纯数值或范围（如 ≥90、≤0.20），不要在同一单元格内用空格或斜杠塞入多个取值。
+- 原件写「化学成分规定见表1、表2」等多张表时，必须分别写入 chem_tables 的独立分组，绝不可把不同表的列合并成一张宽表；chem_composition 仍照常给单表兼容数据。
 - 输出 JSON 前，请先在内部逐表自检行列结构：确认每张表的「列数、表头（从左到右各列）、每行含义、是否存在跨列合并单元格」。若存在跨列合并（如某指标占两列），请拆成独立两列并分别命名（如 "CaF₂" 与 "CaF₂（其它）"），不要在一个单元格内塞两列。将自检要点写入 table_structure 字段。
 - 若某单元格数值看不清或无法确认，请在数值前加 "?" 前缀（如 "?42.3"、"?≥92.0"），切勿臆造图片中不存在的数据；下游会据此自动标记人工复核。能确认的单元格绝不添加 "?"。
 - 颗粒度"通过率"只写数值或百分比（如 "100%"），不要写"通过"等中文字样。`
@@ -140,6 +143,24 @@ export function buildTableFromJson(arr: unknown, caption: string): string {
   return lines.join("\n")
 }
 
+/** 多表化学成分 DSL：按原件表题分别生成表块，各表保留自己的列集合。 */
+export function buildMultiTableDsl(groups: unknown): string {
+  if (!Array.isArray(groups)) return ""
+  const parts: string[] = []
+  for (let i = 0; i < groups.length; i++) {
+    const g = groups[i] as Record<string, unknown>
+    const title = String(g?.title || "")
+      .trim()
+      .replace(/^表\s*\d+\s*/, "")
+      .replace(/\s*[％%]\s*$/, "")
+    const rows = Array.isArray(g?.rows) ? g.rows : []
+    const dsl = buildTableFromJson(rows, title ? `表${i + 1} ${title} ` : `表${i + 1}`)
+    if (!dsl) return ""
+    parts.push(dsl)
+  }
+  return parts.join("\n")
+}
+
 /**
  * 牌号提取：从 化学成分/颗粒度 表 DSL 的数据行（含比较符的行）首列提取牌号列表。
  * 单牌号标准（数据行行首即物料名本身）不当牌号；纯数值/区间不是牌号。
@@ -194,8 +215,11 @@ export function parseVisionStandard(text: string): VisionFields | null {
   if (!j || typeof j !== "object") return null
   const chemArr = Array.isArray(j.chem_composition) ? j.chem_composition : []
   const particleArr = Array.isArray(j.particle_size) ? j.particle_size : []
+  const chemTablesRaw = Array.isArray(j.chem_tables) && j.chem_tables.length > 1 ? j.chem_tables : null
+  const multiChem = chemTablesRaw ? buildMultiTableDsl(chemTablesRaw) : ""
   // 列数一致性硬校验：有数据行但建表失败（列数不一致）→ 结构无效，拒绝入库，避免静默错数据
-  if (chemArr.length && !buildTableFromJson(chemArr, "表1")) return null
+  if (chemTablesRaw && !multiChem) return null
+  if (!multiChem && chemArr.length && !buildTableFromJson(chemArr, "表1")) return null
   if (particleArr.length && !buildTableFromJson(particleArr, "表2")) return null
   const applicable_scope = (j.applicable_scope || "").toString().trim()
   const note = (j.remark || "").toString().trim()
@@ -231,7 +255,7 @@ export function parseVisionStandard(text: string): VisionFields | null {
     effective_date: normStdDate(effectiveNorm) || "",
     applicable_scope,
     remark: note,
-    chem_composition: buildTableFromJson(chemArr, "表1"),
+    chem_composition: multiChem || buildTableFromJson(chemArr, "表1"),
     particle_size: buildTableFromJson(particleArr, "表2"),
     tolerance: (j.color_impurity || "").toString().trim(),
     mechanical: (j.mechanical || "").toString().trim(),
@@ -423,6 +447,14 @@ function alignStandardTable(text: string, templateCols: string[] | undefined): s
   text = String(text).replace(/(-\d+)\s+目/g, "$1目")
   const lines = text.split("\n").map((s) => s.trim()).filter(Boolean)
   if (!lines.length) return text
+  const captions = lines.flatMap((line, i) => (isTableCaption(line) ? [i] : []))
+  if (captions.length > 1) {
+    return captions
+      .map((pos, i) =>
+        alignStandardTable(lines.slice(pos, captions[i + 1] ?? lines.length).join("\n"), templateCols)
+      )
+      .join("\n")
+  }
   let capIdx = -1
   for (let i = 0; i < lines.length; i++) {
     if (/^表\s*\d+\s*[％%]/.test(lines[i])) {
@@ -445,7 +477,12 @@ function alignStandardTable(text: string, templateCols: string[] | undefined): s
 function applyTemplateAlignment(fields: Record<string, string>): Record<string, string> {
   const tpl = stdKey(fields.standard_no)
   const t = tpl ? STD_TEMPLATES[tpl] : null
-  fields.chem_composition = alignStandardTable(fields.chem_composition, t?.chem_cols)
+  // 多表化学成分各有独立列集合，单表模板对齐会强行补「—」占位列，故跳过
+  const chemCaptions = fields.chem_composition.split("\n").filter(isTableCaption)
+  fields.chem_composition =
+    chemCaptions.length > 1
+      ? fields.chem_composition
+      : alignStandardTable(fields.chem_composition, t?.chem_cols)
   fields.particle_size = alignStandardTable(fields.particle_size, t?.particle_cols)
   return fields
 }

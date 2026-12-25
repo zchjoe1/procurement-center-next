@@ -7,7 +7,9 @@ import {
   SPEC_GRADE_COL_PX,
   specCellText,
   specGridMinWidth,
+  specVariantModel,
   specValueColumns,
+  splitVariantGrade,
   toSpecGridRows,
 } from "./spec-grid-model"
 
@@ -75,5 +77,43 @@ describe("标准详情矩阵模型", () => {
     expect(model[0].values).toEqual(rows[0].values)
     expect(model[0].values).not.toBe(rows[0].values)
     expect(source.rows).toEqual(rows)
+  })
+
+  it("括号后缀识别为变体，只对与基础牌号同名的变体行标差异", () => {
+    expect(splitVariantGrade("大理石（粗）")).toEqual({ base: "大理石", variant: "粗" })
+    expect(splitVariantGrade("H08A")).toEqual({ base: "H08A", variant: null })
+
+    const source = table({
+      columns: ["CaCO3", "S", "P"],
+      rows: [
+        { grade: "大理石", values: ["≥96.0", "≤0.030", "≤0.030"] },
+        { grade: "大理石(粗)", values: ["≥96.0", "≤0.030", "≤0.030"] },
+        { grade: "大理石(L)", values: ["≥96.0", "≤0.006", "≤0.010"] },
+      ],
+    })
+    const rows = toSpecGridRows(source)
+    const model = specVariantModel(rows, specValueColumns(source), "大理石")
+    expect([...model.variants.entries()]).toEqual([
+      [1, "粗"],
+      [2, "L"],
+    ])
+    expect(model.baseGrade).toBe("大理石")
+    expect([...model.diffCells].sort()).toEqual(["2:1", "2:2"])
+
+    // 盘条/不锈钢的括号后缀是独立钢号，不是同材料变体
+    const steel = table({
+      columns: ["C", "Mn"],
+      rows: [
+        { grade: "H08A", values: ["0.10", "0.40"] },
+        { grade: "H08A(Y)", values: ["0.10", "0.90"] },
+      ],
+    })
+    const steelRows = toSpecGridRows(steel)
+    const steelModel = specVariantModel(steelRows, specValueColumns(steel), "盘条")
+    expect(steelModel.variants.size).toBe(0)
+    expect(steelModel.diffCells.size).toBe(0)
+    expect(
+      specVariantModel(steelRows, specValueColumns(steel)).variants.size
+    ).toBe(0)
   })
 })

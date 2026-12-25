@@ -21,10 +21,21 @@ import {
   FrameTitle,
 } from "@/components/reui/frame"
 import { IconTile } from "@/components/reui/icon-tile"
+import {
+  DataGrid,
+  dataGridFeatures,
+  type DataGridFeatures,
+} from "@/components/reui/data-grid/data-grid"
+import { DataGridTable } from "@/components/reui/data-grid/data-grid-table"
+import { useTable, type ColumnDef } from "@tanstack/react-table"
 import { cn } from "cn"
 import { GradeBadge } from "@/features/suppliers/grade-badge"
 import { KpiCard } from "@/features/suppliers/kpi-card"
-import type { ProvinceAgg, SupplierGeoData } from "@/lib/supplier-geo"
+import type {
+  ProvinceAgg,
+  SupplierGeoData,
+  SupplierGeoRow,
+} from "@/lib/supplier-geo"
 
 /**
  * 供应商地理分布（省级 choropleth）。
@@ -60,6 +71,44 @@ const TIER_FILL = [
   "fill-[var(--heat-3)]",
   "fill-[var(--heat-4)]",
   "fill-[var(--heat-5)]",
+]
+
+const GEO_SUPPLIER_COLUMNS: ColumnDef<DataGridFeatures, SupplierGeoRow>[] = [
+  {
+    id: "name",
+    accessorKey: "name",
+    header: "供应商",
+    cell: ({ row }) => (
+      <div className="flex min-w-0 flex-col">
+        <span
+          className="block truncate text-[13px] font-medium"
+          title={row.original.name}
+        >
+          {row.original.name}
+        </span>
+        <span
+          className="text-muted-foreground block truncate text-xs"
+          title={row.original.address || undefined}
+        >
+          {row.original.address || "—"}
+        </span>
+      </div>
+    ),
+    size: 220,
+    enableSorting: false,
+  },
+  {
+    id: "grade",
+    accessorKey: "category",
+    header: "分级",
+    cell: ({ row }) => (
+      <GradeBadge
+        grade={row.original.category ? `${row.original.category}级` : "未分级"}
+      />
+    ),
+    size: 64,
+    enableSorting: false,
+  },
 ] as const
 
 const TIER_SWATCH = [
@@ -119,6 +168,13 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
     [data.provinces]
   )
   const current = selected ? (byName.get(selected) ?? null) : null
+  const geoRows = current?.suppliers ?? []
+  const table = useTable({
+    features: dataGridFeatures,
+    data: geoRows,
+    columns: GEO_SUPPLIER_COLUMNS,
+    getRowId: (row) => String(row.id),
+  })
   const tipAgg = hover ? (byName.get(hover.name) ?? null) : null
   const top6Sum = data.top.reduce((sum, province) => sum + province.n, 0)
   const top3 = data.provinces.slice(0, 3)
@@ -235,7 +291,7 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
 
       <div className="grid grid-cols-1 gap-3 lg:h-[586px] lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_336px] lg:grid-rows-[minmax(0,1fr)]">
         {/* 地图：唯一自绘的图形（ReUI 没有中国 choropleth） */}
-        <Frame className="flex min-h-0 flex-col">
+        <Frame dense variant="default" spacing="default" className="flex min-h-0 flex-col">
           <FrameHeader>
             <div className="flex items-center gap-2.5">
               <IconTile size="sm">
@@ -379,7 +435,7 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
 
         {/* 右侧：排名 + 下钻 */}
         <div className="flex min-h-0 flex-col gap-3">
-          <Frame className="flex-none">
+          <Frame dense variant="default" spacing="default" className="flex-none">
             <FrameHeader>
               <div className="flex items-baseline justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -441,7 +497,7 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
             </FramePanel>
           </Frame>
 
-          <Frame className="flex min-h-0 flex-1 flex-col">
+          <Frame dense variant="default" spacing="default" className="flex min-h-0 flex-1 flex-col">
             {current ? (
               <>
                 <FrameHeader className="flex-row items-center gap-2.5">
@@ -483,34 +539,17 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
                   ))}
                 </div>
                 <FramePanel className="max-h-[320px] min-h-0 overflow-y-auto p-0 lg:max-h-none lg:flex-1">
-                  <div className="divide-border divide-y">
-                    {current.suppliers.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center gap-2 px-3.5 py-2"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div
-                            className="truncate text-[13px] font-medium"
-                            title={item.name}
-                          >
-                            {item.name}
-                          </div>
-                          <div
-                            className="text-muted-foreground truncate text-xs"
-                            title={item.address || undefined}
-                          >
-                            {item.address || "—"}
-                          </div>
-                        </div>
-                        <GradeBadge
-                          grade={
-                            item.category ? `${item.category}级` : "未分级"
-                          }
-                        />
-                      </div>
-                    ))}
-                  </div>
+                  <DataGrid
+                    table={table}
+                    recordCount={geoRows.length}
+                    tableLayout={{ dense: true }}
+                    tableClassNames={{
+                      edgeCell:
+                        "first:ps-(--frame-panel-header-px) last:pe-(--frame-panel-header-px)",
+                    }}
+                  >
+                    <DataGridTable />
+                  </DataGrid>
                 </FramePanel>
                 <FrameFooter className="text-muted-foreground flex-none text-xs">
                   共 {current.n} 家 · 按 A → B → C → 未分级排序

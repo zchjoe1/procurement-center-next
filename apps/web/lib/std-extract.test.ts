@@ -183,4 +183,28 @@ describe("标准识别解析器（照老项目 lib/stdparse.js 口径）", () =>
     expect(fields.remark).toContain(REVIEW_NOTE)
     expect(fields.chem_composition).toContain("?≥96.0")
   })
+
+  it("多张化学成分表按 chem_tables 独立成段，模板对齐不破坏后续表题", () => {
+    const vf = parseVisionStandard(
+      JSON.stringify({
+        standard_no: "Q/DGS B 602-2025",
+        material_name: "焊条用不锈钢丝",
+        chem_composition: [],
+        particle_size: [],
+        chem_tables: [
+          {
+            title: "表1 常用不锈钢丝",
+            rows: [{ grade: "H08Cr9Mo", C: "0.100", Cr: "8.5-10.0" }],
+          },
+          {
+            title: "表2 其他不锈钢丝",
+            rows: [{ grade: "H0Cr19Ni12Mo2", C: "0.060", Ni: "11.0-14.0" }],
+          },
+        ],
+      })
+    )
+    const fields = finalizeStandardFields(vf!)
+    expect(fields.chem_composition).toContain("表1 常用不锈钢丝 %\nC Cr\nH08Cr9Mo 0.100 8.5-10.0")
+    expect(fields.chem_composition).toContain("表2 其他不锈钢丝 %\nC Ni\nH0Cr19Ni12Mo2 0.060 11.0-14.0")
+  })
 })

@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest"
 import type { SpecTable } from "./data"
 import { SpecMatrix } from "./spec-grid"
 
-async function renderMatrix(table: SpecTable) {
+async function renderMatrix(table: SpecTable, variantAnchor = "") {
   let result: ReturnType<typeof render> | undefined
   await act(async () => {
-    result = render(<SpecMatrix table={table} />)
+    result = render(<SpecMatrix table={table} variantAnchor={variantAnchor} />)
   })
   return result!
 }
@@ -96,6 +96,16 @@ describe("SpecMatrix ReUI Data Grid", () => {
     expect(container.querySelectorAll("tbody tr")).toHaveLength(2)
     expect(container.querySelectorAll("thead button")).toHaveLength(0)
     expect(JSON.stringify(source)).toBe(original)
+  })
+
+  it("变体牌号拆徽标，与基础牌号不同的指标格标差异", async () => {
+    const { container } = await renderMatrix(CHEM, "合成云母")
+    const bodyRows = [...container.querySelectorAll("tbody tr")]
+    expect(within(bodyRows[1] as HTMLElement).getByText("B")).toHaveAttribute(
+      "title",
+      "同一材料的变体规格"
+    )
+    expect(container.querySelectorAll("[data-variant-diff]")).toHaveLength(3)
   })
 
   it("空表保留原始空状态，不渲染 Data Grid", async () => {

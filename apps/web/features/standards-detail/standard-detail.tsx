@@ -21,6 +21,7 @@ import {
   buildOverviewRows,
   buildSourceRows,
   gradeLabelOf,
+  summarizeGradeLabel,
 } from "./standard-info-rows"
 import { SpecMatrix } from "./spec-grid"
 import { StandardWriteActions } from "./standard-write-actions"
@@ -37,6 +38,8 @@ export function StandardDetailView({ detail }: { detail: StandardDetail }) {
   const sourceRows = buildSourceRows(detail)
   const extraRows = buildExtraRows(detail)
 
+  const gradeCount = detail.chemTables.reduce((n, t) => n + t.rows.length, 0)
+  const chemColCount = new Set(detail.chemTables.flatMap((t) => t.columns)).size
   const isActive = detail.status === "active"
   const fileUrl =
     detail.docId && !detail.fileMissing
@@ -92,31 +95,47 @@ export function StandardDetailView({ detail }: { detail: StandardDetail }) {
           label="牌号 / 成分项"
           icon={<LayersIcon />}
           tone="info"
-          value={`${detail.chem.rows.length} / ${detail.chem.columns.length}`}
+          value={`${gradeCount} / ${chemColCount}`}
         >
-          <span>{gradeLabel}</span>
+          <span title={gradeLabel}>{summarizeGradeLabel(gradeLabel)}</span>
         </KpiCard>
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 @4xl:col-span-2">
-          <VerificationSection
-            title="化学成分"
-            description={`表1 · ${detail.chem.note || "质量分数 %"}`}
-            action={null}
-            dense
-          >
-            <SpecMatrix table={detail.chem} />
-          </VerificationSection>
+          {detail.chemTables.length > 1 ? (
+            detail.chemTables.map((table, idx) => (
+              <VerificationSection
+                key={`${table.title}-${idx}`}
+                title={table.title.replace(/\s*[％%]\s*$/, "")}
+                description={table.note || "质量分数 %"}
+                action={null}
+                dense
+              >
+                <SpecMatrix table={table} variantAnchor={detail.materialName} />
+              </VerificationSection>
+            ))
+          ) : (
+            <VerificationSection
+              title="化学成分"
+              description={`表1 · ${detail.chem.note || "质量分数 %"}`}
+              action={null}
+              dense
+            >
+              <SpecMatrix table={detail.chem} variantAnchor={detail.materialName} />
+            </VerificationSection>
+          )}
 
-          <VerificationSection
-            title="粒度要求"
-            description={`表2 · ${detail.particle.note || "通过率 %"}`}
-            action={null}
-            dense
-          >
-            <SpecMatrix table={detail.particle} />
-          </VerificationSection>
+          {detail.particle.columns.length > 0 ? (
+            <VerificationSection
+              title="粒度要求"
+              description={`表2 · ${detail.particle.note || "通过率 %"}`}
+              action={null}
+              dense
+            >
+              <SpecMatrix table={detail.particle} variantAnchor={detail.materialName} />
+            </VerificationSection>
+          ) : null}
 
           <VerificationSection
             title="机械性能 / 公差"
