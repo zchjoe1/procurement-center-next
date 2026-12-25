@@ -100,4 +100,26 @@ describe("标准详情解析补充口径", () => {
     expect(detail.particle.columns).toEqual(["-30目", "-40目", "-80目", "-170目"])
     expect(detail.particle.rows[0].values).toEqual(["100", "≥97", "—", "≤75"])
   })
+
+  it("多张化学成分表按表题切段，各表保留自己的列集合与牌号", () => {
+    const detail = parseStandard({
+      standard_no: "Q/DGS B 601-2026",
+      chem_composition: [
+        "表1 普通盘条 %",
+        "C Mn Si",
+        "H08A 0.10 0.40-0.60 0.035",
+        "表2 特殊盘条-1 %",
+        "C P S Ni",
+        "H08A(Y) 0.10 0.018 0.017 0.30",
+      ].join("\n"),
+    })
+    expect(detail.chemTables).toHaveLength(2)
+    expect(detail.chemTables[0].title).toBe("表1 普通盘条 %")
+    expect(detail.chemTables[0].columns).toEqual(["C", "Mn", "Si"])
+    expect(detail.chemTables[0].rows[0].grade).toBe("H08A")
+    expect(detail.chemTables[1].title).toBe("表2 特殊盘条-1 %")
+    expect(detail.chemTables[1].columns).toEqual(["C", "P", "S", "Ni"])
+    expect(detail.chemTables[1].rows[0].grade).toBe("H08A(Y)")
+    expect(detail.chem).toEqual(detail.chemTables[0])
+  })
 })

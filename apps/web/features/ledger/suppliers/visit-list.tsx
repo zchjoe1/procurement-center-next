@@ -327,8 +327,13 @@ export function VisitListView({ data }: { data: VisitListData }) {
         table={table}
         recordCount={filteredRows.length}
         onRowClick={(row) => router.push(`${DETAIL_BASE}/${row.id}`)}
+        tableLayout={{ dense: true }}
+        tableClassNames={{
+          edgeCell:
+            "first:ps-(--frame-panel-header-px) last:pe-(--frame-panel-header-px)",
+        }}
       >
-        <Frame>
+        <Frame dense variant="default" spacing="default" className="w-full">
           <FrameHeader>
             <div className="flex items-center gap-2.5">
               <IconTile size="sm">

@@ -1,5 +1,6 @@
 /** 标准详情数据模型与解析：把生产 /api/standards/:id 的原始字段规整成可直接渲染的结构。 */
 
+import { isTableCaption } from "@/lib/spec-dsl"
 import { splitSpecLine } from "@/lib/std-extract"
 
 export type SpecRow = {
@@ -37,7 +38,9 @@ export type StandardDetail = {
   fileName: string
   filePath: string
   fileMissing: boolean
+  /** 首张化学成分表；多表标准以 chemTables 为准，此字段保留向后兼容。 */
   chem: SpecTable
+  chemTables: SpecTable[]
   particle: SpecTable
 }
 
@@ -98,7 +101,7 @@ function textTable(source: string, title: string): SpecTable {
   // 老库 DSL 表记写法不统一（"化学成分规定见表 1。\n表 1 %\nCaCO3 S P" 与 "表1%\nCaCO3 S P" 并存），
   // 不能简单取「第一条非表记行」当表头，否则整段说明文字会被当成列头。
   const headerIndex = lines.findIndex((line) => {
-    if (/^表\s*\d+\s*[％%]|规定见表|表\s*\d+\s*[。.]?$/.test(line)) return false
+    if (isTableCaption(line) || /^表\s*\d+\s*[％%]|规定见表|表\s*\d+\s*[。.]?$/.test(line)) return false
     if (/[。；;：:]/.test(line)) return false
     const cells = splitSpecLine(line)
     return cells.length >= 2 && cells.every((cell) => cell.length <= 24)
@@ -126,6 +129,22 @@ function textTable(source: string, title: string): SpecTable {
       : { grade: "", values: cells.slice(0, columns.length) }
   })
   return { title, note: lines.slice(0, headerIndex).join(" "), columns, rows }
+}
+
+/** 多表 DSL：以「表N ... %」表题行切段，每段独立解析表头与行；单表老数据行为完全不变。 */
+export function textTables(source: string, fallbackTitle: string): SpecTable[] {
+  const lines = source.split("\n").map((line) => line.trim()).filter(Boolean)
+  const captions = lines.flatMap((line, i) => (isTableCaption(line) ? [i] : []))
+  if (captions.length > 1) {
+    const parts = captions
+      .map((start, idx) => {
+        const end = captions[idx + 1] ?? lines.length
+        return textTable(lines.slice(start, end).join("\n"), lines[start])
+      })
+      .filter((t) => t.columns.length > 0)
+    if (parts.length) return parts
+  }
+  return [textTable(source, fallbackTitle)]
 }
 
 /** 日期统一展示为 YYYY-MM-DD（老数据就是日期串；新上传曾写 ISO 时间戳，如 2026-12-21T07:58:01.533Z）。 */
@@ -175,7 +194,8 @@ function parseDocPage(raw: RawStandard): number {
 }
 
 export function parseStandard(raw: RawStandard): StandardDetail {
-  const chem = textTable(text(raw.chem_composition), "化学成分")
+  const chemTables = textTables(text(raw.chem_composition), "化学成分")
+  const chem = chemTables[0] ?? { title: "化学成分", note: "", columns: [], rows: [] }
   const particle = textTable(text(raw.particle_size), "粒度要求")
 
   return {
@@ -201,6 +221,7 @@ export function parseStandard(raw: RawStandard): StandardDetail {
     filePath: text(raw.filename),
     fileMissing: Boolean(raw.file_missing),
     chem,
+    chemTables,
     particle,
   }
 }

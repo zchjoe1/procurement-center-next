@@ -11,7 +11,8 @@ import {
 
 /**
  * 供应商开票抬头别名（管理员 + 写开关）。
- * GET：当前供应商已绑定的别名 + 近三年发票抬头候选（排除已绑定的与自身名称）。
+ * GET：当前供应商已绑定的别名（含近三年并入金额/张数）+ 近三年发票抬头候选
+ *      （排除已绑定的与自身名称，标出已有独立档案的抬头，未建档的排前）。
  * POST：新增别名（alias 全局唯一）；DELETE：?aliasId= 解除绑定。
  * 匹配逻辑在 lib/supplier-data.ts getYearSupplyBySupplier（别名优先、再同名）。
  */
@@ -53,7 +54,7 @@ export async function GET(
     )
   }
 
-  const [aliases, aliasMap, invoiceSuppliers] = await Promise.all([
+  const [aliases, aliasMap, invoiceSuppliers, suppliers] = await Promise.all([
     prisma.supplierAlias.findMany({
       where: { supplierId: id },
       orderBy: { id: "asc" },
@@ -62,17 +63,29 @@ export async function GET(
     }),
     getSupplierAliasMap(),
     getRecentInvoiceSuppliers(),
+    prisma.supplier.findMany({ select: { name: true } }),
   ])
+  const supplierNames = new Set(suppliers.map((row) => row.name))
+  const invoiceByName = new Map(invoiceSuppliers.map((row) => [row.name, row]))
+  const aliasRows = aliases.map((row) => ({
+    ...row,
+    cents: invoiceByName.get(row.alias)?.cents ?? 0,
+    docs: invoiceByName.get(row.alias)?.docs ?? 0,
+  }))
+  // 已有独立档案的抬头仍可关联（母公司/代理公司归并场景），但须标出并二次确认，
+  // 避免把别家发票金额、材料、张数无声搬进本供应商。
   const candidates = invoiceSuppliers
     .filter((row) => row.name !== supplier.name && !aliasMap.has(row.name))
     .map((row) => ({
       name: row.name,
       cents: row.cents,
       docs: row.docs,
+      hasProfile: supplierNames.has(row.name),
     }))
+    .sort((a, b) => Number(a.hasProfile) - Number(b.hasProfile))
 
   return NextResponse.json(
-    { ok: true, aliases, candidates },
+    { ok: true, aliases: aliasRows, candidates },
     { headers: NO_STORE }
   )
 }

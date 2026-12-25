@@ -99,7 +99,7 @@ export function ChartToolbar({
   const zh = source.locale === "zh"
   return (
     <div
-      className={`flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:shrink-0 max-sm:gap-1 ${AWAIT_WHOLE}`}
+      className={`flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:shrink-0 max-sm:gap-0.5 max-sm:[&_button]:gap-0.5 max-sm:[&_button]:px-1 ${AWAIT_WHOLE}`}
     >
       <ButtonGroup aria-label={zh ? "数据范围" : "Data scope"}>
         <RangeMenu
