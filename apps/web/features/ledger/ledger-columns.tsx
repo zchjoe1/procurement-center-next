@@ -8,6 +8,11 @@ import { DataGridColumnHeader } from "@/components/reui/data-grid/data-grid-colu
 
 import type { ContractRow, InvoiceRow } from "@/lib/ledger-data"
 
+import {
+  CONTRACT_STATUS_VARIANT,
+  INVOICE_STATUS_VARIANT,
+} from "./ledger-status-style"
+
 /** 分 → 「¥1,234,567.89」。红冲票是负数，保留负号。 */
 export function formatYuan(cents: number) {
   const yuan = (cents ?? 0) / 100
@@ -24,28 +29,16 @@ function dayOf(value: string) {
 }
 
 function ContractStatus({ row }: { row: ContractRow }) {
-  const code = row.statusCode
-  const variant =
-    code === "3"
-      ? "success-light"
-      : code === "2"
-        ? "warning-light"
-        : code === "1"
-          ? "info-light"
-          : "outline"
   return (
-    <Badge variant={variant}>
+    <Badge variant={CONTRACT_STATUS_VARIANT[row.statusCode] ?? "outline"}>
       {row.status}
     </Badge>
   )
 }
 
 function InvoiceStatus({ row }: { row: InvoiceRow }) {
-  const code = row.statusCode
-  const variant =
-    code === "3" ? "success-light" : code === "2" ? "warning-light" : "outline"
   return (
-    <Badge variant={variant}>
+    <Badge variant={INVOICE_STATUS_VARIANT[row.statusCode] ?? "outline"}>
       {row.status}
     </Badge>
   )

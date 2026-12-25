@@ -97,11 +97,11 @@ export function AppHeader({
             <Logo className="size-8" />
             <span
               className={cn(
-                "text-base font-semibold tracking-tight text-foreground",
+                "min-w-0 truncate text-base font-semibold tracking-tight text-foreground",
                 (isReports || isSuppliers || isProcurement) && "max-md:hidden"
               )}
             >
-              {BRAND.product}
+              {pathname === "/" || !entry ? BRAND.product : entry.item.title}
             </span>
           </Link>
           {/* On a phone the reports/suppliers pages trade the brand word for

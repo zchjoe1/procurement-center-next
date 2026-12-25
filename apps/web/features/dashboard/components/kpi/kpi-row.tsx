@@ -15,7 +15,6 @@ import {
 import { Badge } from "@/components/reui/badge"
 import {
   Frame,
-  FrameDescription,
   FrameFooter,
   FrameHeader,
   FramePanel,
@@ -273,19 +272,14 @@ function TileMenu({
         <DropdownMenuGroup>
           <DropdownMenuLabel>对比口径</DropdownMenuLabel>
           <DropdownMenuRadioGroup
-            value={view.compare}
+            value={view.compare === "year" ? "month" : view.compare}
             onValueChange={(value) => {
-              if (value === "month" || value === "year")
-                onViewChange({ ...view, compare: value })
+              if (value === "month") onViewChange({ ...view, compare: "month" })
             }}
           >
             <DropdownMenuRadioItem value="month" closeOnClick>
               {UI_ICONS.history}
               较上月
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="year" closeOnClick>
-              {UI_ICONS.calendar}
-              较去年同期
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
@@ -951,14 +945,6 @@ function KpiTile({
             >
               {spec.label}
             </FrameTitle>
-            <FrameDescription
-              className={cn(
-                CAP_TRUNCATE,
-                "text-xs @min-[64rem]/board:@max-[71.2rem]/board:hidden"
-              )}
-            >
-              {facts.meta}
-            </FrameDescription>
           </div>
         </div>
         <TileMenu spec={spec} view={view} onViewChange={onViewChange} />

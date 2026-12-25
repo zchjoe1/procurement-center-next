@@ -440,12 +440,6 @@
   }
 }
 
-/* 全站副标题清理：卡片标题下不再显示描述行。 */
-[data-slot="frame-panel-description"],
-[data-slot="frame-panel-header"] p {
-  display: none;
-}
-
 /* 打印：去掉应用外壳，让页面按文档流分页。
    外壳是固定 svh 高度 + 内层滚动容器，不解除这些约束，打印只会得到当前一屏。
    考察报告详情另有纸面字号：标题 22pt、正文 12pt/1.7、照片两列不跨页。 */

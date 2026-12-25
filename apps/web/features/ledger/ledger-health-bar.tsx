@@ -3,6 +3,7 @@ import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 
 import type { LedgerSummary } from "@/lib/ledger-data"
+import { CONTRACT_HEALTH_SEGMENTS } from "./ledger-status-style"
 import { formatAmount } from "./ledger-stats"
 
 /** 分段条用原生 Progress：轨道透明、指示条撑满，色相走模板原色。 */
@@ -11,8 +12,8 @@ const SEGMENT_BAR =
 
 /**
  * 台账合同健康条：版式照 ReUI `solution-inventory-2` 的 `StatsHeader`——
- * 左侧一个大数，竖分隔线，右侧总数 + 分段条 + 图例。色值全用模板原色
- * （emerald / amber / destructive / violet），不自创。
+ * 左侧一个大数，竖分隔线，右侧总数 + 分段条 + 图例。色值走共享语义映射
+ * （`ledger-status-style.ts`），与表格/手机卡片徽章一致。
  *
  * 口径 = 合同按状态分布（真实数据）：生效 / 审批通过 / 审批中 / 其他。
  * 原版是库存的 in/low/out 三段，台账有 7 种状态，故取前三种 + 其余归「其他」。
@@ -20,37 +21,13 @@ const SEGMENT_BAR =
  */
 export function LedgerHealthBar({ summary }: { summary: LedgerSummary }) {
   const byCode = new Map(summary.contractByStatus.map((row) => [row.code, row.n]))
-  const segments = [
-    {
-      label: "生效",
-      n: byCode.get("1") ?? 0,
-      dot: "bg-emerald-500",
-      indicator: "**:data-[slot=progress-indicator]:bg-emerald-500",
-    },
-    {
-      label: "审批通过",
-      n: byCode.get("3") ?? 0,
-      dot: "bg-amber-400",
-      indicator: "**:data-[slot=progress-indicator]:bg-amber-400",
-    },
-    {
-      label: "审批中",
-      n: byCode.get("2") ?? 0,
-      dot: "bg-destructive",
-      indicator: "**:data-[slot=progress-indicator]:bg-destructive",
-    },
-  ]
-  const named = segments.reduce((sum, s) => sum + s.n, 0)
+  const namedSegments = CONTRACT_HEALTH_SEGMENTS.filter((s) => s.code !== "other")
+  const named = namedSegments.reduce((sum, s) => sum + (byCode.get(s.code) ?? 0), 0)
   const other = Math.max(0, summary.contracts.n - named)
-  const all = [
-    ...segments,
-    {
-      label: "其他",
-      n: other,
-      dot: "bg-violet-500",
-      indicator: "**:data-[slot=progress-indicator]:bg-violet-500",
-    },
-  ]
+  const all = CONTRACT_HEALTH_SEGMENTS.map((s) => ({
+    ...s,
+    n: s.code === "other" ? other : (byCode.get(s.code) ?? 0),
+  }))
   const total = all.reduce((sum, s) => sum + s.n, 0)
   // 合同均额 = 合同总金额 / 合同份数（真实可算，四卡未展示此口径）
   const average = formatAmount(
