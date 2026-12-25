@@ -151,15 +151,17 @@ export function MobileNav({
   const groups = groupsFor(role)
   const view = displayUser(user)
 
-  useEffect(() => {
-    if (!open) setSearchActive(false)
-  }, [open])
+  // 关闭菜单时同步重置搜索态，避免在 effect 内 setState 触发级联渲染。
+  function closeMenu() {
+    setOpen(false)
+    setSearchActive(false)
+  }
 
   useEffect(() => {
     if (!open) return
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setOpen(false)
+        closeMenu()
         buttonRef.current?.focus()
       }
     }
@@ -170,10 +172,10 @@ export function MobileNav({
       // 通知弹层挂在 body 上（portal），点它不算点面板外，否则面板会跟着被关掉。
       const el = event.target as Element | null
       if (el?.closest?.('[data-slot="popover-content"]')) return
-      setOpen(false)
+      closeMenu()
     }
     function onResize() {
-      if (window.matchMedia("(min-width: 768px)").matches) setOpen(false)
+      if (window.matchMedia("(min-width: 768px)").matches) closeMenu()
     }
     document.addEventListener("keydown", onKeyDown)
     document.addEventListener("pointerdown", onPointerDown)
@@ -196,7 +198,10 @@ export function MobileNav({
         aria-label={open ? "关闭导航" : "打开导航"}
         aria-expanded={open}
         aria-controls={PANEL_ID}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setOpen((value) => !value)
+          setSearchActive(false)
+        }}
         className="size-9 rounded-full p-0 text-foreground hover:bg-muted md:hidden"
       >
         {open ? (
@@ -282,7 +287,7 @@ export function MobileNav({
             variant="panel"
             notifications={notifications}
             nowMs={notifNow}
-            onNavigate={() => setOpen(false)}
+            onNavigate={() => closeMenu()}
           />
         </div>
         {/* 390×667 小屏：只有列表区滚动，底部账号/退出常驻，不再被切半。 */}
@@ -294,8 +299,7 @@ export function MobileNav({
               loading={search.loading}
               error={search.error}
               onSelect={(item) => {
-                setOpen(false)
-                setSearchActive(false)
+                closeMenu()
                 router.push(item.href)
               }}
             />
@@ -322,7 +326,7 @@ export function MobileNav({
                         key={item.href}
                         href={item.href}
                         aria-current={active ? "page" : undefined}
-                        onClick={() => setOpen(false)}
+                        onClick={() => closeMenu()}
                         className={cn(
                           "flex h-10 min-w-0 items-center gap-2.5 truncate rounded-lg px-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring",
                           active && "bg-muted"
@@ -379,16 +383,16 @@ export function MobileNav({
               align="start"
               hideThemeAndSignOut
               onOpenSettings={(tab) => {
-                setOpen(false)
+                closeMenu()
                 setSettingsTab(tab)
                 setSettingsOpen(true)
               }}
               onOpenChangePassword={() => {
-                setOpen(false)
+                closeMenu()
                 setPasswordOpen(true)
               }}
               onSignOut={() => {
-                setOpen(false)
+                closeMenu()
                 setSignOutOpen(true)
               }}
             />
