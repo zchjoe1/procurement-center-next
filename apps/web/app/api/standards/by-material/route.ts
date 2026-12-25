@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 
 import { prisma } from "@/lib/db"
+import { PRIVATE_STEADY_CACHE } from "@/lib/http-cache"
 import { requireSession } from "@/lib/require-session"
 
 /**
@@ -12,19 +13,23 @@ import { requireSession } from "@/lib/require-session"
 
 export const dynamic = "force-dynamic"
 
+const CACHE_HEADERS = { "Cache-Control": PRIVATE_STEADY_CACHE } as const
+
 export async function GET(request: NextRequest) {
   const denied = await requireSession(request)
   if (denied) return denied
   const raw = String(new URL(request.url).searchParams.get("material") ?? "").trim()
 
   try {
-    if (!raw) return NextResponse.json({ rows: [], exact: true })
+    if (!raw) return NextResponse.json({ rows: [], exact: true }, { headers: CACHE_HEADERS })
 
     const exact = await prisma.materialStandard.findMany({
       where: { materialName: raw, status: "active" },
       select: { id: true, materialName: true, grade: true, standardNo: true },
     })
-    if (exact.length) return NextResponse.json({ rows: exact, exact: true })
+    if (exact.length) {
+      return NextResponse.json({ rows: exact, exact: true }, { headers: CACHE_HEADERS })
+    }
 
     // 去掉括号规格与牌号后缀，取中文核心词再匹配
     const core = raw
@@ -44,7 +49,7 @@ export async function GET(request: NextRequest) {
       select: { id: true, materialName: true, grade: true, standardNo: true },
       take: 5,
     })
-    return NextResponse.json({ rows, exact: false })
+    return NextResponse.json({ rows, exact: false }, { headers: CACHE_HEADERS })
   } catch (error) {
     console.error("按物料查标准失败", error)
     return NextResponse.json(

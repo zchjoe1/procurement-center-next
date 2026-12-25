@@ -16,8 +16,8 @@ export type SearchGroup = {
 
 const PER_GROUP = 5
 
-// 全局搜索的结果缓存：7 张表里有 23 万行质量快照，contains('%q%') 每次都要全表扫描。
-// 60s 内同一关键词直接复用结果；按「角色 + 关键词」分键，管理员可见的页面组不串。
+// 全局搜索的结果缓存：60s 内同一关键词直接复用结果；按「角色 + 关键词」分键，
+// 管理员可见的页面组不串。quality_tests 已改走 entrust_no 前缀索引查询。
 const SEARCH_CACHE_TTL_MS = 60_000
 const SEARCH_CACHE_MAX = 200
 const searchCache = new Map<string, { at: number; groups: SearchGroup[] }>()
@@ -55,9 +55,47 @@ function short(value: string | undefined | null, max = 48) {
 }
 
 /**
+ * 构造前缀的左闭右开字典序上界 `[prefix, next)`。
+ *
+ * SQLite 的 `LIKE 'x%'` 默认 ASCII 大小写不敏感，无法走 BINARY B-tree 索引
+ * （Prisma `startsWith` 在 SQLite 下会生成 `LIKE ?`，在 23 万行 quality_tests 上仍全表扫描）。
+ * 改用 `gte / lt` 范围条件后，SQLite 会直接走 `quality_tests(entrust_no)` 索引。
+ */
+function prefixRange(prefix: string): { gte: string; lt?: string } {
+  const cps = Array.from(prefix)
+  for (let i = cps.length - 1; i >= 0; i--) {
+    const code = cps[i].codePointAt(0)!
+    if (code < 0x10ffff) {
+      // 跳过 UTF-16 代理区间（0xD800..0xDFFF），确保仍是合法 Unicode 标量值
+      const next = code === 0xd7ff ? 0xe000 : code + 1
+      return {
+        gte: prefix,
+        lt: cps.slice(0, i).join("") + String.fromCodePoint(next),
+      }
+    }
+  }
+  return { gte: prefix }
+}
+
+function entrustNoPrefixWhere(qParam: string) {
+  const upper = qParam.toUpperCase()
+  if (upper === qParam) {
+    return { entrustNo: prefixRange(qParam) }
+  }
+  // LIMS 委托号多为大写前缀（如 A68009）；同时覆盖原样与全大写两个索引范围，
+  // SQLite 走 MULTI-INDEX OR，兼顾小写输入且不退化为全表扫描。
+  return {
+    OR: [
+      { entrustNo: prefixRange(qParam) },
+      { entrustNo: prefixRange(upper) },
+    ],
+  }
+}
+
+/**
  * 全局搜索：按业务域分组返回可跳转的结果（每组最多 5 条）。
  * 数据全部来自本地库；页面入口来自导航配置（adminOnly 仅管理员可见）。
- * 查询统一用 Prisma 参数化的 contains，不接受任何拼接 SQL。
+ * 查询统一用 Prisma 参数化条件（不接受任何拼接 SQL）；quality_tests 按委托号前缀走索引，避免 23 万行全表扫描。
  */
 export async function searchAll(input: string, opts: { isAdmin: boolean }): Promise<SearchGroup[]> {
   const raw = input.trim()
@@ -139,7 +177,7 @@ export async function searchAll(input: string, opts: { isAdmin: boolean }): Prom
     prisma.qualityTest.findMany({
       where: {
         staleAt: null,
-        OR: [{ entrustNo: { contains: qParam } }, { sampleName: { contains: qParam } }],
+        ...entrustNoPrefixWhere(qParam),
       },
       select: { id: true, entrustNo: true, sampleName: true, month: true },
       orderBy: { id: "desc" },

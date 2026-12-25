@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { NO_STORE, PRIVATE_SHORT_CACHE } from "@/lib/http-cache"
 import { getPriceDrill } from "@/lib/price-trend"
 import { requireSession } from "@/lib/require-session"
 
@@ -13,7 +14,7 @@ import { requireSession } from "@/lib/require-session"
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
-const NO_STORE = { "Cache-Control": "no-store" } as const
+const NO_STORE_HEADERS = { "Cache-Control": NO_STORE } as const
 
 export async function GET(request: NextRequest) {
   const denied = await requireSession(request)
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
   if (!name || name.length > 120) {
     return NextResponse.json(
       { ok: false, error: "缺少材料名" },
-      { status: 400, headers: NO_STORE }
+      { status: 400, headers: NO_STORE_HEADERS }
     )
   }
   const basisParam = request.nextUrl.searchParams.get("basis")
@@ -32,14 +33,16 @@ export async function GET(request: NextRequest) {
     if (!drill) {
       return NextResponse.json(
         { ok: false, error: "该材料不在指数样本内或近 12 月无成交" },
-        { status: 404, headers: NO_STORE }
+        { status: 404, headers: NO_STORE_HEADERS }
       )
     }
-    return NextResponse.json(drill, { headers: NO_STORE })
+    return NextResponse.json(drill, {
+      headers: { "Cache-Control": PRIVATE_SHORT_CACHE },
+    })
   } catch {
     return NextResponse.json(
       { ok: false, error: "查询失败，请稍后重试" },
-      { status: 500, headers: NO_STORE }
+      { status: 500, headers: NO_STORE_HEADERS }
     )
   }
 }
