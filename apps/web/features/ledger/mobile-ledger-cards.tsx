@@ -4,7 +4,7 @@
 // 承接窄屏表格放不下的合同/发票字段；桌面仍由 DataGrid 渲染。
 import type { ReactNode } from "react"
 
-import { Badge, type BadgeProps } from "@/components/reui/badge"
+import { Badge } from "@/components/reui/badge"
 import {
   Card,
   CardAction,
@@ -17,26 +17,22 @@ import {
 import type { ContractRow, InvoiceRow } from "@/lib/ledger-data"
 
 import { formatYuan } from "./ledger-columns"
+import {
+  CONTRACT_STATUS_VARIANT,
+  INVOICE_STATUS_VARIANT,
+} from "./ledger-status-style"
 
 type Tab = "contract" | "invoice"
 type AnyRow = ContractRow | InvoiceRow
-
-const CONTRACT_VARIANT: Record<string, BadgeProps["variant"]> = {
-  "3": "success-light",
-  "2": "warning-light",
-  "1": "info-light",
-}
-const INVOICE_VARIANT: Record<string, BadgeProps["variant"]> = {
-  "3": "success-light",
-  "2": "warning-light",
-}
 
 function dayOf(value: string) {
   return String(value ?? "").slice(0, 10) || "—"
 }
 
-function statusVariant(tab: Tab, code: string): BadgeProps["variant"] {
-  return (tab === "contract" ? CONTRACT_VARIANT : INVOICE_VARIANT)[code] ?? "outline"
+function statusVariant(tab: Tab, code: string) {
+  return (tab === "contract" ? CONTRACT_STATUS_VARIANT : INVOICE_STATUS_VARIANT)[
+    code
+  ] ?? "outline"
 }
 
 export function MobileLedgerCards({

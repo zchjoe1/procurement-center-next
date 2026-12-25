@@ -78,6 +78,7 @@ import {
   GROUP_LABEL,
   GROUP_ORDER,
   inventoryRunway,
+  quoteDirectionCounts,
   type QuoteGroupKey,
   type QuoteGroupSummary,
   type QuoteRow,
@@ -324,12 +325,7 @@ function TotalsRow({
   table: DataGridTableInstance<QuoteRow>
   rows: QuoteRow[]
 }) {
-  const up = rows.filter((row) => row.delta > 0.5).length
-  const down = rows.filter((row) => row.delta < -0.5).length
-  const quoted = rows.filter((row) => row.trend.length > 0)
-  const avgPct = quoted.length
-    ? quoted.reduce((sum, row) => sum + row.pct, 0) / quoted.length
-    : 0
+  const { up, down, avgPct } = quoteDirectionCounts(rows)
 
   const cell = (columnId: string) => {
     if (columnId === "name") {

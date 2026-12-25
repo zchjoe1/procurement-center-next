@@ -312,7 +312,13 @@ export function LedgerView({
     manualSorting: true,
     pageCount,
     state: { pagination, sorting },
-    onPaginationChange: () => {},
+    onPaginationChange: (
+      updater: PaginationState | ((old: PaginationState) => PaginationState)
+    ) => {
+      const next =
+        typeof updater === "function" ? updater(pagination) : updater
+      handlePage(next.pageIndex + 1)
+    },
     onSortingChange: (updater: SortingState | ((old: SortingState) => SortingState)) => {
       setSorting((current) =>
         typeof updater === "function" ? updater(current) : updater
@@ -647,29 +653,7 @@ export function LedgerView({
             <Separator />
 
             <FrameFooter>
-              <div className="flex w-full items-center justify-between gap-4">
-                <DataGridPagination />
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1 || loading}
-                    onClick={() => handlePage(page - 1)}
-                  >
-                    上一页
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={page >= data.pages || loading}
-                    onClick={() => handlePage(page + 1)}
-                  >
-                    下一页
-                  </Button>
-                </div>
-              </div>
+              <DataGridPagination />
             </FrameFooter>
           </FramePanel>
         </Frame>

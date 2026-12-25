@@ -96,6 +96,25 @@ export function inventoryRunway(rows: QuoteRow[]) {
   }
 }
 
+/**
+ * 全表涨跌家数与均值：只统计「有昨日价且有日线走势」的报价行。
+ *
+ * ⛔ 库存速览是吨数不是元/吨，不参与涨跌家数（也不参与均值）——
+ *    否则「家数含库存、均值不含」会让同一行口径互相打架。
+ * ⛔ 没昨日价的行 delta=0 也不归「平」，那是没数据，由 pending 单独说清。
+ */
+export function quoteDirectionCounts(rows: QuoteRow[]) {
+  const quoted = rows.filter((row) => row.hasPrev && row.trend.length > 0)
+  return {
+    up: quoted.filter((row) => directionOf(row.delta) === "up").length,
+    down: quoted.filter((row) => directionOf(row.delta) === "down").length,
+    flat: quoted.filter((row) => directionOf(row.delta) === "flat").length,
+    avgPct: quoted.length
+      ? quoted.reduce((sum, row) => sum + row.pct, 0) / quoted.length
+      : 0,
+  }
+}
+
 /** 四板块固定返回（没有数据的板块也在，卡片照样显示「0 项」）。 */
 export function buildGroups(rows: QuoteRow[]): QuoteGroupSummary[] {
   return GROUP_ORDER.map((key) => {

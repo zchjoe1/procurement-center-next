@@ -228,7 +228,7 @@ describe("供应商资质管理页", () => {
     expect(filtered).not.toContain("自贡市银鑫化工有限责任公司")
   })
 
-  it("非管理员不显示上传入口；管理员点击后复用上传弹窗并默认带入筛选出的唯一供应商", async () => {
+  it("非管理员不显示上传入口；管理员点击后复用上传弹窗且不显示供应商选择框", async () => {
     const user = userEvent.setup();
     const options = [
       { id: "101", name: "自贡市银鑫化工有限责任公司" },
@@ -246,7 +246,7 @@ describe("供应商资质管理页", () => {
     await user.click(screen.getByRole("button", { name: "上传证件" }));
 
     expect(screen.getByText("上传资质证件")).toBeInTheDocument();
-    expect(screen.getByLabelText("供应商")).toBeInTheDocument();
-    expect(screen.getByText(/归到「湖南建湾铁合金贸易有限责任公司」/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("供应商")).toBeNull();
+    expect(screen.getByText(/自动识别供应商名称并关联/)).toBeInTheDocument();
   })
 })

@@ -139,4 +139,13 @@ describe("资质 OCR 接口（mock 模型，不真调）", () => {
     const res = await get("no-such-task", adminCookie)
     expect(res.status).toBe(404)
   })
+
+  it("id=0 允许未指定供应商时仅识别字段（供按名称自动关联）", async () => {
+    const res = await post({ mode: "image", dataUrl: tinyPng }, adminCookie, 0)
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { ok: boolean; taskId: string }
+    expect(body.ok).toBe(true)
+    expect((await get(body.taskId, adminCookie, 0)).status).toBe(200)
+    expect((await get(body.taskId, adminCookie, 1)).status).toBe(404)
+  })
 })

@@ -300,7 +300,7 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
               <div className="min-w-0">
                 <FrameTitle>省级分布</FrameTitle>
                 <FrameDescription className="text-xs">
-                  {data.located} 家定点供应商 · 悬停看详情，点击省份下钻
+                  {data.located} 家定点供应商
                 </FrameDescription>
               </div>
             </div>
@@ -444,9 +444,6 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
                   </IconTile>
                   <div className="flex min-w-0 flex-col">
                     <FrameTitle>数量前 6</FrameTitle>
-                    <FrameDescription className="text-xs">
-                      按已定位家数排序
-                    </FrameDescription>
                   </div>
                 </div>
                 <span className="text-muted-foreground shrink-0 text-xs tabular-nums">

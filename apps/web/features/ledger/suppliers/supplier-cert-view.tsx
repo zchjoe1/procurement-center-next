@@ -403,14 +403,6 @@ export function SupplierCertView({
     });
   }, [data.rows, search, status, type]);
 
-  // 当前筛选若只剩一家供应商，打开上传弹窗时默认带入，省一次选择。
-  const defaultSupplierId = useMemo(() => {
-    const ids = new Set(filteredRows.map((row) => String(row.supplierId)));
-    if (ids.size !== 1) return "";
-    const only = [...ids][0];
-    return !supplierOptions || supplierOptions.some((item) => item.id === only) ? only : "";
-  }, [filteredRows, supplierOptions]);
-
   const grouped = useMemo(() => {
     if (group === "none") return [];
     const map = new Map<string, CertRow[]>();
@@ -873,7 +865,6 @@ export function SupplierCertView({
           open={uploadOpen}
           onOpenChange={setUploadOpen}
           supplierOptions={supplierOptions}
-          defaultSupplierId={defaultSupplierId}
           onUploaded={() => router.refresh()}
         />
       ) : null}

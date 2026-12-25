@@ -42,6 +42,19 @@ describe("资质 OCR 字段解析（mock 模型返回）", () => {
     expect(fields[0].note).toBe("")
   })
 
+  it("自查报告 / 防造假承诺书归为 survey，清空日期与备注", () => {
+    for (const answer of [
+      '[{"supplier":"湖北金泰焊材实业有限公司","type":"自查报告","name":"关于防造假和防错混的自查报告","issued":"2025-07-09","expiry":"","note":""}]',
+      '[{"supplier":"湖北金泰焊材实业有限公司","type":"防造假承诺书","name":"防造假承诺书","issued":"2025-07-09","expiry":"","note":"承诺"}]',
+    ]) {
+      const fields = fieldsFromAnswer(answer)
+      expect(fields[0].docKind).toBe("survey")
+      expect(fields[0].issuedDate).toBe("")
+      expect(fields[0].expiryDate).toBe("")
+      expect(fields[0].note).toBe("")
+    }
+  })
+
   it("无有效 JSON 返回空数组", () => {
     expect(fieldsFromAnswer("模型拒绝回答")).toEqual([])
     expect(parseCertJSON("not json")).toBeNull()

@@ -77,8 +77,9 @@ export async function POST(
   if (!auth.ok) return auth.response
   const user = auth.user
 
+  // id=0 表示独立入口尚未确定供应商：只识别字段，由前端按识别到的供应商名称关联。
   const id = Number((await params).id)
-  if (!Number.isInteger(id) || id <= 0) {
+  if (!Number.isInteger(id) || id < 0) {
     return NextResponse.json({ ok: false, error: "供应商 id 不合法" }, { status: 400 })
   }
 
@@ -165,7 +166,7 @@ export async function GET(
   const user = auth.user
 
   const id = Number((await params).id)
-  if (!Number.isInteger(id) || id <= 0) {
+  if (!Number.isInteger(id) || id < 0) {
     return NextResponse.json(
       { ok: false, error: "供应商 id 不合法" },
       { status: 400, headers: NO_STORE_HEADERS }

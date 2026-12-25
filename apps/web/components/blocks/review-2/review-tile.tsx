@@ -1,5 +1,4 @@
 import { Badge } from "@/components/reui/badge"
-import { Rating } from "@/components/reui/rating"
 import { cn } from "cn"
 
 import {
@@ -60,14 +59,6 @@ export function ReviewTile({ review }: { review: Review }) {
             ) : null}
           </div>
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <Rating rating={review.rating} size="sm" />
-            <span className="text-foreground font-medium tabular-nums">
-              {review.rating.toFixed(1)}
-            </span>
-            <span
-              aria-hidden="true"
-              className="bg-muted-foreground/40 size-1 shrink-0 rounded-full"
-            />
             <span>{review.variant}</span>
             <span
               aria-hidden="true"

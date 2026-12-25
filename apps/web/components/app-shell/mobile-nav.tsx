@@ -15,6 +15,8 @@ import { type ProfileDialogTab } from "@/features/account/components/data"
 import { UserProfileDialog } from "@/features/account/components/user-profile-dialog"
 import { SignOutDialog } from "@/features/auth/components/sign-out-dialog"
 
+import { cn } from "cn"
+
 import { isActiveHref, NAV_GROUPS } from "./data"
 import { displayUser, UserMenuContent, type ShellUser } from "./nav-user"
 import { NotificationsMenu } from "./notifications-menu"
@@ -171,11 +173,19 @@ export function MobileNav({
                         href={item.href}
                         aria-current={active ? "page" : undefined}
                         onClick={() => setOpen(false)}
-                        className="flex h-10 min-w-0 items-center gap-2.5 truncate rounded-lg px-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                        className={cn(
+                          "flex h-10 min-w-0 items-center gap-2.5 truncate rounded-lg px-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring",
+                          active && "bg-muted"
+                        )}
                       >
                         <span
                           aria-hidden="true"
-                          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-muted-foreground [&_svg]:size-3.5"
+                          className={cn(
+                            "flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground [&_svg]:size-3.5",
+                            active
+                              ? "bg-foreground/15 text-foreground"
+                              : "bg-foreground/[0.06]"
+                          )}
                         >
                           <item.icon aria-hidden="true" />
                         </span>

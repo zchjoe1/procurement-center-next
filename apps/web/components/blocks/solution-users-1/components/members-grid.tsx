@@ -26,7 +26,6 @@ import type {
 import type { FilterOperatorLabels } from "@/components/reui/filters/filters-operators"
 import {
   Frame,
-  FrameDescription,
   FrameFooter,
   FrameHeader,
   FramePanel,
@@ -724,9 +723,6 @@ export function MembersGrid() {
                 <FrameTitle id="page-heading" className="text-balance">
                   用户管理
                 </FrameTitle>
-                <FrameDescription className="text-sm text-pretty">
-                  管理成员账号、角色与审批。
-                </FrameDescription>
               </div>
             </div>
             <Button
