@@ -2,14 +2,20 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { ChevronsUpDownIcon, Menu, X } from "lucide-react"
+import { usePathname, useRouter } from "next/navigation"
+import { ChevronsUpDownIcon, Menu, SearchIcon, X } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import { ChangePasswordDialog } from "@/features/account/components/change-password-dialog"
 import { type ProfileDialogTab } from "@/features/account/components/data"
 import { UserProfileDialog } from "@/features/account/components/user-profile-dialog"
@@ -21,7 +27,7 @@ import { isActiveHref, NAV_GROUPS } from "./data"
 import { displayUser, UserMenuContent, type ShellUser } from "./nav-user"
 import { NotificationsMenu } from "./notifications-menu"
 import type { Notification } from "./notifications-data"
-import { SearchMenu } from "./search-menu"
+import { useSearchResults, type SearchGroup, type SearchItem } from "./search-menu"
 
 const SPRING_PANEL = { type: "spring", stiffness: 420, damping: 40, mass: 0.5 } as const
 const PANEL_ID = "app-mobile-navigation"
@@ -31,6 +37,90 @@ function groupsFor(role?: string | null) {
     ...group,
     items: group.items.filter((item) => !item.adminOnly || role === "admin"),
   })).filter((group) => group.items.length > 0)
+}
+
+/** 菜单内搜索结果：与全局搜索同一份 /api/search 数据，就地展示不弹窗。 */
+function InlineSearchResults({
+  query,
+  groups,
+  loading,
+  error,
+  onSelect,
+}: {
+  query: string
+  groups: SearchGroup[]
+  loading: boolean
+  error: string
+  onSelect: (item: SearchItem) => void
+}) {
+  const keyword = query.trim()
+  const hasResults = groups.some((group) => group.items.length > 0)
+  if (!keyword) {
+    return (
+      <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+        输入关键词搜索页面、供应商、库存物料、标准、合同发票、检测批次…
+      </p>
+    )
+  }
+  if (loading && !hasResults) {
+    return (
+      <p
+        className="px-3 py-6 text-center text-xs text-muted-foreground"
+        aria-live="polite"
+      >
+        搜索中…
+      </p>
+    )
+  }
+  if (error) {
+    return (
+      <p className="px-3 py-6 text-center text-xs text-destructive" role="alert">
+        {error}
+      </p>
+    )
+  }
+  if (!hasResults) {
+    return (
+      <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+        没有找到与「{keyword}」相关的结果
+      </p>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      {groups
+        .filter((group) => group.items.length > 0)
+        .map((group) => (
+          <section
+            key={group.key}
+            className="border-t border-border pt-3 first:border-t-0 first:pt-0"
+          >
+            <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">
+              {group.label}
+            </p>
+            <div className="grid gap-1">
+              {group.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelect(item)}
+                  className="flex min-w-0 flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span className="text-foreground text-sm leading-5">
+                    {item.title}
+                  </span>
+                  {item.subtitle ? (
+                    <span className="text-muted-foreground line-clamp-1 text-xs leading-4">
+                      {item.subtitle}
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+    </div>
+  )
 }
 
 export function MobileNav({
@@ -45,8 +135,12 @@ export function MobileNav({
   notifNow?: number
 }) {
   const pathname = usePathname()
+  const router = useRouter()
   const reduce = useReducedMotion()
   const [open, setOpen] = useState(false)
+  // 手机端菜单内搜索：点输入框就地展开，不收起菜单、不弹 CommandDialog。
+  const [searchActive, setSearchActive] = useState(false)
+  const search = useSearchResults(open && searchActive)
   const [signOutOpen, setSignOutOpen] = useState(false)
   // 手机底栏账号菜单：复用桌面的 UserProfileDialog / ChangePasswordDialog（工号绑定、改密都在这里）。
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -56,6 +150,10 @@ export function MobileNav({
   const panelRef = useRef<HTMLElement>(null)
   const groups = groupsFor(role)
   const view = displayUser(user)
+
+  useEffect(() => {
+    if (!open) setSearchActive(false)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -134,13 +232,52 @@ export function MobileNav({
               : { duration: 0.12, ease: [0.4, 0, 1, 1] },
           },
         }}
-        className="absolute inset-x-3 top-full z-50 mt-2 flex max-h-[calc(100dvh-5rem)] origin-top flex-col overflow-hidden rounded-xl border border-border bg-background p-2 md:hidden"
+        className="absolute inset-x-3 top-full z-50 mt-2 flex h-[calc(100dvh-5rem)] max-h-[calc(100dvh-5rem)] origin-top flex-col overflow-hidden rounded-xl border border-border bg-background p-2 md:hidden"
       >
-        {/* 手机端搜索/消息入口：从顶栏移进面板顶部一行（2026-12-18 老板定点单）。
-            搜索整行触发现有 ⌘K 搜索面板并收起导航；铃铛 44×44 带未读数字，
-            打开现有通知弹层（popover 在 body 上，上面的 pointerdown 判定已放行）。 */}
+        {/* 手机端搜索/消息入口：点搜索就地展开输入框，不收起菜单、不弹窗；
+            铃铛打开现有通知弹层（popover 在 body 上，pointerdown 判定已放行）。 */}
         <div className="mb-3 flex shrink-0 items-center gap-2 border-b border-border px-1 pb-3">
-          <SearchMenu variant="panel" onOpen={() => setOpen(false)} />
+          {searchActive ? (
+            <InputGroup className="h-11 flex-1">
+              <InputGroupAddon align="inline-start">
+                <SearchIcon
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </InputGroupAddon>
+              <InputGroupInput
+                autoFocus
+                value={search.query}
+                onChange={(event) => search.setQuery(event.target.value)}
+                placeholder="输入关键词搜索…"
+                aria-label="全局搜索"
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  type="button"
+                  aria-label="关闭搜索"
+                  size="icon-xs"
+                  onClick={() => {
+                    search.clear()
+                    setSearchActive(false)
+                  }}
+                >
+                  <X aria-hidden="true" />
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="打开全局搜索"
+              onClick={() => setSearchActive(true)}
+              className="h-11 flex-1 justify-start gap-2 px-3 text-sm font-normal text-muted-foreground"
+            >
+              <SearchIcon className="size-4" aria-hidden="true" />
+              搜索物料、供应商、单据…
+            </Button>
+          )}
           <NotificationsMenu
             variant="panel"
             notifications={notifications}
@@ -150,7 +287,20 @@ export function MobileNav({
         </div>
         {/* 390×667 小屏：只有列表区滚动，底部账号/退出常驻，不再被切半。 */}
         <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto">
-          {groups.map((group) => {
+          {searchActive ? (
+            <InlineSearchResults
+              query={search.query}
+              groups={search.groups}
+              loading={search.loading}
+              error={search.error}
+              onSelect={(item) => {
+                setOpen(false)
+                setSearchActive(false)
+                router.push(item.href)
+              }}
+            />
+          ) : (
+            groups.map((group) => {
             const headingId = `mobile-nav-${group.label}`
             return (
               <section
@@ -196,7 +346,8 @@ export function MobileNav({
                 </div>
               </section>
             )
-          })}
+            })
+          )}
         </div>
         <div className="mt-3 flex shrink-0 items-center justify-between gap-2 border-t border-border px-3 pt-3 pb-1">
           <DropdownMenu>

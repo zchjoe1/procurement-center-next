@@ -15,60 +15,25 @@ import {
   CommandList,
 } from "@/components/ui/command"
 
-type SearchItem = { id: string; title: string; subtitle: string; href: string }
-type SearchGroup = { key: string; label: string; items: SearchItem[] }
+export type SearchItem = { id: string; title: string; subtitle: string; href: string }
+export type SearchGroup = { key: string; label: string; items: SearchItem[] }
 
-// 顶栏全局搜索：图标按钮 + Cmd/Ctrl+K 打开。
-//
-// 2026-12-07 整改：原来是 Dialog + Input 手拼的搜索面板，现改为 shadcn Command
-// （cmdk）。全局搜索面板本就是「命令面板」形态，ReUI 的 whenNotToUse 明确指向
-// command 而不是 autocomplete；对话框、输入框、键盘导航全部由组件提供。
-//
-// 2026-12-21 接入真实检索：输入关键词（250ms 防抖）后请求 /api/search，结果按
-// 业务域分组（页面 / 供应商 / 库存物料 / 标准 / 合同 / 发票 / 质量 / 考察），
-// 点击或回车跳转。服务端已按关键词筛好，cmdk 关闭本地过滤（shouldFilter=false）。
-export function SearchMenu({
-  variant = "icon",
-  onOpen,
-}: {
-  /** icon：顶栏图标按钮；panel：手机导航面板顶部的整行搜索按钮。 */
-  variant?: "icon" | "panel"
-  /** 打开搜索面板前的回调（手机端用来先收起导航面板）。 */
-  onOpen?: () => void
-} = {}) {
-  const router = useRouter()
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState("")
+/** 共享检索状态：输入 250ms 防抖、AbortController 取消旧请求、停用即清空。 */
+export function useSearchResults(active: boolean) {
+  const [query, setQueryState] = useState("")
   const [groups, setGroups] = useState<SearchGroup[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault()
-        setOpen(true)
-      }
-    }
-
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [])
-
-  // 关闭时清空，避免下次打开还留着上次的关键词与结果。
-  const handleOpenChange = (next: boolean) => {
-    if (!next) {
-      setQuery("")
-      setGroups([])
-      setError("")
-      setLoading(false)
-    }
-    setOpen(next)
+  const clear = () => {
+    setQueryState("")
+    setGroups([])
+    setError("")
+    setLoading(false)
   }
 
-  // 输入变化：空关键词立刻清空；非空先亮「搜索中」，防抖后发请求。
-  const handleQueryChange = (next: string) => {
-    setQuery(next)
+  const setQuery = (next: string) => {
+    setQueryState(next)
     if (!next.trim()) {
       setGroups([])
       setError("")
@@ -79,9 +44,8 @@ export function SearchMenu({
     }
   }
 
-  // 250ms 防抖后请求检索接口；请求竞态用 AbortController 取消旧请求。
   useEffect(() => {
-    if (!open) return
+    if (!active) return
     const keyword = query.trim()
     if (!keyword) return
     let cancelled = false
@@ -116,7 +80,51 @@ export function SearchMenu({
       clearTimeout(timer)
       controller.abort()
     }
-  }, [open, query])
+  }, [active, query])
+
+  return { query, setQuery, groups, loading, error, clear }
+}
+
+// 顶栏全局搜索：图标按钮 + Cmd/Ctrl+K 打开。
+//
+// 2026-12-07 整改：原来是 Dialog + Input 手拼的搜索面板，现改为 shadcn Command
+// （cmdk）。全局搜索面板本就是「命令面板」形态，ReUI 的 whenNotToUse 明确指向
+// command 而不是 autocomplete；对话框、输入框、键盘导航全部由组件提供。
+//
+// 2026-12-21 接入真实检索：输入关键词（250ms 防抖）后请求 /api/search，结果按
+// 业务域分组（页面 / 供应商 / 库存物料 / 标准 / 合同 / 发票 / 质量 / 考察），
+// 点击或回车跳转。服务端已按关键词筛好，cmdk 关闭本地过滤（shouldFilter=false）。
+export function SearchMenu({
+  variant = "icon",
+  onOpen,
+}: {
+  /** icon：顶栏图标按钮；panel：手机导航面板顶部的整行搜索按钮。 */
+  variant?: "icon" | "panel"
+  /** 打开搜索面板前的回调（手机端用来先收起导航面板）。 */
+  onOpen?: () => void
+} = {}) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const { query, setQuery: handleQueryChange, groups, loading, error, clear } =
+    useSearchResults(open)
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault()
+        setOpen(true)
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
+
+  // 关闭时清空，避免下次打开还留着上次的关键词与结果。
+  const handleOpenChange = (next: boolean) => {
+    if (!next) clear()
+    setOpen(next)
+  }
 
   // 点搜索：手机端先收起导航面板，再唤起同一个全局搜索面板（⌘K 路径不变）。
   const openSearch = () => {

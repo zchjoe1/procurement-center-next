@@ -6,6 +6,8 @@ export type SearchItem = {
   title: string
   subtitle: string
   href: string
+  /** 实体聚合页入口用；普通结果留空，不影响既有消费方。 */
+  kind?: "material" | "supplier"
 }
 
 export type SearchGroup = {
@@ -216,7 +218,8 @@ export async function searchAll(input: string, opts: { isAdmin: boolean }): Prom
         id: `inventory:${it.id}`,
         title: it.name || it.code,
         subtitle: [it.kind === "raw" ? "原材料" : "产品", it.spec, it.code].filter(Boolean).join(" · "),
-        href: `/inventory/${it.kind === "raw" ? "material" : "product"}?q=${encodeURIComponent(it.name || it.code)}`,
+        href: `/entity/material/${encodeURIComponent(it.id)}`,
+        kind: "material",
       })),
     })
   }

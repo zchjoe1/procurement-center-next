@@ -127,7 +127,7 @@ describe("/api/search", () => {
     const byKey = Object.fromEntries(body.groups.map((g) => [g.key, g]))
     expect(byKey.suppliers.items[0]?.title).toContain(keyword)
     expect(byKey.suppliers.items[0]?.href).toContain("/ledger/suppliers?q=")
-    expect(byKey.inventory.items[0]?.href).toBe(`/inventory/material?q=${encodeURIComponent(`${keyword}物料`)}`)
+    expect(byKey.inventory.items[0]?.href).toMatch(/^\/entity\/material\/[^/]+$/)
     expect(byKey.standards.items[0]?.href).toMatch(/^\/ledger\/standards\/\d+$/)
     expect(byKey.contracts.items[0]?.href).toContain("/ledger/records?type=contract&q=")
     expect(byKey.invoices.items[0]?.href).toContain("/ledger/records?type=invoice&q=")
