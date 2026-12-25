@@ -1,7 +1,7 @@
 "use client"
 
 import { type QuoteGroupSummary, type QuoteRow } from "./quote-data"
-import { buildGroups, directionOf, groupKeyOf, inventoryRunway } from "./quote-data"
+import { buildGroups, directionOf, groupKeyOf, inventoryRunway, quoteDirectionCounts } from "./quote-data"
 import { Area, AreaChart, YAxis } from "recharts"
 
 /**
@@ -219,16 +219,9 @@ export function QuoteImage({
   // 只统计「有昨日价」的行：没昨日价时 delta=0，若按 directionOf 归成「平」，
   // 钢铁 5 项会被读成「持平 5 项」——那是没数据，不是没涨跌。
   const movable = rows.filter((row) => row.hasPrev)
-  const total = {
-    up: movable.filter((row) => directionOf(row.delta) === "up").length,
-    down: movable.filter((row) => directionOf(row.delta) === "down").length,
-    flat: movable.filter((row) => directionOf(row.delta) === "flat").length,
-  }
+  const { up, down, flat, avgPct } = quoteDirectionCounts(rows)
+  const total = { up, down, flat }
   const pending = rows.length - movable.length
-  const quoted = rows.filter((row) => row.hasPrev && row.trend.length > 0)
-  const avgPct = quoted.length
-    ? quoted.reduce((sum, row) => sum + row.pct, 0) / quoted.length
-    : 0
   const staleDates = [
     ...new Set(rows.filter((row) => row.stale).map((row) => row.quoteDate)),
   ]
