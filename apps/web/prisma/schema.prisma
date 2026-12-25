@@ -124,6 +124,7 @@ model QualityTest {
   @@index([month])
   @@index([testDate])
   @@index([labVerdict])
+  @@index([entrustNo])
   @@map("quality_tests")
 }
 

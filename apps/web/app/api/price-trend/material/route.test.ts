@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/price-trend", () => ({ getPriceDrill: mocks.getPriceDrill }))
 vi.mock("@/lib/require-session", () => ({ requireSession: mocks.requireSession }))
 
+import { NO_STORE, PRIVATE_SHORT_CACHE } from "@/lib/http-cache"
+
 import { GET } from "./route"
 
 const req = (qs: string) =>
@@ -33,12 +35,12 @@ describe("/api/price-trend/material", () => {
     expect(mocks.getPriceDrill).not.toHaveBeenCalled()
   })
 
-  it("按口径查下钻并原样返回，响应不缓存", async () => {
+  it("按口径查下钻并原样返回，成功响应带 PRIVATE 短缓存", async () => {
     const drill = { name: "萤石", category: "化工", currentPrice: 3250 }
     mocks.getPriceDrill.mockResolvedValue(drill)
     const res = await GET(req("?name=%20%E8%90%A4%E7%9F%B3%20&basis=net"))
     expect(res.status).toBe(200)
-    expect(res.headers.get("cache-control")).toBe("no-store")
+    expect(res.headers.get("cache-control")).toBe(PRIVATE_SHORT_CACHE)
     expect(await res.json()).toEqual(drill)
     expect(mocks.getPriceDrill).toHaveBeenCalledWith("萤石", { basis: "net" })
 
@@ -49,16 +51,17 @@ describe("/api/price-trend/material", () => {
     })
   })
 
-  it("样本外 / 无成交 → 404；异常 → 500", async () => {
+  it("样本外 / 无成交 → 404；异常 → 500（均不缓存）", async () => {
     mocks.getPriceDrill.mockResolvedValue(null)
     const nf = await GET(req("?name=unknown"))
     expect(nf.status).toBe(404)
-    expect(nf.headers.get("cache-control")).toBe("no-store")
+    expect(nf.headers.get("cache-control")).toBe(NO_STORE)
     expect((await nf.json()).ok).toBe(false)
 
     mocks.getPriceDrill.mockRejectedValue(new Error("db down"))
     const err = await GET(req("?name=unknown"))
     expect(err.status).toBe(500)
+    expect(err.headers.get("cache-control")).toBe(NO_STORE)
     expect((await err.json()).ok).toBe(false)
   })
 })

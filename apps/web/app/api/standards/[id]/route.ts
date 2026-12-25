@@ -4,6 +4,7 @@ import path from "node:path"
 import { NextRequest, NextResponse } from "next/server"
 
 import { prisma } from "@/lib/db"
+import { PRIVATE_STEADY_CACHE } from "@/lib/http-cache"
 import { requireAdminUser } from "@/lib/require-admin"
 import { requireSession } from "@/lib/require-session"
 
@@ -56,7 +57,10 @@ export async function GET(
       ? await prisma.standardDoc.findUnique({ where: { id: row.docId } })
       : null
 
-    return NextResponse.json({ ...row, doc })
+    return NextResponse.json(
+      { ...row, doc },
+      { headers: { "Cache-Control": PRIVATE_STEADY_CACHE } }
+    )
   } catch (error) {
     console.error("标准详情查询失败", error)
     return NextResponse.json(

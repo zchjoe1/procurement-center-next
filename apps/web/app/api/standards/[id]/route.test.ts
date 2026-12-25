@@ -4,8 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { hashPassword, login, SESSION_COOKIE } from "@/lib/auth"
 import { prisma } from "@/lib/db"
+import { PRIVATE_STEADY_CACHE } from "@/lib/http-cache"
 
-import { DELETE } from "./route"
+import { DELETE, GET } from "./route"
 
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
 const adminName = `std_admin_${suffix}`
@@ -45,6 +46,15 @@ afterAll(async () => {
   delete process.env.ALLOW_STANDARD_WRITES
 })
 
+function getStd(id: number, cookie?: string) {
+  return GET(
+    new Request(`http://localhost/api/standards/${id}`, {
+      headers: cookie ? { cookie } : {},
+    }),
+    { params: Promise.resolve({ id: String(id) }) }
+  )
+}
+
 function del(id: number, cookie?: string) {
   return DELETE(
     new NextRequest(`http://localhost/api/standards/${id}`, {
@@ -72,6 +82,18 @@ async function makeDoc(id: number) {
 }
 const docIdOf = (n: number) => 9000000 + n
 const stdIdOf = (n: number) => 8000000 + n
+
+describe("标准详情只读缓存", () => {
+  it("GET 命中时返回 PRIVATE_STEADY_CACHE", async () => {
+    const sid = stdIdOf(9)
+    await makeStandard(sid, null)
+    const res = await getStd(sid, viewerCookie)
+    expect(res.status).toBe(200)
+    expect(res.headers.get("cache-control")).toBe(PRIVATE_STEADY_CACHE)
+    const body = (await res.json()) as { id: number; standardNo: string }
+    expect(body.id).toBe(sid)
+  })
+})
 
 describe("标准删除写操作（只做删除，不做编辑）", () => {
   it("开关关闭时 503", async () => {

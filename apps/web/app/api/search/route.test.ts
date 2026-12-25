@@ -54,6 +54,28 @@ beforeAll(async () => {
   await prisma.qualityTest.create({
     data: { month: "2026-12", entrustNo: keyword, sampleName: `${keyword}样品`, sampleNo: "S1" },
   })
+  await prisma.qualityTest.createMany({
+    data: [
+      {
+        month: "2026-12",
+        entrustNo: `QPREF${suffix.toUpperCase()}01`,
+        sampleName: "前缀样品",
+        sampleNo: "S1",
+      },
+      {
+        month: "2026-12",
+        entrustNo: `MID-QPREF${suffix.toUpperCase()}02`,
+        sampleName: "中段样品",
+        sampleNo: "S1",
+      },
+      {
+        month: "2026-12",
+        entrustNo: `OTHER${suffix.toUpperCase()}03`,
+        sampleName: `QPREF${suffix.toUpperCase()}仅样品名`,
+        sampleNo: "S1",
+      },
+    ],
+  })
   await prisma.supplierVisit.create({
     data: { id: idBase + 1, title: `${keyword}考察`, supplier: `${keyword}供应商` },
   })
@@ -66,7 +88,18 @@ afterAll(async () => {
   await prisma.materialStandard.deleteMany({ where: { materialName: { contains: keyword } } })
   await prisma.ledgerContract.deleteMany({ where: { pk: keyword } })
   await prisma.ledgerInvoice.deleteMany({ where: { pk: `inv-${keyword}` } })
-  await prisma.qualityTest.deleteMany({ where: { entrustNo: keyword } })
+  await prisma.qualityTest.deleteMany({
+    where: {
+      entrustNo: {
+        in: [
+          keyword,
+          `QPREF${suffix.toUpperCase()}01`,
+          `MID-QPREF${suffix.toUpperCase()}02`,
+          `OTHER${suffix.toUpperCase()}03`,
+        ],
+      },
+    },
+  })
   await prisma.session.deleteMany({ where: { userId } })
   await prisma.user.deleteMany({ where: { id: userId } })
 })
@@ -110,6 +143,19 @@ describe("/api/search", () => {
     const hidden = await GET(get("用户审批", token))
     const hiddenBody = (await hidden.json()) as { groups: { key: string; items: { title: string }[] }[] }
     expect(hiddenBody.groups.some((g) => g.key === "pages")).toBe(false)
+  })
+
+  it("质量检测按委托号前缀走索引匹配（支持小写查大写，不匹配中段和仅样品名）", async () => {
+    clearSearchCache()
+    const prefixLower = `qpref${suffix}`
+    const res = await GET(get(prefixLower, token))
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as {
+      ok: boolean
+      groups: { key: string; items: { title: string }[] }[]
+    }
+    const quality = body.groups.find((g) => g.key === "quality")
+    expect(quality?.items.map((i) => i.title)).toEqual([`QPREF${suffix.toUpperCase()}01`])
   })
 
   it("单字符不查库；同一关键词 60s 内命中结果缓存", async () => {
