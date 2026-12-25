@@ -177,7 +177,7 @@ describe("RevenueDashboard", () => {
         <Toaster />
       </>
     )
-    expect(screen.getByText(/2026年12月 · 采购中心/)).toBeTruthy()
+    expect(screen.queryByText(/2026年12月 · 采购中心/)).toBeNull()
     expect(screen.getByText("75.0%")).toBeTruthy()
     expect(screen.queryByText(/94.5%/)).toBeNull()
     real.unmount()

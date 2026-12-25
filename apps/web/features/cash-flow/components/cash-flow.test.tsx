@@ -337,7 +337,7 @@ describe("Chart", () => {
     renderChart()
 
     expect(screen.getByText("Cash Flow")).toBeInTheDocument()
-    expect(screen.getByText("Nov 2025 to Oct 2026")).toBeInTheDocument()
+    expect(screen.queryByText("Nov 2025 to Oct 2026")).not.toBeInTheDocument()
     expect(
       screen.getByRole("button", { name: "Range: Last 12 months" })
     ).toBeInTheDocument()
@@ -396,7 +396,7 @@ describe("Chart", () => {
     expect(
       screen.getByRole("button", { name: "Range: Last 6 months" })
     ).toBeInTheDocument()
-    expect(screen.getByText("May to Oct 2026")).toBeInTheDocument()
+    expect(screen.queryByText("May to Oct 2026")).not.toBeInTheDocument()
     expect(periodRow("May 2026")).toBeInTheDocument()
     expect(periodRow("Apr 2026")).not.toBeInTheDocument()
     expect(
@@ -408,7 +408,7 @@ describe("Chart", () => {
 
     await choose(user, "Range: Last 6 months", /^Year to date/)
 
-    expect(screen.getByText("Jan to Oct 2026")).toBeInTheDocument()
+    expect(screen.queryByText("Jan to Oct 2026")).not.toBeInTheDocument()
     expect(screen.getByText(/a year earlier$/)).toBeInTheDocument()
     // The cover reads the same month whichever window is open.
     expect(screen.getByText("18.3 months of cash cover")).toBeInTheDocument()
@@ -629,8 +629,8 @@ describe("产品库存页", () => {
       screen.getByRole("heading", { name: "产品库存", level: 1 })
     ).toBeInTheDocument()
     expect(
-      screen.getByText("成品现存数量、安全库存与出库情况")
-    ).toBeInTheDocument()
+      screen.queryByText("成品现存数量、安全库存与出库情况")
+    ).not.toBeInTheDocument()
     // 列头是库存字段（安全库存 / 现存数量 / 缺口），不再是催收表那套
     // （材料名称 / 到货待检 / 批号）——那套已随 Invoice Manager 一起下线。
     expect(screen.getAllByText("安全库存").length).toBeGreaterThan(0)

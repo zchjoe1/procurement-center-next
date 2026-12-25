@@ -153,8 +153,8 @@ describe("RevenueChart", () => {
 
     expect(screen.getByText("Revenue by Plan")).toBeInTheDocument()
     expect(
-      screen.getByText("Net revenue by month across 5 plans")
-    ).toBeInTheDocument()
+      screen.queryByText("Net revenue by month across 5 plans")
+    ).not.toBeInTheDocument()
     for (const label of [
       "Oct Revenue",
       "Top Plan",
@@ -203,8 +203,8 @@ describe("RevenueChart", () => {
     await user.click(screen.getByRole("button", { name: "Scale Plan" }))
 
     expect(
-      screen.getByText("Net revenue from Scale Plan by month")
-    ).toBeInTheDocument()
+      screen.queryByText("Net revenue from Scale Plan by month")
+    ).not.toBeInTheDocument()
     expect(screen.getByText("Plan Share")).toBeInTheDocument()
     expect(
       screen.getByRole("radio", { name: /^Oct: \$9K/ })
@@ -243,8 +243,8 @@ describe("RevenueChart", () => {
 
     expect(screen.getByText("采购趋势")).toBeInTheDocument()
     expect(
-      screen.getByText("按品类划分的月度采购额，含去年同期")
-    ).toBeInTheDocument()
+      screen.queryByText("按品类划分的月度采购额，含去年同期")
+    ).not.toBeInTheDocument()
     for (const name of [
       "碳钢盘条",
       "铁合金",
@@ -275,9 +275,9 @@ describe("RevenueChart", () => {
 
     expect(screen.getByText("采购趋势")).toBeInTheDocument()
     expect(
-      screen.getByText("按品类划分的年度采购额，含上年对比")
-    ).toBeInTheDocument()
-    // 副标题文案是「按品类划分的年度采购额，含上年对比」（全部品类）。
+      screen.queryByText("按品类划分的年度采购额，含上年对比")
+    ).not.toBeInTheDocument()
+    // 副标题已全站删除，年度口径由统计条承担。
     // 统计条补回 4 张：采购额 / 主力品类 / 年均采购额 / 年均增长。
     expect(screen.getByText("年均采购额")).toBeInTheDocument()
     expect(screen.getByText("年均增长")).toBeInTheDocument()
@@ -319,8 +319,8 @@ describe("RevenueChart", () => {
 
     expect(screen.getByText("Revenue by Plan")).toBeInTheDocument()
     expect(
-      screen.getByText("Net revenue by month across 5 plans")
-    ).toBeInTheDocument()
+      screen.queryByText("Net revenue by month across 5 plans")
+    ).not.toBeInTheDocument()
     for (const name of REVENUE_PLANS.map((plan) => plan.name)) {
       expect(screen.getAllByText(name).length).toBeGreaterThan(0)
     }

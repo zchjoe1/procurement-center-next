@@ -110,7 +110,7 @@ describe("MarginSummary", () => {
     renderSummary()
 
     expect(screen.getByText("本月亮点")).toBeInTheDocument()
-    expect(screen.getByText("2026年11月 · 采购中心")).toBeInTheDocument()
+    expect(screen.queryByText("2026年11月 · 采购中心")).not.toBeInTheDocument()
     for (const label of [
       "质量合格率",
       "按品类 · 累计合格率",

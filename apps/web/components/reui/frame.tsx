@@ -144,17 +144,12 @@ function FrameTitle({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function FrameDescription({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("text-sm text-muted-foreground", className)}
-      data-slot="frame-panel-description"
-      {...props}
-    />
-  )
+/**
+ * 全站副标题已按老板要求删除：不再渲染任何元素（不是 CSS display:none）。
+ * 保留导出以兼容各页调用点，渲染结果与从 JSX 中移除完全一致。
+ */
+function FrameDescription(_props: React.ComponentProps<"div">) {
+  return null
 }
 
 function FrameFooter({ className, ...props }: React.ComponentProps<"footer">) {

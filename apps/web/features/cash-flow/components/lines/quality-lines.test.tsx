@@ -55,7 +55,7 @@ describe("质量分析明细表的真实数据", () => {
     expect(screen.getByText("A68010")).toBeInTheDocument()
     expect(screen.getByText("峨眉")).toBeInTheDocument()
     expect(screen.getByText("2026-11-27")).toBeInTheDocument()
-    expect(screen.getAllByText("2 条批次线").length).toBeGreaterThan(0)
+    expect(screen.queryByText("2 条批次线")).not.toBeInTheDocument()
     expect(screen.queryByText("铝矾土")).not.toBeInTheDocument()
     expect(screen.queryByText("A68011")).not.toBeInTheDocument()
   })
