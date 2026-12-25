@@ -134,7 +134,7 @@ export function MobileNav({
               : { duration: 0.12, ease: [0.4, 0, 1, 1] },
           },
         }}
-        className="absolute inset-x-3 top-full z-50 mt-2 flex max-h-[calc(100dvh-5rem)] origin-top flex-col overflow-hidden rounded-[16px] border border-border bg-background p-2 md:hidden"
+        className="absolute inset-x-3 top-full z-50 mt-2 flex max-h-[calc(100dvh-5rem)] origin-top flex-col overflow-hidden rounded-xl border border-border bg-background p-2 md:hidden"
       >
         {/* 手机端搜索/消息入口：从顶栏移进面板顶部一行（2026-12-18 老板定点单）。
             搜索整行触发现有 ⌘K 搜索面板并收起导航；铃铛 44×44 带未读数字，

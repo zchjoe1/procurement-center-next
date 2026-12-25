@@ -51,6 +51,7 @@ import {
   DownloadIcon,
   Factory,
   FileText,
+  ListFilterPlus,
   TrendingUp,
   XIcon,
 } from "lucide-react"
@@ -504,28 +505,37 @@ export function QuoteReport({
       tableLayout={{ headerSticky: true, dense: false }}
     >
       <Frame dense variant="default" spacing="default" className="@container/grid w-full">
-        <FrameHeader className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <IconTile size="sm" aria-hidden="true">
+        <FrameHeader className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2 max-sm:flex-nowrap max-sm:gap-2">
+          <div className="flex min-w-0 items-center gap-2.5 max-sm:gap-1.5">
+            <IconTile size="sm" aria-hidden="true" className="max-sm:hidden">
               <FileText />
             </IconTile>
-            <div className="flex min-w-0 flex-col gap-px">
+            <div className="flex min-w-0 flex-col gap-px max-sm:flex-row max-sm:items-baseline max-sm:gap-1.5">
               <FrameTitle>物料行情日报</FrameTitle>
-              <FrameDescription className="flex flex-wrap items-center gap-x-1.5 text-xs">
-                <span className="tabular-nums">{quoteDate || "尚未同步"}</span>
-                <span aria-hidden="true" className="text-muted-foreground/50">
+              <FrameDescription className="flex flex-wrap items-center gap-x-1.5 text-xs max-sm:flex-nowrap">
+                <span className="tabular-nums whitespace-nowrap">
+                  {quoteDate || "尚未同步"}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="text-muted-foreground/50 max-sm:hidden"
+                >
                   <span aria-hidden="true" className="mx-1.5 inline-block size-1 shrink-0 rounded-full bg-muted-foreground/40" />
                 </span>
-                <span className="tabular-nums">{filtered.length} 个品种</span>
-                <span aria-hidden="true" className="text-muted-foreground/50">
+                <span className="tabular-nums max-sm:hidden">
+                  {filtered.length} 个品种
+                </span>
+                <span aria-hidden="true" className="text-muted-foreground/50 max-sm:hidden">
                   <span aria-hidden="true" className="mx-1.5 inline-block size-1 shrink-0 rounded-full bg-muted-foreground/40" />
                 </span>
-                <span>红涨绿跌，现货记涨跌额、期货记涨跌幅</span>
+                <span className="max-sm:hidden">
+                  红涨绿跌，现货记涨跌额、期货记涨跌幅
+                </span>
               </FrameDescription>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <InputGroup className="min-w-0 flex-1 sm:w-[220px] sm:flex-none">
+          <div className="flex flex-wrap items-center gap-2 max-sm:min-w-0 max-sm:flex-1 max-sm:flex-nowrap max-sm:justify-end max-sm:gap-1.5">
+            <InputGroup className="min-w-0 flex-1 sm:w-[220px] sm:flex-none max-sm:hidden">
               <InputGroupAddon align="inline-start">
                 <IconPlaceholder
                   lucide="SearchIcon"
@@ -570,6 +580,18 @@ export function QuoteReport({
                 showRecords: "按以下条件筛选",
               }}
               operatorLabels={{ is: "等于", is_not: "不等于" }}
+              trigger={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label="添加筛选"
+                  className="max-sm:size-7 max-sm:p-0"
+                >
+                  <ListFilterPlus aria-hidden="true" />
+                  <span className="max-sm:sr-only">添加筛选</span>
+                </Button>
+              }
             />
 
             {hasFilter ? (
@@ -577,7 +599,7 @@ export function QuoteReport({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="text-muted-foreground"
+                className="text-muted-foreground max-sm:hidden"
                 onClick={() => {
                   setSearch("")
                   setGroup(ALL)
@@ -592,7 +614,9 @@ export function QuoteReport({
             <Button
               type="button"
               size="sm"
+              aria-label="导出图片"
               disabled={exporting || rows.length === 0}
+              className="max-sm:size-7 max-sm:p-0"
               onClick={async () => {
                 setExporting(true)
                 try {
@@ -608,7 +632,9 @@ export function QuoteReport({
               }}
             >
               <DownloadIcon aria-hidden="true" />
-              {exporting ? "生成中…" : "导出图片"}
+              <span className="max-sm:sr-only">
+                {exporting ? "生成中…" : "导出图片"}
+              </span>
             </Button>
           </div>
         </FrameHeader>

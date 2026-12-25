@@ -467,33 +467,35 @@ export function AuditGridView({
         }}
       >
         <Frame dense variant="default" spacing="default" className="w-full">
-          <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
+          <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3 max-sm:gap-x-1">
             <div className="flex min-w-0 items-center gap-2.5">
               <IconTile size="sm" aria-hidden="true">
                 <Building2 />
               </IconTile>
               <div className="flex min-w-0 flex-col gap-px">
                 <FrameTitle>{supplierView ? "供应商列表" : "记录"}</FrameTitle>
-                <FrameDescription className="text-xs">
-                  <span
-                    role="status"
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums"
-                  >
-                    <span>
-                      {gridEvents.length} 条
+                {supplierView ? null : (
+                  <FrameDescription className="text-xs">
+                    <span
+                      role="status"
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums"
+                    >
+                      <span>
+                        {gridEvents.length} 条
+                      </span>
+                      <DotSeparator />
+                      <span>
+                        {actorCount} 位经办人
+                      </span>
                     </span>
-                    <DotSeparator />
-                    <span>
-                      {actorCount} 位经办人
-                    </span>
-                  </span>
-                </FrameDescription>
+                  </FrameDescription>
+                )}
               </div>
             </div>
 
             <div
               className={cn(
-                "ms-auto flex min-w-0 shrink-0 items-center gap-2",
+                "ms-auto flex min-w-0 shrink-0 items-center gap-2 max-sm:gap-1.5",
                 TOOLS_AWAIT_WHOLE
               )}
             >
