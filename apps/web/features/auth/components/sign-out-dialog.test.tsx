@@ -21,7 +21,7 @@ async function openSignOut() {
       <NavUser />
     </SidebarProvider>
   )
-  await user.click(screen.getByRole("button", { name: "Open user menu" }))
+  await user.click(screen.getByRole("button", { name: "打开用户菜单" }))
   await user.click(await screen.findByRole("menuitem", { name: /退出登录/ }))
   await screen.findByRole("alertdialog", { name: "确认退出登录？" })
   return user

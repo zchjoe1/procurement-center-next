@@ -268,8 +268,8 @@ export function ProjectBudget({
                   onExport={() => {
                     downloadLinesCsv(selected)
                     notify(
-                      "Lines exported",
-                      `${plural(selected.length, "line")} saved as CSV.`
+                      "明细已导出",
+                      `已导出 ${selected.length} 行明细为 CSV。`
                     )
                     afterBulk()
                   }}
@@ -333,8 +333,8 @@ export function ProjectBudget({
                             lines={totals}
                             label={
                               narrowed
-                                ? `Total, ${plural(shownLines.length, "line")}`
-                                : "Total"
+                                ? `合计，${shownLines.length} 行`
+                                : "合计"
                             }
                           />
                           )

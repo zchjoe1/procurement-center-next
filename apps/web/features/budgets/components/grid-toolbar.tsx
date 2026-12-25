@@ -242,7 +242,7 @@ export function GridToolbar({
             if (next) onGroupByChange(next)
           }}
         >
-          <SelectTrigger aria-label="Group lines by">
+          <SelectTrigger aria-label="按字段分组">
             <SelectValue />
           </SelectTrigger>
           <SelectContent alignItemWithTrigger={false}>
@@ -262,7 +262,7 @@ export function GridToolbar({
           type="button"
           variant="outline"
           size="icon"
-          aria-label={inventory ? "搜索物料" : "Search lines, vendors and people"}
+          aria-label={inventory ? "搜索物料" : "搜索明细、供应商与人员"}
           className="ms-auto sm:hidden"
           onClick={() => {
             setSearchOpen(true)
@@ -291,15 +291,15 @@ export function GridToolbar({
         </InputGroupAddon>
         <InputGroupInput
           ref={searchRef}
-          placeholder={inventory ? "搜索物料名称 / 规格 / 分类…" : "Line, vendor or person..."}
-          aria-label={inventory ? "搜索物料" : "Search lines, vendors and people"}
+          placeholder={inventory ? "搜索物料名称 / 规格 / 分类…" : "明细 / 供应商 / 人员…"}
+          aria-label={inventory ? "搜索物料" : "搜索明细、供应商与人员"}
           value={searchQuery}
           onChange={(event) => onSearchChange(event.target.value)}
         />
         {searchQuery.length > 0 ? (
           <InputGroupAddon align="inline-end">
             <InputGroupButton
-              aria-label="Clear search"
+              aria-label="清除搜索"
               size="icon-xs"
               onClick={() => {
                 onSearchChange("")
@@ -321,7 +321,7 @@ export function GridToolbar({
             onDensityChange(next)
         }}
         variant="outline"
-        aria-label="Row density"
+        aria-label="行密度"
         className={cn("shrink-0 max-md:hidden", showSearch && "max-sm:ms-auto")}
       >
         {(["compact", "comfortable"] as const).map((item) => (

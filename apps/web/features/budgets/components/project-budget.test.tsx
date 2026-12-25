@@ -367,7 +367,7 @@ describe("ProjectBudget", () => {
     // Discovery is done and starts folded.
     expect(within(grid).queryByText("Discovery workshops")).toBeNull()
 
-    const total = within(grid).getByText("Total").closest("tr")!
+    const total = within(grid).getByText("合计").closest("tr")!
     expect(within(total).getByText("$291,390")).toBeInTheDocument()
     expect(within(total).getByText("$110,800")).toBeInTheDocument()
     expect(within(total).getByText("$290,550")).toBeInTheDocument()
@@ -378,12 +378,12 @@ describe("ProjectBudget", () => {
     const { user } = await renderBudget()
 
     await user.type(
-      screen.getByRole("textbox", { name: "Search lines, vendors and people" }),
+      screen.getByRole("textbox", { name: "搜索明细、供应商与人员" }),
       "Ledgerbridge"
     )
 
     const grid = screen.getByRole("table")
-    expect(within(grid).getByText("Total, 3 lines")).toBeInTheDocument()
+    expect(within(grid).getByText("合计，3 行")).toBeInTheDocument()
     expect(within(grid).getByText("Integration audit")).toBeInTheDocument()
     expect(within(grid).getByText("ERP connector")).toBeInTheDocument()
     expect(within(grid).getByText("Entitlement sync")).toBeInTheDocument()
@@ -1033,7 +1033,7 @@ describe("ProjectBudget toolbar", () => {
   it("holds the bar until its last control has arrived", async () => {
     await renderBudget()
 
-    const bar = screen.getByRole("group", { name: "Row density" })
+    const bar = screen.getByRole("group", { name: "行密度" })
       .parentElement as HTMLElement
     expect(bar.className).toContain(
       "[&:not(:has(>[data-toolbar-end]))]:invisible"

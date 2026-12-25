@@ -703,7 +703,7 @@ function TileChart({
 
   const config = {
     actual: { label: spec.label, color: spec.color },
-    ahead: { label: "Plan", color: spec.color },
+    ahead: { label: "计划", color: spec.color },
     value: { label: spec.label, color: spec.color },
   } satisfies ChartConfig
 
@@ -881,12 +881,12 @@ function KpiTile({
             "flex h-8 items-center text-sm text-muted-foreground"
           )}
         >
-          {state === "empty" ? "No figures yet" : "Not loaded"}
+          {state === "empty" ? "暂无数据" : "未加载"}
         </span>
         <span className="h-3 text-xs text-muted-foreground">
           {state === "empty"
-            ? "Figures appear with the first closed month"
-            : "Reload to fetch this month"}
+            ? "首个完整月份结账后显示"
+            : "重新加载以获取本月数据"}
         </span>
         <span aria-hidden="true" className="h-16" />
       </>
