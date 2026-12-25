@@ -109,32 +109,32 @@ export function AppHeader({
               the grey-track pills (2-char short names) sit next to it, and the
               menu stays at the right. Other pages keep the brand word. */}
           {isReports ? (
-            <div className="min-w-0 md:hidden">
+            <div className="min-w-0 lg:hidden">
               <ReportsTabsInline />
             </div>
           ) : null}
           {isSuppliers ? (
-            <div className="min-w-0 md:hidden">
+            <div className="min-w-0 lg:hidden">
               <SupplierTabsInline />
             </div>
           ) : null}
           {isProcurement ? (
-            <div className="min-w-0 md:hidden">
+            <div className="min-w-0 lg:hidden">
               <ProcurementTabsInline />
             </div>
           ) : null}
           {isReports ? (
-            <div className="pointer-events-auto absolute left-1/2 hidden -translate-x-1/2 md:block">
+            <div className="pointer-events-auto absolute left-1/2 hidden -translate-x-1/2 lg:block">
               <ReportsTabs />
             </div>
           ) : null}
           {isSuppliers ? (
-            <div className="pointer-events-auto absolute left-1/2 hidden -translate-x-1/2 md:block">
+            <div className="pointer-events-auto absolute left-1/2 hidden -translate-x-1/2 lg:block">
               <SupplierTabs />
             </div>
           ) : null}
           {isProcurement ? (
-            <div className="pointer-events-auto absolute left-1/2 hidden -translate-x-1/2 md:block">
+            <div className="pointer-events-auto absolute left-1/2 hidden -translate-x-1/2 lg:block">
               <ProcurementTabs />
             </div>
           ) : null}

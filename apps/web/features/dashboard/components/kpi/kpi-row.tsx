@@ -772,7 +772,7 @@ function TileChart({
             allowDecimals={false}
           />
           {tooltip}
-          <Bar dataKey="value" radius={2} {...motion}>
+          <Bar dataKey="value" radius={0} {...motion}>
             {data.map((point, index) => (
               <Cell
                 // 真数据空柱的 day 全为空串，索引保证 React key 唯一。
