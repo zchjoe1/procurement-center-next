@@ -1,6 +1,6 @@
 /**
  * 本月亮点（质量汇总）：单一面板里一卡一主题讲质量——
- * 合格率 + 较上月差值、一条刻度条、三枚批次徽章、品类累计合格率、
+ * 合格率 + 较上月差值、一条刻度条、三枚批次徽章、本月品类合格率、
  * 最低品类，以及最新月不合格批次明细（批次 / 材料 / 不合格项）。
  *
  * 2026-12-19 按老板确认的 A4 方案重排：删掉采购额环比（KPI 卡已有）、
@@ -267,12 +267,12 @@ export function MarginSummary({
 
           <Separator className="mt-3.5 mb-3" />
 
-          {/* 品类：累计口径，条与数字同色，右侧为主指标的上月刻度说明 */}
+          {/* 品类：与主指标同月口径，条与数字同色，右侧为上月刻度说明 */}
           <div>
             <div className="mb-1 flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs leading-4 text-muted-foreground">
                 <LayersIcon className="size-3" aria-hidden="true" />
-                按品类 · 累计合格率
+                按品类 · 本月合格率
               </span>
               <span className="shrink-0 text-xs leading-4 text-muted-foreground/80 tabular-nums">
                 刻度 = 上月 {metrics.prevRate}%

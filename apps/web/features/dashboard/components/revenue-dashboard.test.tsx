@@ -163,9 +163,9 @@ describe("RevenueDashboard", () => {
       pass: 3,
       fail: 1,
       batches: 4,
-      categories: [{ name: "碳钢盘条", batches: 8625, rate: 97.9 }],
-      categoryTotalBatches: 33667,
-      lowest: { name: "干药粉", batches: 119, rate: 71.4 },
+      categories: [{ name: "碳钢盘条", batches: 3, rate: 100 }],
+      categoryTotalBatches: 4,
+      lowest: { name: "化工粉料", batches: 1, rate: 0 },
       failBatches: [
         { no: "YA67016", material: "天然金红石(药)", failItems: "V2O5" },
       ],

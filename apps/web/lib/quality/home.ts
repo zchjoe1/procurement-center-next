@@ -34,14 +34,18 @@ export type HomeQualitySummary = {
   pass: number
   fail: number
   batches: number
-  /** 全量累计口径：按批次数取前四品类。 */
+  /** 最新月口径：按批次数取前四品类，与上方 batches 同月。 */
   categories: { name: string; batches: number; rate: number }[]
   categoryTotalBatches: number
+  /** 最新月合格率最低的品类（至少 MIN_LOWEST_BATCHES 批，避免小样本噪声）。 */
   lowest: { name: string; batches: number; rate: number } | null
   /** 最新月 verdict=不合格 的批次明细（按检验日期倒序，最多取 6 批给首页展示）。 */
   failBatches: { no: string; material: string; failItems: string }[]
   fetchedAt: string
 }
+
+/** 「最低品类」的最小批次门槛：低于此数不参评，避免 1 批不合格就垫底。 */
+const MIN_LOWEST_BATCHES = 5
 
 /** 首页不合格批次列表的一条：批次号 / 材料名 / 不合格项（已去重）。 */
 export type HomeFailBatch = {
@@ -149,10 +153,11 @@ export async function getHomeQualitySummaryBaseline(): Promise<HomeQualitySummar
   const cur = kpiOf(period)
   const pre = kpiOf(prevPeriod)
 
-  // 品类累计口径：全库按批去重，品类按 NC 映射，未命中留「未分类」不猜。
-  const groups = groupVerdicts(all)
+  // 品类与最低品类同主指标口径：只取最新月，按批去重，品类按 NC 映射，未命中留「未分类」不猜。
+  const periodRows = byMonth.get(period) ?? []
+  const groups = groupVerdicts(periodRows)
   const batchCategory = new Map<string, string>()
-  for (const row of all) {
+  for (const row of periodRows) {
     const key = batchKey(row.entrustNo)
     if (!key || batchCategory.has(key)) continue
     const name = row.sampleName || "未命名"
@@ -179,7 +184,7 @@ export async function getHomeQualitySummaryBaseline(): Promise<HomeQualitySummar
     .sort((a, b) => b.batches - a.batches)
   const categoryTotalBatches = ranked.reduce((sum, c) => sum + c.batches, 0)
   const worst = ranked
-    .filter((c) => c.batches > 0)
+    .filter((c) => c.batches >= MIN_LOWEST_BATCHES)
     .sort((a, b) => a.rate - b.rate)[0]
 
   return {
@@ -272,11 +277,9 @@ async function computeHomeQualitySummary(): Promise<HomeQualitySummary> {
     categoryLookup(),
   ])
 
-  // 月度桶按 (month, batchKey)、品类桶按 batchKey 全局归并；与旧版 groupVerdicts
-  // 的两处调用点一一对应（旧版月度是 groupVerdicts(byMonth[month])，品类是
-  // groupVerdicts(all)）。
-  const byMonthBatch = new Map<string, { fail: boolean; conc: boolean; pass: boolean }>()
-  const byBatch = new Map<
+  // 月度桶与品类桶统一按 (month, batchKey) 归并，品类只取最新月；
+  // 与旧版 groupVerdicts(byMonth[period]) 一一对应，首行 sampleName 决定品类归属。
+  const byMonthBatch = new Map<
     string,
     { fail: boolean; conc: boolean; pass: boolean; sampleName: string }
   >()
@@ -294,21 +297,16 @@ async function computeHomeQualitySummary(): Promise<HomeQualitySummary> {
     const month = String(row.month ?? "")
     if (month) months.add(month)
     const mk = `${month}\u0001${key}`
-    const m = byMonthBatch.get(mk) ?? { fail: false, conc: false, pass: false }
-    m.fail ||= flags.fail
-    m.conc ||= flags.conc
-    m.pass ||= flags.pass
-    byMonthBatch.set(mk, m)
-    const g = byBatch.get(key) ?? {
+    const m = byMonthBatch.get(mk) ?? {
       fail: false,
       conc: false,
       pass: false,
       sampleName: String(row.sampleName || "未命名"),
     }
-    g.fail ||= flags.fail
-    g.conc ||= flags.conc
-    g.pass ||= flags.pass
-    byBatch.set(key, g)
+    m.fail ||= flags.fail
+    m.conc ||= flags.conc
+    m.pass ||= flags.pass
+    byMonthBatch.set(mk, m)
   }
 
   const monthKeys = [...months].sort()
@@ -340,7 +338,8 @@ async function computeHomeQualitySummary(): Promise<HomeQualitySummary> {
     string,
     { pass: number; fail: number; batches: number; rate: number }
   >()
-  for (const [, flags] of byBatch) {
+  for (const [mk, flags] of byMonthBatch) {
+    if (!mk.startsWith(`${period}\u0001`)) continue
     const name = categoryOf(flags.sampleName, nameToCategory)
     const stat = catStats.get(name) ?? { pass: 0, fail: 0, batches: 0, rate: 0 }
     const verdict = batchVerdict(flags)
@@ -358,7 +357,7 @@ async function computeHomeQualitySummary(): Promise<HomeQualitySummary> {
     .sort((a, b) => b.batches - a.batches)
   const categoryTotalBatches = ranked.reduce((sum, c) => sum + c.batches, 0)
   const worst = ranked
-    .filter((c) => c.batches > 0)
+    .filter((c) => c.batches >= MIN_LOWEST_BATCHES)
     .sort((a, b) => a.rate - b.rate)[0]
 
   const periodRows = period
