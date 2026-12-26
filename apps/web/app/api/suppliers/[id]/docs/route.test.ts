@@ -194,4 +194,125 @@ describe.skipIf(!schemaReady)("资质写入接口闸门", () => {
     })
     expect(audit?.action).toBe("create")
   })
+
+  it("同供应商同类型新证：旧证记录与原件都被删除，审计记 replace", async () => {
+    process.env.ALLOW_SUPPLIER_DOC_WRITES = "1"
+    const oldRes = await post(
+      multipart(
+        {
+          type: "ISO14001",
+          name: "环境管理体系认证证书",
+          issuedDate: "2020-01-01",
+          expiryDate: "2023-01-01",
+          docKind: "cert",
+        },
+        true,
+        "iso14001-old.pdf"
+      ),
+      adminCookie
+    )
+    expect(oldRes.status).toBe(200)
+    const oldBody = (await oldRes.json()) as { doc: { id: number; filename: string } }
+    const oldFile = path.join(DOC_ROOT, "..", oldBody.doc.filename)
+    await expect(access(oldFile)).resolves.toBeUndefined()
+
+    // 类型写成带空格的简称，验证归一后仍命中同类型旧证
+    const newRes = await post(
+      multipart(
+        {
+          type: "ISO 14001",
+          name: "环境管理体系认证证书",
+          issuedDate: "2024-01-01",
+          expiryDate: "2027-01-01",
+          docKind: "cert",
+        },
+        true,
+        "iso14001-new.pdf"
+      ),
+      adminCookie
+    )
+    expect(newRes.status).toBe(200)
+    const newBody = (await newRes.json()) as {
+      doc: { id: number; filename: string }
+      replaced: { id: number; type: string }[]
+    }
+    createdDocIds.push(oldBody.doc.id, newBody.doc.id)
+    createdFiles.push(oldFile, path.join(DOC_ROOT, "..", newBody.doc.filename))
+    expect(newBody.replaced.map((d) => d.id)).toContain(oldBody.doc.id)
+    expect(
+      await prisma.supplierDoc.findUnique({ where: { id: oldBody.doc.id } })
+    ).toBeNull()
+    await expect(access(oldFile)).rejects.toThrow()
+    await expect(
+      access(path.join(DOC_ROOT, "..", newBody.doc.filename))
+    ).resolves.toBeUndefined()
+    const audit = await prisma.auditLog.findFirst({
+      where: { entity: "supplier_doc", entityId: String(newBody.doc.id) },
+    })
+    expect(audit?.action).toBe("replace")
+    expect(audit?.before).toContain(String(oldBody.doc.id))
+  })
+
+  it("新证日期早于现有同类型证：409，旧证与原件保留", async () => {
+    process.env.ALLOW_SUPPLIER_DOC_WRITES = "1"
+    const curRes = await post(
+      multipart(
+        {
+          type: "ISO45001",
+          name: "职业健康安全管理体系认证证书",
+          issuedDate: "2025-01-01",
+          expiryDate: "2028-01-01",
+          docKind: "cert",
+        },
+        true,
+        "iso45001-current.pdf"
+      ),
+      adminCookie
+    )
+    expect(curRes.status).toBe(200)
+    const curBody = (await curRes.json()) as { doc: { id: number; filename: string } }
+    const curFile = path.join(DOC_ROOT, "..", curBody.doc.filename)
+    createdDocIds.push(curBody.doc.id)
+    createdFiles.push(curFile)
+
+    const staleRes = await post(
+      multipart(
+        {
+          type: "ISO45001",
+          name: "职业健康安全管理体系认证证书",
+          issuedDate: "2020-01-01",
+          expiryDate: "2023-01-01",
+          docKind: "cert",
+        },
+        true,
+        "iso45001-stale.pdf"
+      ),
+      adminCookie
+    )
+    expect(staleRes.status).toBe(409)
+    expect(
+      await prisma.supplierDoc.findUnique({ where: { id: curBody.doc.id } })
+    ).not.toBeNull()
+    await expect(access(curFile)).resolves.toBeUndefined()
+    // 被拒时新落盘文件也清理干净（重名加 (2) 不得残留）
+    await expect(access(curFile.replace(/\.pdf$/, "(2).pdf"))).rejects.toThrow()
+  })
+
+  it("survey 不参与替换，同家可留多份", async () => {
+    process.env.ALLOW_SUPPLIER_DOC_WRITES = "1"
+    for (const name of ["考察报告一", "考察报告二"]) {
+      const res = await post(
+        multipart({ type: "考察报告", name, docKind: "survey" }, true, "survey.pdf"),
+        adminCookie
+      )
+      expect(res.status).toBe(200)
+      const body = (await res.json()) as { doc: { id: number; filename: string } }
+      createdDocIds.push(body.doc.id)
+      createdFiles.push(path.join(DOC_ROOT, "..", body.doc.filename))
+    }
+    const surveys = await prisma.supplierDoc.findMany({
+      where: { supplierId, docKind: "survey" },
+    })
+    expect(surveys.length).toBeGreaterThanOrEqual(2)
+  })
 })

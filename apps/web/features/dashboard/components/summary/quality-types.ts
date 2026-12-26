@@ -16,11 +16,11 @@ export interface QualitySummaryPayload {
   /** 最新月采购额环比及其是否未完月。 */
   mom: number
   momPartial: boolean
-  /** 累计口径的品类合格率，按批次量取前四。 */
+  /** 最新月口径的品类合格率，按批次量取前四，与 batches 同月。 */
   categories: { name: string; batches: number; rate: number }[]
-  /** 品类占比的分母（全量批次数）。 */
+  /** 最新月品类批次合计（与 batches 同月）。 */
   categoryTotalBatches: number
-  /** 全量品类中合格率最低者（批次总数另给，名字不再拼「（N批）」）。 */
+  /** 最新月品类中合格率最低者（至少 5 批；名字不再拼「（N批）」）。 */
   lowest: { name: string; batches: number; rate: number } | null
   /** 最新月不合格批次明细：批次号 / 材料 / 不合格项（已去重，最多 6 条）。 */
   failBatches: { no: string; material: string; failItems: string }[]

@@ -1,6 +1,6 @@
 /**
  * 本月亮点（质量汇总）：单一面板里一卡一主题讲质量——
- * 合格率 + 较上月差值、一条刻度条、三枚批次徽章、品类累计合格率、
+ * 合格率 + 较上月差值、一条刻度条、三枚批次徽章、本月品类合格率、
  * 最低品类，以及最新月不合格批次明细（批次 / 材料 / 不合格项）。
  *
  * 2026-12-19 按老板确认的 A4 方案重排：删掉采购额环比（KPI 卡已有）、
@@ -224,6 +224,14 @@ export function MarginSummary({
               <RateBadge diff={metrics.diff} />
               <span className="text-xs leading-4 text-muted-foreground tabular-nums">
                 上月 {metrics.prevRate}%
+                {metrics.momPartial ? (
+                  <span
+                    className="ms-1 text-muted-foreground/80"
+                    title="本月尚未结束，合格率为截至当前的未完月口径"
+                  >
+                    · 未完月
+                  </span>
+                ) : null}
               </span>
             </div>
           </div>
@@ -259,12 +267,12 @@ export function MarginSummary({
 
           <Separator className="mt-3.5 mb-3" />
 
-          {/* 品类：累计口径，条与数字同色，右侧为主指标的上月刻度说明 */}
+          {/* 品类：与主指标同月口径，条与数字同色，右侧为上月刻度说明 */}
           <div>
             <div className="mb-1 flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs leading-4 text-muted-foreground">
                 <LayersIcon className="size-3" aria-hidden="true" />
-                按品类 · 累计合格率
+                按品类 · 本月合格率
               </span>
               <span className="shrink-0 text-xs leading-4 text-muted-foreground/80 tabular-nums">
                 刻度 = 上月 {metrics.prevRate}%
@@ -328,7 +336,7 @@ export function MarginSummary({
           <Separator className="mt-3 mb-2.5" />
 
           {/* 不合格批次明细：批次号 / 材料 / 不合格项；出口统一收在 footer「查看明细」与菜单 */}
-          <div className="mb-1 flex items-center gap-1.5">
+          <div className="mb-1.5 flex items-center gap-1.5 border-b border-border/70 pb-1.5">
             <TriangleAlertIcon
               className="size-3.5 shrink-0 text-destructive"
               aria-hidden="true"
@@ -336,6 +344,11 @@ export function MarginSummary({
             <span className="text-xs leading-4 text-muted-foreground">
               不合格批次
             </span>
+            {metrics.fail > failRows.length ? (
+              <span className="text-xs leading-4 text-muted-foreground/80 tabular-nums">
+                共 {metrics.fail} 批，显示前 {failRows.length} 条
+              </span>
+            ) : null}
           </div>
           {failRows.length === 0 ? (
             <p className="py-1 text-xs leading-4 text-muted-foreground">
@@ -343,15 +356,15 @@ export function MarginSummary({
             </p>
           ) : (
             <Table className="table-fixed">
-              <TableHeader className="[&_tr]:border-b-0">
-                <TableRow className="border-0 hover:bg-transparent">
+              <TableHeader>
+                <TableRow className="border-border/70 hover:bg-transparent">
                   <TableHead className="h-auto w-16 px-0 pb-0.5 align-middle text-xs leading-4 font-normal text-muted-foreground">
                     批次
                   </TableHead>
                   <TableHead className="h-auto px-0 pb-0.5 pl-1.5 align-middle text-xs leading-4 font-normal text-muted-foreground">
                     材料
                   </TableHead>
-                  <TableHead className="h-auto w-[60px] px-0 pb-0.5 align-middle text-right text-xs leading-4 font-normal text-muted-foreground">
+                  <TableHead className="h-auto w-[144px] px-0 pb-0.5 align-middle text-right text-xs leading-4 font-normal text-muted-foreground">
                     不合格项
                   </TableHead>
                 </TableRow>

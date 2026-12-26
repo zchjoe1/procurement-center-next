@@ -41,7 +41,7 @@ function SidebarRailToggle() {
         <span
           aria-hidden="true"
           className={cn(
-            "block h-2 w-0.5 rounded-t-full bg-foreground/40 origin-bottom transition-all duration-100 ease-linear",
+            "block h-2 w-0.5 rounded-t-full bg-foreground/40 origin-bottom transition-[transform,background-color] duration-150 ease-reui motion-reduce:transition-none",
             isExpanded
               ? "group-hover/rail:rotate-40 group-hover/rail:bg-foreground/60"
               : "group-hover/rail:-rotate-40 group-hover/rail:bg-foreground/60"
@@ -50,7 +50,7 @@ function SidebarRailToggle() {
         <span
           aria-hidden="true"
           className={cn(
-            "block h-2 w-0.5 rounded-b-full bg-foreground/40 origin-top transition-all duration-100 ease-linear",
+            "block h-2 w-0.5 rounded-b-full bg-foreground/40 origin-top transition-[transform,background-color] duration-150 ease-reui motion-reduce:transition-none",
             isExpanded
               ? "group-hover/rail:-rotate-40 group-hover/rail:bg-foreground/60"
               : "group-hover/rail:rotate-40 group-hover/rail:bg-foreground/60"
@@ -59,7 +59,7 @@ function SidebarRailToggle() {
       </span>
       <span
         className={cn(
-          "pointer-events-none absolute left-full -ml-2 -translate-x-0.5 rounded-md border border-border bg-foreground px-2 py-0.5 text-xs font-medium whitespace-nowrap text-background opacity-0 shadow-xs shadow-black/5 transition-all duration-200 ease-out",
+          "pointer-events-none absolute left-full -ml-2 -translate-x-0.5 rounded-md border border-border bg-foreground px-2 py-0.5 text-xs font-medium whitespace-nowrap text-background opacity-0 shadow-xs shadow-black/5 transition-[transform,opacity] duration-150 ease-reui motion-reduce:transition-none",
           "group-hover/rail:translate-x-0 group-hover/rail:opacity-100"
         )}
       >

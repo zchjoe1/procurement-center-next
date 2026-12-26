@@ -14,7 +14,7 @@ export function Page() {
   )
 
   return (
-    <div className="@container mx-auto flex w-full max-w-7xl flex-col items-start">
+    <div className="@container mx-auto flex w-full flex-col items-start">
       {isReady ? (
         <MembersGrid />
       ) : (

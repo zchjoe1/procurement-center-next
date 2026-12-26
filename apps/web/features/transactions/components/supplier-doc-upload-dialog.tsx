@@ -358,15 +358,21 @@ function SupplierDocUploadBody({
         signal: controller.signal,
       })
       const data = (await saved.json().catch(() => null)) as
-        | { ok: boolean; error?: string }
+        | {
+            ok: boolean
+            error?: string
+            replaced?: { id: number; type: string; name: string; expiryDate: string }[]
+          }
         | null
       if (!saved.ok || !data?.ok) throw new Error(data?.error || "上传失败")
+      const replacedCount = data.replaced?.length ?? 0
       toast.success(
-        supplierId
+        (supplierId
           ? "资质证件已上传"
           : bySimilarity
             ? `已按相似名称关联到「${targetName}」并上传`
-            : `已关联「${targetName}」并上传`
+            : `已关联「${targetName}」并上传`) +
+          (replacedCount ? `，已替换并删除 ${replacedCount} 条旧证` : "")
       )
       onUploaded?.()
       onClose()
@@ -394,8 +400,8 @@ function SupplierDocUploadBody({
         <DialogTitle>上传资质证件</DialogTitle>
         <DialogDescription>
           {supplierId
-            ? `上传后自动读取字段并归到「${supplierName ?? ""}」。`
-            : "上传后自动识别供应商名称并关联，无需手动选择。"}
+            ? `上传后自动读取字段并归到「${supplierName ?? ""}」，同类型旧证将被替换并删除。`
+            : "上传后自动识别供应商名称并关联，无需手动选择；同类型旧证将被替换并删除。"}
         </DialogDescription>
       </DialogHeader>
 
