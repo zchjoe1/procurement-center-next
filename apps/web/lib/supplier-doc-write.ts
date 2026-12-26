@@ -52,6 +52,32 @@ export function safeDocPath(
 }
 
 /**
+ * 证件类型归一：只作为「同供应商同类型自动替换」的匹配键，不改入库原文。
+ * OCR 提示词要求 type 用简称，但模型偶发返回完整证书标题，这里做别名兜底。
+ */
+const CERT_TYPE_ALIASES: Record<string, string> = {
+  iso9001: "ISO9001",
+  iso14001: "ISO14001",
+  iso45001: "ISO45001",
+  "质量管理体系认证证书": "ISO9001",
+  "质量管理体系": "ISO9001",
+  "环境管理体系认证证书": "ISO14001",
+  "环境管理体系": "ISO14001",
+  "职业健康安全管理体系认证证书": "ISO45001",
+  "职业健康安全管理体系": "ISO45001",
+  "营业执照": "营业执照",
+  "危化品经营许可证": "危化品经营许可证",
+  "危险化学品经营许可证": "危化品经营许可证",
+}
+
+export function normalizeCertType(raw: string): string {
+  const key = String(raw ?? "")
+    .replace(/[\s\-_/（）()]/g, "")
+    .toLowerCase()
+  return CERT_TYPE_ALIASES[key] ?? key.toUpperCase()
+}
+
+/**
  * 校验一个已存的相对文件名是否落在 DOC_ROOT 内（DELETE 用，防越界删文件）。
  */
 export function resolveStoredDoc(rel: string): string | null {

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import {
   ALLOWED_DOC_EXT,
   docWritesEnabled,
+  normalizeCertType,
   resolveStoredDoc,
   safeDocName,
   safeDocPath,
@@ -49,5 +50,16 @@ describe("文件名清洗与路径围栏", () => {
     expect(resolveStoredDoc("suppliers/../../etc/passwd")).toBeNull()
     expect(resolveStoredDoc("")).toBeNull()
     expect(resolveStoredDoc("suppliers/某公司/营业执照.pdf")).toContain("suppliers")
+  })
+})
+
+describe("证件类型归一（替换匹配键）", () => {
+  it("简称大小写/空格与中文全称归到同一键", () => {
+    expect(normalizeCertType("ISO 9001")).toBe("ISO9001")
+    expect(normalizeCertType("质量管理体系认证证书")).toBe("ISO9001")
+    expect(normalizeCertType("iso45001")).toBe("ISO45001")
+    expect(normalizeCertType("职业健康安全管理体系认证证书")).toBe("ISO45001")
+    expect(normalizeCertType("危险化学品经营许可证")).toBe("危化品经营许可证")
+    expect(normalizeCertType("营业执照")).toBe("营业执照")
   })
 })

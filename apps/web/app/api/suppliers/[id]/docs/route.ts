@@ -10,6 +10,8 @@ import { requireAdminUser } from "@/lib/require-admin"
 import {
   docWritesEnabled,
   MAX_DOC_BYTES,
+  normalizeCertType,
+  resolveStoredDoc,
   safeDocPath,
 } from "@/lib/supplier-doc-write"
 
@@ -19,10 +21,13 @@ import {
  * POST multipart：file + type/name/issuedDate/expiryDate/note + docKind
  *   → 权限（401/403，单次查库带出操作者）→ 总开关（503）→ 供应商存在性（404）
  *   → 字段与文件魔数校验（400）→ 原子写盘（wx 防 TOCTOU 覆盖）
- *   → 事务写 supplier_doc + 审计（失败自动清理已落盘文件，不留孤儿）。
+ *   → 事务：同供应商 + 同类型旧证直接删除（不留旧记录），新建 supplier_doc + 审计
+ *   → 事务成功后删旧原件（路径围栏）；失败自动清理新落盘文件，不留孤儿。
  *
  * ⛔ 供应商从 URL 的 id 取（强制归当前这家），不信任表单里的供应商名——
  *    与老项目「弹窗内上传强制归当前供应商」同口径。
+ * ⛔ 新证日期早于同类型旧证时返回 409，不替换、不删旧证（防误传旧证）。
+ * ⛔ survey（调查评价表/考察报告）不参与替换，同家可有多份。
  * ⛔ 写开关 ALLOW_SUPPLIER_DOC_WRITES 未设置即关，生产开启须用户单独批准。
  */
 export const dynamic = "force-dynamic"
@@ -41,6 +46,30 @@ function fail(message: string, status = 400) {
 
 function beijingDate(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(now)
+}
+
+function validDate(s: string): string | null {
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null
+}
+
+/** 新证发证/到期明确更早、且另一项不更晚 → 判为误传旧证，拒绝替换。 */
+function isOlderCert(
+  next: { issuedDate: string; expiryDate: string },
+  old: { issuedDate: string; expiryDate: string }
+): boolean {
+  const ni = validDate(next.issuedDate)
+  const oi = validDate(old.issuedDate)
+  const ne = validDate(next.expiryDate)
+  const oe = validDate(old.expiryDate)
+  if (ni && oi && ni < oi && (!ne || !oe || ne <= oe)) return true
+  if (ne && oe && ne < oe && (!ni || !oi || ni <= oi)) return true
+  return false
+}
+
+class CertOlderError extends Error {
+  constructor(readonly doc: { type: string; expiryDate: string }) {
+    super("新证日期早于现有证件")
+  }
 }
 
 /** 原子落盘（wx 独占创建），重名依次加 (2)(3)，避免 access+writeFile 的 TOCTOU 竞态。 */
@@ -138,9 +167,39 @@ export async function POST(
     writtenAbs = written.abs
   }
 
-  // 6) 事务：新建 supplier_doc（id 由自增主键分配）+ 审计；失败清理孤儿文件。
+  // 6) 事务：同供应商+同类型旧证直接删除（不留旧记录），新建 supplier_doc + 审计。
   try {
     const saved = await prisma.$transaction(async (tx) => {
+      let replaced: {
+        id: number
+        type: string
+        name: string
+        issuedDate: string
+        expiryDate: string
+        filename: string
+      }[] = []
+      if (docKind === "cert") {
+        const current = await tx.supplierDoc.findMany({
+          where: { supplierId: id, docKind: "cert", supersededAt: "" },
+          select: {
+            id: true,
+            type: true,
+            name: true,
+            issuedDate: true,
+            expiryDate: true,
+            filename: true,
+          },
+        })
+        const key = normalizeCertType(type)
+        replaced = current.filter((d) => normalizeCertType(d.type) === key)
+        const older = replaced.find((d) => isOlderCert({ issuedDate, expiryDate }, d))
+        if (older) throw new CertOlderError(older)
+        if (replaced.length) {
+          await tx.supplierDoc.deleteMany({
+            where: { id: { in: replaced.map((d) => d.id) } },
+          })
+        }
+      }
       const created = await tx.supplierDoc.create({
         data: {
           supplierId: id,
@@ -170,19 +229,43 @@ export async function POST(
         data: {
           entity: "supplier_doc",
           entityId: String(created.id),
-          action: "create",
+          action: replaced.length ? "replace" : "create",
           actorId: actor.id,
           actorName: actor.name || actor.username,
-          before: "{}",
+          before: replaced.length ? JSON.stringify(replaced) : "{}",
           after: JSON.stringify(after),
         },
       })
-      return after
+      return { after, replaced }
     })
 
-    return NextResponse.json({ ok: true, doc: saved }, { headers: NO_STORE })
+    // 事务已提交：删旧原件（走路径围栏，删不掉不影响记录已替换）。
+    for (const rel of new Set(saved.replaced.map((d) => d.filename).filter(Boolean))) {
+      const abs = resolveStoredDoc(rel)
+      if (abs) await unlink(abs).catch(() => {})
+    }
+
+    return NextResponse.json(
+      {
+        ok: true,
+        doc: saved.after,
+        replaced: saved.replaced.map((d) => ({
+          id: d.id,
+          type: d.type,
+          name: d.name,
+          expiryDate: d.expiryDate,
+        })),
+      },
+      { headers: NO_STORE }
+    )
   } catch (error) {
     if (writtenAbs) await unlink(writtenAbs).catch(() => {})
+    if (error instanceof CertOlderError) {
+      return fail(
+        `新证日期早于现有「${error.doc.type}」证件（到期 ${error.doc.expiryDate || "未填"}），未替换旧证`,
+        409
+      )
+    }
     throw error
   }
 }
