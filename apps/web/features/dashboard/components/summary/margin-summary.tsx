@@ -265,7 +265,7 @@ export function MarginSummary({
             </Badge>
           </div>
 
-          <Separator className="mt-3.5 mb-3" />
+          <Separator className="mt-3 mb-2.5" />
 
           {/* 品类：与主指标同月口径，条与数字同色，右侧为上月刻度说明 */}
           <div>
@@ -336,7 +336,7 @@ export function MarginSummary({
           <Separator className="mt-3 mb-2.5" />
 
           {/* 不合格批次明细：批次号 / 材料 / 不合格项；出口统一收在 footer「查看明细」与菜单 */}
-          <div className="mb-1.5 flex items-center gap-1.5 border-b border-border/70 pb-1.5">
+          <div className="mb-1.5 flex items-center gap-1.5 border-b border-border/70 pb-1.25">
             <TriangleAlertIcon
               className="size-3.5 shrink-0 text-destructive"
               aria-hidden="true"

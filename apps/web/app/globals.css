@@ -557,6 +557,29 @@
   }
 }
 
+/* 768–1199（iPad mini 横屏侧栏展开等）：整表装进视口，不再左右滑。
+ * ReUI 把初始总宽写进 [data-slot=data-grid-table-viewport] 的 inline style，
+ * 所以除了缩窄 --col-*-size，还要把 viewport 与 table 宽度锁到 100%；
+ * 固定列 76px，物料名称列（autoSize）吸收余量约 223px，末列贴齐。 */
+@media (min-width: 768px) and (max-width: 1199px) {
+  [data-inventory-grid] [data-slot="data-grid-table-viewport"],
+  [data-inventory-grid] [data-slot="data-grid-table"] {
+    width: 100% !important;
+  }
+  [data-inventory-grid] [data-slot="data-grid-table"] {
+    table-layout: fixed !important;
+    --col-spec-size: 76 !important;
+    --col-lot-size: 76 !important;
+    --col-qty-size: 76 !important;
+    --col-safety-size: 76 !important;
+    --col-gap-size: 76 !important;
+    --col-batch-size: 76 !important;
+    --col-pending-size: 76 !important;
+    --col-outQty-size: 76 !important;
+    --col-status-size: 76 !important;
+  }
+}
+
 /* ≥1600：固定列 140px，1920 名称收窄到 498 / 638px。 */
 @media (min-width: 1600px) {
   [data-inventory-grid] [data-slot="data-grid-table"] {
