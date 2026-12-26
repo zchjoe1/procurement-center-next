@@ -9,7 +9,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react"
 import { Badge } from "@/components/reui/badge"
@@ -624,22 +623,6 @@ function currentValueTrend(
   }
 }
 
-// 手机横滑时手指碰到走势图会弹出固定在图表下方的大 tooltip，盖住/顶动下面的内容。
-// 窄屏不渲染 tooltip；桌面保持原样。用外部 store，SSR 快照为 false 避免水合不一致。
-const PHONE_QUERY = "(max-width: 767px)"
-function subscribePhone(onChange: () => void) {
-  const query = window.matchMedia(PHONE_QUERY)
-  query.addEventListener("change", onChange)
-  return () => query.removeEventListener("change", onChange)
-}
-function useIsPhone() {
-  return useSyncExternalStore(
-    subscribePhone,
-    () => window.matchMedia(PHONE_QUERY).matches,
-    () => false
-  )
-}
-
 function TileChart({
   spec,
   series,
@@ -656,7 +639,6 @@ function TileChart({
   domain?: TrendFeed["domain"] | null
 }) {
   const frozen = useFrozenDemo()
-  const isPhone = useIsPhone()
   // "auto" drops the sweep under reduced motion; the frozen demo pins the last frame.
   const motion = {
     ...SERIES_MOTION,
@@ -722,15 +704,10 @@ function TileChart({
   const tooltip = (
     <ChartTooltip
       isAnimationActive={false}
-      // Pinned under the plot, clear of the bars and the headline figure, and
-      // lifted over the footer and the page; Recharts still flips it at the edges.
+      // 统一钉在图表下方，竖屏/横屏一致，不上下切换遮住主读数；
+      // 抬到脚注与页面之上，Recharts 仍会在边缘自行翻转。
       position={{ y: 0 }}
-      wrapperStyle={{
-        zIndex: 30,
-        ...(isPhone
-          ? { top: "auto", bottom: "calc(100% + 8px)" }
-          : { top: "calc(100% + 8px)" }),
-      }}
+      wrapperStyle={{ zIndex: 30, top: "calc(100% + 8px)" }}
       // This month sits in both series; one readout per month.
       payloadUniqBy={() => "month"}
       content={
@@ -1179,9 +1156,11 @@ export const KpiRow = memo(function KpiRow({
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
+    {/* 横滑态 overflow-x-auto 会连带裁掉图表下方浮窗的下半截；
+        用 padding-bottom + 等量负 margin 扩裁剪盒，不改卡片占位与后续布局。 */}
     <div
       aria-busy={tileState === "loading"}
-      className="no-scrollbar flex shrink-0 snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth @min-[64rem]/board:grid @min-[64rem]/board:grid-cols-4 @min-[64rem]/board:overflow-visible"
+      className="no-scrollbar flex shrink-0 snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-16 -mb-16 @min-[64rem]/board:grid @min-[64rem]/board:grid-cols-4 @min-[64rem]/board:overflow-visible @min-[64rem]/board:pb-0 @min-[64rem]/board:mb-0"
     >
       {TILE_SPECS.map((spec) => {
         const view = views[spec.key]

@@ -48,7 +48,7 @@ const PRISM_STYLE = `
 const KEY_ITEM = "text-muted-foreground pointer-events-none"
 
 const MORPH =
-  "transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+  "transition-transform duration-300 ease-reui motion-reduce:transition-none"
 
 type Finish = "solid" | "pace"
 

@@ -25,13 +25,13 @@ function Stat({
   meta: ReactNode
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2 @[41rem]:py-(--frame-panel-py) @[41rem]:not-first:border-s @[41rem]:not-first:ps-6 @[41rem]:not-last:pe-6">
+    <div className="flex min-w-0 flex-col gap-2 text-center @[41rem]:py-(--frame-panel-py) @[41rem]:not-first:border-s @[41rem]:not-first:ps-6 @[41rem]:not-last:pe-6">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="flex min-w-0 flex-col gap-2">
         <span className="text-2xl leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums">
           {value}
         </span>
-        <span className="flex h-6 min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="flex h-6 min-w-0 items-center justify-center gap-1.5 text-xs text-muted-foreground">
           {meta}
         </span>
       </dd>

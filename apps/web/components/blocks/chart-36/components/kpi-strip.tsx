@@ -98,11 +98,11 @@ function Tile({ kpi, index }: { kpi: Kpi; index: number }) {
     <div
       data-chart-36-enter=""
       style={delayStyle(delay)}
-      className="flex min-w-0 flex-col gap-2 @2xl:px-(--frame-panel-px) @2xl:py-(--frame-panel-py) @2xl:not-first:border-s"
+      className="flex min-w-0 flex-col gap-2 text-center @2xl:px-(--frame-panel-px) @2xl:py-(--frame-panel-py) @2xl:not-first:border-s"
     >
       <dt className="truncate text-sm text-muted-foreground">{kpi.label}</dt>
       <dd className="flex min-w-0 flex-col gap-1.5">
-        <span className="relative flex h-6 items-center self-start">
+        <span className="relative flex h-6 items-center self-center">
           <RollingNumber
             value={kpi.value}
             className={cn(
@@ -112,7 +112,7 @@ function Tile({ kpi, index }: { kpi: Kpi; index: number }) {
           />
           <ChangeCue value={kpi.value} raw={kpi.raw} good={kpi.good} />
         </span>
-        <span className="flex h-4 min-w-0 items-center gap-1 text-xs text-muted-foreground">
+        <span className="flex h-4 min-w-0 items-center justify-center gap-1 text-xs text-muted-foreground">
           <span
             className={cn(
               "flex shrink-0",

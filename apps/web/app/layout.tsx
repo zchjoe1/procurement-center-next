@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import { Inter } from "next/font/google"
+import { MotionConfig } from "motion/react"
 import type { ToasterProps } from "sonner"
 
 import { PwaRegister } from "@/components/pwa-register"
@@ -90,17 +91,20 @@ export default function RootLayout({
     <html lang="zh-CN" className={inter.variable} suppressHydrationWarning>
       <body>
         <ThemeProvider>
-          <ZoomLock />
-          <PwaRegister />
-          {/* The page-load bar, once, above everything the pages render. */}
-          <TopProgressBar />
-          {/* The sidebar's icon-rail tooltips need one provider above them. */}
-          <TooltipProvider>{children}</TooltipProvider>
-          {/* One toast region for every page, inside the theme provider so it
-              follows the theme. Position and toast classes are the ones ReUI's
-              own preview mounts, so the Dashboard's Export toast looks as it
-              does there. */}
-          <Toaster position="top-center" toastOptions={TOAST_OPTIONS} />
+          {/* 全站唯一的 motion/react 配置入口；reduced motion 跟随系统设置。 */}
+          <MotionConfig reducedMotion="user">
+            <ZoomLock />
+            <PwaRegister />
+            {/* The page-load bar, once, above everything the pages render. */}
+            <TopProgressBar />
+            {/* The sidebar's icon-rail tooltips need one provider above them. */}
+            <TooltipProvider>{children}</TooltipProvider>
+            {/* One toast region for every page, inside the theme provider so it
+                follows the theme. Position and toast classes are the ones ReUI's
+                own preview mounts, so the Dashboard's Export toast looks as it
+                does there. */}
+            <Toaster position="top-center" toastOptions={TOAST_OPTIONS} />
+          </MotionConfig>
         </ThemeProvider>
       </body>
     </html>

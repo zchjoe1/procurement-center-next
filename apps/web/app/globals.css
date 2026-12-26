@@ -73,6 +73,9 @@
   --color-success-foreground: var(--success-foreground);
   --color-success: var(--success);
   --color-destructive-foreground: var(--destructive-foreground);
+  /* ReUI motion 规范统一缓动（docs/REUI-MOTION.md §二），业务自写动效不再手写曲线。 */
+  --ease-reui: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-reui-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* `--radius` is deliberately NOT declared inside `@theme inline`. Declared

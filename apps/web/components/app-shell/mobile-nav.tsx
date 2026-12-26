@@ -20,6 +20,7 @@ import { ChangePasswordDialog } from "@/features/account/components/change-passw
 import { type ProfileDialogTab } from "@/features/account/components/data"
 import { UserProfileDialog } from "@/features/account/components/user-profile-dialog"
 import { SignOutDialog } from "@/features/auth/components/sign-out-dialog"
+import { SPRING_PANEL } from "@/lib/motion"
 
 import { cn } from "cn"
 
@@ -29,7 +30,6 @@ import { NotificationsMenu } from "./notifications-menu"
 import type { Notification } from "./notifications-data"
 import { useSearchResults, type SearchGroup, type SearchItem } from "./search-menu"
 
-const SPRING_PANEL = { type: "spring", stiffness: 420, damping: 40, mass: 0.5 } as const
 const PANEL_ID = "app-mobile-navigation"
 
 function groupsFor(role?: string | null) {

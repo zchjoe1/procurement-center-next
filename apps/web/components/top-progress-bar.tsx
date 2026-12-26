@@ -41,6 +41,8 @@ import { Suspense, useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { usePathname, useSearchParams } from "next/navigation"
 
+import { EASE_REUI_CSS, EASE_REUI_OUT_CSS } from "@/lib/motion"
+
 /** Asymptote while waiting, in percent. */
 const CAP = 90
 /** Time constant of the ramp; lower reaches the cap faster. */
@@ -49,12 +51,11 @@ const TAU = 1100
 const MIN_VISIBLE_MS = 400
 /** The glide from the ramp to 100%. */
 const FINISH_MS = 350
-const FINISH_EASE = "cubic-bezier(0.22, 1, 0.36, 1)"
+const FINISH_EASE = EASE_REUI_CSS
 /** The fade out after the glide. */
 const FADE_MS = 350
-// A strong ease-out. The token layer has no easing tokens, so the value
-// lives here, with its one consumer.
-const FADE_EASE = "cubic-bezier(0.23, 1, 0.32, 1)"
+// A strong ease-out from the shared motion token layer.
+const FADE_EASE = EASE_REUI_OUT_CSS
 /** A navigation that never commits is force-finished after this. */
 const SAFETY_MS = 12_000
 // Zero duration on transform while the ramp drives it per frame, so the
