@@ -224,11 +224,14 @@ export function toCategoryPeriods(analysis: PurchaseAnalysis) {
     {
       total: number
       previousTotal: number
+      /** 品类吨数合计（与供应商排行同一套 SUPPLIER_TONS_CASE 口径）。 */
+      totalTons: number
       sources: {
         key: string
         name: string
         amount: number
         previous: number
+        tons: number
       }[]
     }
   > = {}
@@ -243,12 +246,15 @@ export function toCategoryPeriods(analysis: PurchaseAnalysis) {
     )
     const collect = (
       subset: typeof rows,
-      source: Record<string, { name: string; cents: number }[]>
+      source: Record<string, { name: string; cents: number; tons?: number }[]>
     ) => {
-      const map = new Map<string, number>()
+      const map = new Map<string, { cents: number; tons: number }>()
       for (const row of subset) {
         for (const item of source[row.key] ?? []) {
-          map.set(item.name, (map.get(item.name) ?? 0) + item.cents)
+          const hit = map.get(item.name) ?? { cents: 0, tons: 0 }
+          hit.cents += item.cents
+          hit.tons += item.tons ?? 0
+          map.set(item.name, hit)
         }
       }
       return map
@@ -263,15 +269,16 @@ export function toCategoryPeriods(analysis: PurchaseAnalysis) {
         ([name]) =>
           name && name.trim() && !/^(其他|其它|未分类)$/.test(name.trim())
       )
-      .sort((a, b) => b[1] - a[1])
+      .sort((a, b) => b[1].cents - a[1].cents)
     const head = rankedAll.slice(0, 10)
     const rest = rankedAll.slice(10)
 
-    const sources = head.map(([name, cents], index) => ({
+    const sources = head.map(([name, { cents, tons }], index) => ({
       key: `source-${index}`,
       name,
       amount: wan(cents),
-      previous: wan(before.get(name) ?? 0),
+      previous: wan(before.get(name)?.cents ?? 0),
+      tons: Math.round(tons),
     }))
     // Top10 之后的品类聚成「其他 N 类」兜底，圆环凑满 100%，中心数字与
     // KPI 采购额同口径（不再少一截尾巴）。
@@ -279,17 +286,22 @@ export function toCategoryPeriods(analysis: PurchaseAnalysis) {
       sources.push({
         key: "source-other",
         name: `其他 ${rest.length} 类`,
-        amount: wan(rest.reduce((acc, [, cents]) => acc + cents, 0)),
+        amount: wan(rest.reduce((acc, [, item]) => acc + item.cents, 0)),
         previous: wan(
-          rest.reduce((acc, [name]) => acc + (before.get(name) ?? 0), 0)
+          rest.reduce(
+            (acc, [name]) => acc + (before.get(name)?.cents ?? 0),
+            0
+          )
         ),
+        tons: Math.round(rest.reduce((acc, [, item]) => acc + item.tons, 0)),
       })
     }
     // 中心数字 = 全部品类合计（含「其他」），与 KPI 卡采购额对齐。
     const total = sum(sources.map((source) => source.amount))
     const previousTotal = sum(sources.map((source) => source.previous))
+    const totalTons = sum(sources.map((source) => source.tons))
 
-    inflows[period.value] = { total, previousTotal, sources }
+    inflows[period.value] = { total, previousTotal, totalTons, sources }
   }
 
   return { periods, inflows }

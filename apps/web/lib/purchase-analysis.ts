@@ -33,7 +33,7 @@ const METHOD_CASE = `CASE COALESCE(NULLIF(TRIM(purchase_method),''),'(未标注)
  * · NC 同步会丢 unit（2026 年 7,556 行 / 21,676.8 万元）：qty>0 且单价 ≥100 元/单位按吨计；
  *   单价 <100 元/单位的是托盘、纸箱、标签、打包膜等按张/只/个计件，不能算吨。
  * · 9900 编码族是运杂费/委托加工费/制版费等费用虚拟物料，不是实物吨位，一律排除。
- * ⛔ 只用于排行展示的吨数；下方「材料单价异常」仍严格限定 unit='吨'，口径不动。
+ * 用于供应商排行与品类构成展示的吨数；下方「材料单价异常」仍严格限定 unit='吨'，口径不动。
  */
 export const SUPPLIER_TONS_CASE = `CASE
     WHEN TRIM(COALESCE(material_code,'')) LIKE '9900%' THEN 0
@@ -380,12 +380,13 @@ async function computePurchaseAnalysis(targetYear?: string) {
   /* ---------- 品类构成（按月，供期间切换用）----------
      与整年那份同一套归并规则（根分类 + 钢材下放二级），只是多带一维 ym。 */
   const catTrendRows = await prisma.$queryRawUnsafe<
-    { ym: string; p2: string; p4: string; cents: bigint | number }[]
+    { ym: string; p2: string; p4: string; cents: bigint | number; tons: number }[]
   >(
     `SELECT ym,
             substr(TRIM(COALESCE(material_code,'')),1,2) AS p2,
             substr(TRIM(COALESCE(material_code,'')),1,4) AS p4,
-            SUM(total_amount_cents) AS cents
+            SUM(total_amount_cents) AS cents,
+            SUM(${SUPPLIER_TONS_CASE}) AS tons
        FROM purchase_invoice
       WHERE ${BASE_FILTER} AND ym >= ? AND ym <= ?
       GROUP BY ym, p2, p4`,
@@ -393,11 +394,18 @@ async function computePurchaseAnalysis(targetYear?: string) {
     `${year}-12`
   )
 
-  const categoryTrend: Record<string, { name: string; cents: number }[]> = {}
-  const categoryTrendPrev: Record<string, { name: string; cents: number }[]> = {}
+  const categoryTrend: Record<
+    string,
+    { name: string; cents: number; tons: number }[]
+  > = {}
+  const categoryTrendPrev: Record<
+    string,
+    { name: string; cents: number; tons: number }[]
+  > = {}
   for (const row of catTrendRows) {
     const cents = Number(row.cents ?? 0)
     if (!cents) continue
+    const tons = Number(row.tons ?? 0)
     const p2 = (row.p2 ?? "").trim()
     const p4 = (row.p4 ?? "").trim()
     const sub = p2 === "12" && STEEL_L2[p4] ? STEEL_L2[p4] : ""
@@ -405,8 +413,10 @@ async function computePurchaseAnalysis(targetYear?: string) {
     const target = row.ym.startsWith(`${year}-`) ? categoryTrend : categoryTrendPrev
     const bucket = target[row.ym] ?? []
     const hit = bucket.find((item) => item.name === name)
-    if (hit) hit.cents += cents
-    else bucket.push({ name, cents })
+    if (hit) {
+      hit.cents += cents
+      hit.tons += tons
+    } else bucket.push({ name, cents, tons })
     target[row.ym] = bucket
   }
 

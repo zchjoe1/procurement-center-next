@@ -186,11 +186,15 @@ export interface CategoryPeriodsData {
     {
       total: number
       previousTotal: number
+      /** 各品类吨数合计；计划页无实物吨位时不传。 */
+      totalTons?: number
       sources: {
         key: string
         name: string
         amount: number
         previous: number
+        /** 吨数，与供应商排行同一口径；计划页不传。 */
+        tons?: number
       }[]
     }
   >

@@ -34,10 +34,11 @@ const realData: CategoryPeriodsData = {
     "12m": {
       total: 12500,
       previousTotal: 11000,
+      totalTons: 66465,
       sources: [
-        { key: "lead", name: "钢材", amount: 5200, previous: 4600 },
-        { key: "second", name: "轴承", amount: 3100, previous: 2900 },
-        { key: "third", name: "电缆", amount: 1800, previous: 1600 },
+        { key: "lead", name: "钢材", amount: 5200, previous: 4600, tons: 52000 },
+        { key: "second", name: "轴承", amount: 3100, previous: 2900, tons: 8465 },
+        { key: "third", name: "电缆", amount: 1800, previous: 1600, tons: 6000 },
       ],
     },
     "6m": {
@@ -72,10 +73,14 @@ describe("chart-27 采购品类构成", () => {
     expect(html).toContain("5,200")
     expect(html).toContain("3,100")
     expect(html).toContain("采购额（万元）")
+    expect(html).toContain("数量（吨）")
+    expect(html).toContain("52,000")
+    expect(html).toContain("8,465")
     expect(html).toContain("占比")
     expect(html).toContain("较上期")
     expect(html).toContain("合计")
     expect(html).toContain("12,500")
+    expect(html).toContain("66,465")
     expect(html).toContain("单位：万元")
 
     // 期间切换用 adapter 的 label，不是 7D/30D/90D。
@@ -100,6 +105,7 @@ describe("chart-27 采购品类构成", () => {
     expect(html).toContain("对比实际")
     expect(html).not.toContain("采购额")
     expect(html).not.toContain("较上期")
+    expect(html).not.toContain("数量（吨）")
   })
 
   it("不传 data 时保留原 demo 数据，其它调用方不受影响", () => {
@@ -109,6 +115,7 @@ describe("chart-27 采购品类构成", () => {
     expect(html).toContain("品类二")
     expect(html).not.toContain("钢材")
     expect(html).not.toContain("近 12 月")
+    expect(html).not.toContain("数量（吨）")
   })
 
   it("Top10 品类进明细表，total 与圈同口径时占比合计约 100%", () => {
@@ -249,5 +256,37 @@ describe("chart-27 采购品类构成", () => {
       0
     )
     expect(dataShare).toBeCloseTo(1, 6)
+  })
+
+  it("品类吨数按期间累加，Top10 之外的品类并入「其他 N 类」吨数", () => {
+    const names = Array.from({ length: 11 }, (_, i) => `品类${i + 1}`)
+    const rows = () =>
+      names.map((name, i) => ({
+        name,
+        cents: (20 - i) * 100 * 10000,
+        tons: i === 0 ? 1000.4 : i === 10 ? 2.4 : 10,
+      }))
+    const analysis = {
+      year: "2026",
+      trend: [
+        { key: "2026-01", label: "1月", amount: 100, net: 100, tax: 0, rows: 11 },
+        { key: "2026-02", label: "2月", amount: 100, net: 100, tax: 0, rows: 11 },
+      ],
+      trendPrev: [],
+      categoryTrend: { "2026-01": rows(), "2026-02": rows() },
+      categoryTrendPrev: {},
+    } as unknown as PurchaseAnalysis
+
+    const inflow = toCategoryPeriods(analysis).inflows["12m"]
+    expect(inflow.sources).toHaveLength(11)
+    expect(inflow.sources[0].tons).toBe(2001)
+    expect(inflow.sources[10]).toMatchObject({ name: "其他 1 类", tons: 5 })
+    expect(inflow.sources[10].key).toBe("source-other")
+    expect(inflow.totalTons).toBe(
+      inflow.sources.reduce((acc, source) => acc + source.tons, 0)
+    )
+    const html = renderToString(<Chart data={toCategoryPeriods(analysis)} />)
+    expect(html).toContain("数量（吨）")
+    expect(html).toContain("2,001")
   })
 })

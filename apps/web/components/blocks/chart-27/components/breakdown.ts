@@ -27,6 +27,8 @@ export interface Slice {
   name: string
   color: string
   visitors: number
+  /** 采购吨数；仅接真实品类数据时有值。 */
+  tons?: number
   /** Visitors in the same span before; null for a version. */
   previous: number | null
   /** Of the slices in view. */
@@ -41,6 +43,8 @@ export interface Slice {
 
 export interface Breakdown {
   total: number
+  /** 各品类吨数合计；仅接真实品类数据时有值。 */
+  totalTons?: number
   /** The same slices' visitors before; null inside a browser. */
   totalBefore: number | null
   slices: Slice[]
