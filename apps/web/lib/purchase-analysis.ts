@@ -26,6 +26,26 @@ const METHOD_CASE = `CASE COALESCE(NULLIF(TRIM(purchase_method),''),'(未标注)
     ELSE COALESCE(NULLIF(TRIM(purchase_method),''),'(未标注)')
   END`
 
+/**
+ * 供应商排行「数量（吨）」聚合口径（2026-12-26 定稿）：
+ * · unit='吨' → qty
+ * · unit='公斤'/'千克'/'kg'/'KG' → qty / 1000
+ * · NC 同步会丢 unit（2026 年 7,556 行 / 21,676.8 万元）：qty>0 且单价 ≥100 元/单位按吨计；
+ *   单价 <100 元/单位的是托盘、纸箱、标签、打包膜等按张/只/个计件，不能算吨。
+ * · 9900 编码族是运杂费/委托加工费/制版费等费用虚拟物料，不是实物吨位，一律排除。
+ * ⛔ 只用于排行展示的吨数；下方「材料单价异常」仍严格限定 unit='吨'，口径不动。
+ */
+export const SUPPLIER_TONS_CASE = `CASE
+    WHEN TRIM(COALESCE(material_code,'')) LIKE '9900%' THEN 0
+    WHEN TRIM(unit) = '吨' AND CAST(qty AS REAL) > 0
+      THEN CAST(qty AS REAL)
+    WHEN TRIM(unit) IN ('公斤','千克','KG','kg') AND CAST(qty AS REAL) > 0
+      THEN CAST(qty AS REAL) / 1000.0
+    WHEN TRIM(COALESCE(unit,'')) = '' AND CAST(qty AS REAL) > 0
+      AND total_amount_cents / 100.0 / CAST(qty AS REAL) >= 100
+      THEN CAST(qty AS REAL)
+    ELSE 0 END`
+
 /** 钢材下放二级：它占采购额一半以上，一个切片顶掉半张图，而三类单价差 9 倍。 */
 const STEEL_L2: Record<string, string> = {
   "1201": "碳钢盘条",
@@ -51,7 +71,7 @@ export type PurchaseGroupRow = {
   name: string
   cents: number
   n: number
-  /** 采购吨数：只累计 unit='吨' 且 qty>0 的发票行，与单价异常口径一致。 */
+  /** 采购吨数（口径见 SUPPLIER_TONS_CASE）。 */
   tons?: number
   share: number
 }
@@ -272,8 +292,7 @@ async function computePurchaseAnalysis(targetYear?: string) {
   >(
     `SELECT supplier AS name, SUM(total_amount_cents) AS cents,
             COUNT(DISTINCT invoice_no) AS docs,
-            SUM(CASE WHEN TRIM(unit) = '吨' AND CAST(qty AS REAL) > 0
-                     THEN CAST(qty AS REAL) ELSE 0 END) AS tons
+            SUM(${SUPPLIER_TONS_CASE}) AS tons
        FROM purchase_invoice
       WHERE ${BASE_FILTER} AND ym LIKE ? AND supplier <> ''
       GROUP BY supplier ORDER BY cents DESC`,
