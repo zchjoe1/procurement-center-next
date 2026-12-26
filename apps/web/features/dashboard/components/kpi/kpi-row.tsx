@@ -704,10 +704,15 @@ function TileChart({
   const tooltip = (
     <ChartTooltip
       isAnimationActive={false}
-      // 统一钉在图表下方，竖屏/横屏一致，不上下切换遮住主读数；
-      // 抬到脚注与页面之上，Recharts 仍会在边缘自行翻转。
+      // 4 列网格态钉在图表下方；横滑态（board < 64rem，含 iPad mini 侧栏展开）
+      // 由 CSS 变量翻到图表上方，恢复 f4dfd1d 的防顶动修法：浮窗不落进下方
+      // padding，也就不会撑出纵向可滚动量让手指触摸时顶动四卡。
       position={{ y: 0 }}
-      wrapperStyle={{ zIndex: 30, top: "calc(100% + 8px)" }}
+      wrapperStyle={{
+        zIndex: 30,
+        top: "var(--kpi-tip-top)",
+        bottom: "var(--kpi-tip-bottom)",
+      }}
       // This month sits in both series; one readout per month.
       payloadUniqBy={() => "month"}
       content={
@@ -1156,11 +1161,10 @@ export const KpiRow = memo(function KpiRow({
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-    {/* 横滑态 overflow-x-auto 会连带裁掉图表下方浮窗的下半截；
-        用 padding-bottom + 等量负 margin 扩裁剪盒，不改卡片占位与后续布局。 */}
     <div
+      data-kpi-strip=""
       aria-busy={tileState === "loading"}
-      className="no-scrollbar flex shrink-0 snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-16 -mb-16 @min-[64rem]/board:grid @min-[64rem]/board:grid-cols-4 @min-[64rem]/board:overflow-visible @min-[64rem]/board:pb-0 @min-[64rem]/board:mb-0"
+      className="no-scrollbar flex shrink-0 snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth @min-[64rem]/board:grid @min-[64rem]/board:grid-cols-4 @min-[64rem]/board:overflow-visible"
     >
       {TILE_SPECS.map((spec) => {
         const view = views[spec.key]

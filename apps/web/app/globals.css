@@ -595,3 +595,17 @@
     --col-yoy-size: 140 !important;
   }
 }
+
+/* 首页四卡浮窗位置：4 列网格态钉在图表下方；横滑态（board 容器 < 64rem，
+   含 iPad mini 侧栏展开）翻到图表上方（恢复 f4dfd1d 修法），避免浮窗落进
+   下方 padding 撑出纵向可滚动量、手指碰走势图时顶动四卡。 */
+[data-kpi-strip] {
+  --kpi-tip-top: calc(100% + 8px);
+  --kpi-tip-bottom: auto;
+}
+@container board (max-width: 63.99rem) {
+  [data-kpi-strip] {
+    --kpi-tip-top: auto;
+    --kpi-tip-bottom: calc(100% + 8px);
+  }
+}
