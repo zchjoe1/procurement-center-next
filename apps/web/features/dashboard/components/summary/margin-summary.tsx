@@ -224,6 +224,14 @@ export function MarginSummary({
               <RateBadge diff={metrics.diff} />
               <span className="text-xs leading-4 text-muted-foreground tabular-nums">
                 上月 {metrics.prevRate}%
+                {metrics.momPartial ? (
+                  <span
+                    className="ms-1 text-muted-foreground/80"
+                    title="本月尚未结束，合格率为截至当前的未完月口径"
+                  >
+                    · 未完月
+                  </span>
+                ) : null}
               </span>
             </div>
           </div>
@@ -336,6 +344,11 @@ export function MarginSummary({
             <span className="text-xs leading-4 text-muted-foreground">
               不合格批次
             </span>
+            {metrics.fail > failRows.length ? (
+              <span className="text-xs leading-4 text-muted-foreground/80 tabular-nums">
+                共 {metrics.fail} 批，显示前 {failRows.length} 条
+              </span>
+            ) : null}
           </div>
           {failRows.length === 0 ? (
             <p className="py-1 text-xs leading-4 text-muted-foreground">
@@ -351,7 +364,7 @@ export function MarginSummary({
                   <TableHead className="h-auto px-0 pb-0.5 pl-1.5 align-middle text-xs leading-4 font-normal text-muted-foreground">
                     材料
                   </TableHead>
-                  <TableHead className="h-auto w-[60px] px-0 pb-0.5 align-middle text-right text-xs leading-4 font-normal text-muted-foreground">
+                  <TableHead className="h-auto w-[144px] px-0 pb-0.5 align-middle text-right text-xs leading-4 font-normal text-muted-foreground">
                     不合格项
                   </TableHead>
                 </TableRow>

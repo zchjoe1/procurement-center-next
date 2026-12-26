@@ -88,12 +88,24 @@ import {
 const ALL = "all"
 const PAGE_SIZES = [15, 30, 50]
 
-/** 四板块图标；颜色取自 quote-data 的板块色板，卡片与表格共用同一套。 */
+/** 四板块图标；桌面端卡片配色见 GROUP_TONE，表格仍走涨跌语义色。 */
 const GROUP_ICON: Record<QuoteGroupKey, typeof Coins> = {
   spot: Coins,
   steel: Factory,
   fut: TrendingUp,
   inv: Boxes,
+}
+
+/**
+ * 桌面端四卡的低饱和装饰色：紫 / 琥珀 / 蓝 / 青。
+ * 刻意避开红绿——红绿只留给涨跌数字与分布条，避免把板块误读成涨跌或合格。
+ * 仅作用于 @md/regions 桌面容器，手机端横滑卡与导出图片不受影响。
+ */
+const GROUP_TONE: Record<QuoteGroupKey, string> = {
+  spot: "[--card-tone:var(--color-violet-600)] dark:[--card-tone:var(--color-violet-400)]",
+  steel: "[--card-tone:var(--color-amber-600)] dark:[--card-tone:var(--color-amber-400)]",
+  fut: "[--card-tone:var(--color-blue-600)] dark:[--card-tone:var(--color-blue-400)]",
+  inv: "[--card-tone:var(--color-cyan-600)] dark:[--card-tone:var(--color-cyan-400)]",
 }
 
 const FILTER_OPTIONS = [
@@ -271,12 +283,12 @@ function GroupCards({
               key={summary.key}
               value={summary.key}
               aria-label={`${summary.label}：${conclusion.headline}，${conclusion.caption}`}
-              className="data-pressed:border-foreground/30 h-auto w-64 min-w-0 snap-start flex-col items-stretch justify-start gap-2 p-3 text-start font-normal whitespace-normal @md/regions:w-auto"
+              className={`${GROUP_TONE[summary.key]} data-pressed:border-[color-mix(in_oklab,var(--card-tone)_45%,var(--border))] @md/regions:bg-[color-mix(in_oklab,var(--card-tone)_7%,var(--background))] dark:@md/regions:bg-[color-mix(in_oklab,var(--card-tone)_12%,var(--background))] @md/regions:hover:bg-[color-mix(in_oklab,var(--card-tone)_12%,var(--background))] @md/regions:data-pressed:bg-[color-mix(in_oklab,var(--card-tone)_17%,var(--background))] h-auto w-64 min-w-0 snap-start flex-col items-stretch justify-start gap-2 p-3 text-start font-normal whitespace-normal @md/regions:w-auto`}
             >
               <span className="flex flex-col gap-1">
                 <span className="flex h-6 min-w-0 items-center gap-2">
-                  {/* 图标走 outline 中性，同原版「All Regions」那颗地球：分类靠图形，不靠色相。 */}
-                  <IconTile variant="outline" size="xs" aria-hidden="true">
+                  {/* 图标砖随板块装饰色派生浅底与内框；涨跌语义仍只由数字与分布条表达。 */}
+                  <IconTile variant="soft" size="xs" className="text-[var(--card-tone)]" aria-hidden="true">
                     <Icon />
                   </IconTile>
                   <span className="text-foreground truncate text-sm font-medium">

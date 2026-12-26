@@ -121,6 +121,7 @@ describe("MarginSummary", () => {
     }
     expect(screen.getByText("94.5%")).toBeInTheDocument()
     expect(screen.getByText("上月 94.8%")).toBeInTheDocument()
+    expect(screen.getByText("· 未完月")).toBeInTheDocument()
     expect(screen.getByText("刻度 = 上月 94.8%")).toBeInTheDocument()
     expect(screen.getByText("较上月 -0.3pp")).toBeInTheDocument()
     expect(badge("合格 207 批")).toBeInTheDocument()
@@ -152,9 +153,18 @@ describe("MarginSummary", () => {
     }
     expect(screen.getAllByText("粒度").length).toBeGreaterThan(0)
     expect(screen.getByText("—")).toBeInTheDocument()
+    expect(screen.getByText("共 12 批，显示前 6 条")).toBeInTheDocument()
     // 一卡一主题：footer 不再重复采购额环比；不合格区不再重复「查看全部」。
     expect(screen.queryByText(/采购额环比/)).toBeNull()
     expect(screen.queryByText("查看全部")).toBeNull()
+  })
+
+  it("hides the partial-month mark when the month is complete", () => {
+    renderSummary({
+      metrics: { ...QUALITY_SUMMARY_STUB, momPartial: false },
+    })
+
+    expect(screen.queryByText("· 未完月")).not.toBeInTheDocument()
   })
 
   it("walks to the quality page from a category row and the footer", async () => {

@@ -37,9 +37,10 @@ export const GROUP_UNIT: Record<QuoteGroupKey, string> = {
 }
 
 /**
- * 板块没有自己的色相。ReUI 原版（data-grid-advanced-2）只有三个语义轴：
- * 涨/增走 gain、跌/亏走 loss、状态走 success/warning/destructive，其余一律
- * muted-foreground；分类靠图标与 Badge，不靠换色。日报沿用同一条规矩。
+ * 语义色轴：涨/增走 gain（红）、跌/亏走 loss（绿）、状态走
+ * success/warning/destructive，其余一律 muted-foreground。
+ * 桌面端四卡的紫/琥珀/蓝/青只是板块装饰色（quote-report.tsx 的 GROUP_TONE），
+ * 刻意避开红绿，不与表格的涨跌语义混用；手机端与导出图片仍为中性。
  */
 
 export interface QuoteGroupSummary {
