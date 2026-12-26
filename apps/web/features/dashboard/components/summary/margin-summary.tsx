@@ -336,7 +336,7 @@ export function MarginSummary({
           <Separator className="mt-3 mb-2.5" />
 
           {/* 不合格批次明细：批次号 / 材料 / 不合格项；出口统一收在 footer「查看明细」与菜单 */}
-          <div className="mb-1 flex items-center gap-1.5">
+          <div className="mb-1.5 flex items-center gap-1.5 border-b border-border/70 pb-1.5">
             <TriangleAlertIcon
               className="size-3.5 shrink-0 text-destructive"
               aria-hidden="true"
@@ -356,8 +356,8 @@ export function MarginSummary({
             </p>
           ) : (
             <Table className="table-fixed">
-              <TableHeader className="[&_tr]:border-b-0">
-                <TableRow className="border-0 hover:bg-transparent">
+              <TableHeader>
+                <TableRow className="border-border/70 hover:bg-transparent">
                   <TableHead className="h-auto w-16 px-0 pb-0.5 align-middle text-xs leading-4 font-normal text-muted-foreground">
                     批次
                   </TableHead>
