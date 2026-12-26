@@ -237,7 +237,7 @@ export function MobileNav({
               : { duration: 0.12, ease: [0.4, 0, 1, 1] },
           },
         }}
-        className="absolute inset-x-3 top-full z-50 mt-2 flex h-[calc(100dvh-5rem)] max-h-[calc(100dvh-5rem)] origin-top flex-col overflow-hidden rounded-xl border border-border bg-background p-2 md:hidden"
+        className="absolute inset-x-3 top-full z-50 mt-2 flex max-h-[calc(100dvh-5rem)] origin-top flex-col overflow-hidden rounded-xl border border-border bg-background p-2 md:hidden"
       >
         {/* 手机端搜索/消息入口：点搜索就地展开输入框，不收起菜单、不弹窗；
             铃铛打开现有通知弹层（popover 在 body 上，pointerdown 判定已放行）。 */}
@@ -291,7 +291,7 @@ export function MobileNav({
           />
         </div>
         {/* 390×667 小屏：只有列表区滚动，底部账号/退出常驻，不再被切半。 */}
-        <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto">
+        <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto">
           {searchActive ? (
             <InlineSearchResults
               query={search.query}
