@@ -127,6 +127,7 @@ function realBreakdownOf(
           ? BROWSER_COLORS.other
           : colors[index % colors.length],
       visitors: source.amount,
+      tons: source.tons,
       previous: source.previous,
       share,
       ofAll: share,
@@ -136,6 +137,7 @@ function realBreakdownOf(
   })
   return {
     total,
+    totalTons: inflow.totalTons,
     totalBefore: totalBefore > 0 ? totalBefore : null,
     slices,
   }
@@ -239,12 +241,20 @@ export function Chart({
     ? amountColumns ? "计划金额(万元)" : "采购额(万元)"
     : "访问量"
   const changeColumn = amountColumns ? "较实际(百分点)" : "较上期(百分点)"
+  // 仅采购分析页的真实品类构成展示数量（吨）；demo 与计划页无实物吨位，不加列。
+  const showTons = Boolean(
+    data && !amountColumns && breakdown.totalTons !== undefined
+  )
   const actions: ChartActions = {
     downloadCsv: () => {
       const name = data
         ? `采购品类-${periodKey}.csv`
         : `采购品类-${noun}-${view.range}.csv`
-      download(name, tableOf(breakdown, noun, ",", amountColumn, changeColumn), "text/csv")
+      download(
+        name,
+        tableOf(breakdown, noun, ",", amountColumn, changeColumn, showTons),
+        "text/csv"
+      )
       toast.success("CSV 已下载", {
         icon: TOAST_SUCCESS_ICON,
         description: `${name}，${count}。`,
@@ -252,7 +262,7 @@ export function Chart({
     },
     copyData: () =>
       void copyText(
-        tableOf(breakdown, noun, "\t", amountColumn, changeColumn),
+        tableOf(breakdown, noun, "\t", amountColumn, changeColumn, showTons),
         "数据已复制",
         `${count}，已整理成表格，可直接粘贴。`
       ),
@@ -399,6 +409,7 @@ export function Chart({
                   amountLabel={data ? (amountColumns ? "计划金额（万元）" : "采购额（万元）") : undefined}
                   reserveRows={!data}
                   amountColumns={amountColumns}
+                  showTons={showTons}
                 />
               </motion.div>
             </AnimatePresence>

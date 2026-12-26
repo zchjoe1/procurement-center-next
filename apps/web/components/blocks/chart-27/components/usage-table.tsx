@@ -62,6 +62,7 @@ export function UsageTable({
   amountLabel = "访问量",
   reserveRows = true,
   amountColumns = false,
+  showTons = false,
 }: {
   breakdown: Breakdown
   /** What a row is: Browser, Engine or Version. */
@@ -81,6 +82,8 @@ export function UsageTable({
   reserveRows?: boolean
   /** 计划页专用：第 3/4 列改显示「去年实际金额 / 差异金额」，不新增列。 */
   amountColumns?: boolean
+  /** 采购分析页专用：金额列后加「数量（吨）」列。 */
+  showTons?: boolean
 }) {
   return (
     <Table>
@@ -108,10 +111,15 @@ export function UsageTable({
           <TableHead className={cn("text-muted-foreground text-end", amountColumns && "w-32")}>
             {amountLabel}
           </TableHead>
+          {showTons ? (
+            <TableHead className="text-muted-foreground w-24 text-end whitespace-nowrap">
+              数量（吨）
+            </TableHead>
+          ) : null}
           <TableHead className={cn("text-muted-foreground @max-md/c27:hidden", amountColumns ? "w-32 text-end" : "w-36")}>
             {amountColumns ? "去年实际（万元）" : "占比"}
           </TableHead>
-          <TableHead className={cn("text-muted-foreground text-end", amountColumns && "w-28")}>
+          <TableHead className={cn("text-muted-foreground text-end", amountColumns && "w-28", showTons && "@max-md/c27:hidden")}>
             {amountColumns ? "差异（万元）" : browser ? "占总计" : "较上期"}
           </TableHead>
           <TableHead className={cn("w-8", EDGE)}>
@@ -152,6 +160,11 @@ export function UsageTable({
               <TableCell className={cn("text-end tabular-nums", amountColumns && "w-32 text-foreground font-medium")}>
                 {formatCount(slice.visitors)}
               </TableCell>
+              {showTons ? (
+                <TableCell className="text-end tabular-nums">
+                  {slice.tons === undefined ? "—" : formatCount(slice.tons)}
+                </TableCell>
+              ) : null}
               <TableCell className={cn("@max-md/c27:hidden", amountColumns && "w-32 text-end text-muted-foreground")}>
                 {amountColumns ? (
                   <span className={cn("tabular-nums", CAP_BOX)}>
@@ -171,7 +184,7 @@ export function UsageTable({
                   </span>
                 )}
               </TableCell>
-              <TableCell className={cn("text-end", amountColumns && "w-28")}>
+              <TableCell className={cn("text-end", amountColumns && "w-28", showTons && "@max-md/c27:hidden")}>
                 {amountColumns ? (
                   delta === null || delta === 0 ? (
                     <Badge variant="outline">
@@ -239,7 +252,7 @@ export function UsageTable({
                   className="invisible"
                 >
                   <TableCell className={EDGE}>{OPEN_SLOT}</TableCell>
-                  <TableCell colSpan={4} />
+                  <TableCell colSpan={showTons ? 5 : 4} />
                 </TableRow>
               )
             )
@@ -251,6 +264,11 @@ export function UsageTable({
           <TableCell className={cn("text-end font-medium tabular-nums", amountColumns && "w-32")}>
             {formatCount(breakdown.total)}
           </TableCell>
+          {showTons ? (
+            <TableCell className="text-end font-medium tabular-nums">
+              {formatCount(breakdown.totalTons ?? 0)}
+            </TableCell>
+          ) : null}
           <TableCell className={cn("@max-md/c27:hidden", amountColumns && "w-32 text-end")}>
             {amountColumns && breakdown.totalBefore !== null
               ? formatCount(breakdown.totalBefore)
@@ -263,7 +281,7 @@ export function UsageTable({
           ) : (
             /* Rows move in share points, which always total zero; the
                donut's center carries the visitor growth. */
-            <TableCell />
+            <TableCell className={showTons ? "@max-md/c27:hidden" : undefined} />
           )}
           <TableCell className={EDGE} />
         </TableRow>

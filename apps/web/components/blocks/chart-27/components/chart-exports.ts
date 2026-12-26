@@ -10,11 +10,13 @@ export function tableOf(
   noun: string,
   separator: string,
   unitLabel = "访问量",
-  changeLabel = "较上期(百分点)"
+  changeLabel = "较上期(百分点)",
+  showTons = false
 ) {
   const header = [
     noun,
     unitLabel,
+    ...(showTons ? ["数量(吨)"] : []),
     "占比(%)",
     "占总计(%)",
     changeLabel,
@@ -22,6 +24,7 @@ export function tableOf(
   const rows = breakdown.slices.map((slice) => [
     slice.name,
     slice.visitors,
+    ...(showTons ? [slice.tons ?? ""] : []),
     (slice.share * 100).toFixed(1),
     (slice.ofAll * 100).toFixed(2),
     slice.change === null ? "" : (slice.change * 100).toFixed(1),
