@@ -39,7 +39,10 @@ describe("MobileQuoteList", () => {
     expect(screen.getByText(/均 \+1\.30%/).closest('[data-slot="badge"]')).not.toBeNull()
     expect(container.querySelectorAll('[data-slot="badge"]').length).toBeGreaterThanOrEqual(3)
 
-    // Five-column mobile table content stays intact
+    // Five-column mobile table is rendered by ReUI DataGrid, not a handwritten <table>
+    expect(container.querySelectorAll('[data-slot="data-grid-table"]')).toHaveLength(2)
+    expect(container.querySelectorAll('table:not([data-slot="data-grid-table"])')).toHaveLength(0)
+    expect(container.querySelectorAll('[data-mobile-quote-grid] col')).toHaveLength(10)
     expect(screen.getByText("有色现货")).toBeInTheDocument()
     expect(screen.getByText("库存速览")).toBeInTheDocument()
     expect(screen.getByText("可用天数")).toBeInTheDocument()

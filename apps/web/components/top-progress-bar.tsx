@@ -41,6 +41,7 @@ import { Suspense, useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { usePathname, useSearchParams } from "next/navigation"
 
+import { Progress } from "@/components/reui/progress"
 import { EASE_REUI_CSS, EASE_REUI_OUT_CSS } from "@/lib/motion"
 
 /** Asymptote while waiting, in percent. */
@@ -352,12 +353,11 @@ function ProgressBar() {
   if (mode === "hidden") return null
 
   return (
-    <div
+    <Progress
       ref={barRef}
+      variant="top-bar"
       data-slot="top-progress-bar"
       aria-hidden="true"
-      // Above the sticky header and every z-50 overlay; never catches a click.
-      className="pointer-events-none fixed inset-x-0 top-0 z-60 h-0.5 origin-left bg-primary"
       style={{
         // Reduced motion: a static full-width line instead of the ramp.
         transform: mode === "static" ? "scaleX(1)" : "scaleX(0)",
