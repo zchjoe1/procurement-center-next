@@ -632,3 +632,134 @@
     --kpi-tip-bottom: calc(100% + 8px);
   }
 }
+
+/* 手机日报板块五列表：ReUI DataGrid 承载表体，列宽按手机 390px 视图锁回
+   固定百分比（库存板块首列更宽），单元格内边距与表头密度对齐原手机版式。 */
+[data-mobile-quote-grid] [data-slot="data-grid-table-viewport"] {
+  width: 100%;
+}
+[data-mobile-quote-grid] [data-slot="data-grid-table"] {
+  width: 100%;
+  table-layout: fixed;
+}
+[data-mobile-quote-grid] [data-slot="data-grid-table"] col:nth-of-type(1) { width: 29% !important; }
+[data-mobile-quote-grid] [data-slot="data-grid-table"] col:nth-of-type(2) { width: 18% !important; }
+[data-mobile-quote-grid] [data-slot="data-grid-table"] col:nth-of-type(3) { width: 17% !important; }
+[data-mobile-quote-grid] [data-slot="data-grid-table"] col:nth-of-type(4) { width: 19% !important; }
+[data-mobile-quote-grid] [data-slot="data-grid-table"] col:nth-of-type(5) { width: 17% !important; }
+[data-mobile-quote-grid][data-mobile-quote-cols="inv"] [data-slot="data-grid-table"] col:nth-of-type(1) { width: 34% !important; }
+[data-mobile-quote-grid][data-mobile-quote-cols="inv"] [data-slot="data-grid-table"] col:nth-of-type(2) { width: 17% !important; }
+[data-mobile-quote-grid][data-mobile-quote-cols="inv"] [data-slot="data-grid-table"] col:nth-of-type(3) { width: 16% !important; }
+[data-mobile-quote-grid][data-mobile-quote-cols="inv"] [data-slot="data-grid-table"] col:nth-of-type(4) { width: 16% !important; }
+[data-mobile-quote-grid][data-mobile-quote-cols="inv"] [data-slot="data-grid-table"] col:nth-of-type(5) { width: 17% !important; }
+[data-mobile-quote-grid] [data-slot="data-grid-table"] thead th {
+  height: auto;
+  padding: 4px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  background-color: color-mix(in oklab, var(--muted) 40%, transparent);
+}
+[data-mobile-quote-grid] [data-slot="data-grid-table"] tbody td {
+  padding: 6px 4px;
+}
+[data-mobile-quote-grid] [data-slot="data-grid-table"] th:nth-of-type(1),
+[data-mobile-quote-grid] [data-slot="data-grid-table"] td:nth-of-type(1) {
+  text-align: start;
+  padding-inline-start: 10px;
+}
+[data-mobile-quote-grid] [data-slot="data-grid-table"] th:nth-of-type(n+2),
+[data-mobile-quote-grid] [data-slot="data-grid-table"] td:nth-of-type(n+2) {
+  text-align: end;
+}
+[data-mobile-quote-grid] [data-slot="data-grid-table"] th:nth-of-type(5),
+[data-mobile-quote-grid] [data-slot="data-grid-table"] td:nth-of-type(5) {
+  padding-inline-end: 8px;
+}
+
+/* 导出竖版深色日报的板块五列表：ReUI DataGrid 承载表体，样式写死色值而非主题变量，
+   保证 html-to-image 按白名单序列化 computed style 时输出确定的深色图版。 */
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table-viewport"] {
+  width: 100%;
+  overflow: visible;
+}
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] {
+  width: 100% !important;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border: 0;
+  background: transparent;
+  color: #f1f5f9;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] col:nth-of-type(1),
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] th:nth-of-type(1) { width: 30% !important; }
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] col:nth-of-type(2),
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] th:nth-of-type(2) { width: 17% !important; }
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] col:nth-of-type(3),
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] th:nth-of-type(3) { width: 16% !important; }
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] col:nth-of-type(4),
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] th:nth-of-type(4) { width: 19% !important; }
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] col:nth-of-type(5),
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] th:nth-of-type(5) { width: 18% !important; }
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] thead,
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] tbody,
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] tfoot,
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] tr {
+  background: transparent;
+  border: 0;
+}
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] thead th {
+  height: auto;
+  padding: 3px 5px 5px;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.3px;
+  color: #64748b;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+  vertical-align: middle;
+  text-align: right;
+}
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] thead th:nth-of-type(1) { text-align: left; }
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] thead th:nth-of-type(5) { text-align: center; }
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] tbody td,
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] tfoot td {
+  padding: 6px;
+  font-size: inherit;
+  font-weight: 400;
+  color: #f1f5f9;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: left;
+  vertical-align: middle;
+}
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] tfoot td {
+  border-bottom: 0;
+}
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] td:nth-of-type(2),
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] td:nth-of-type(3),
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] td:nth-of-type(4) {
+  text-align: right;
+}
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] td:nth-of-type(5) {
+  text-align: center;
+}
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] td:nth-of-type(2),
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] td:nth-of-type(3) {
+  padding: 5px;
+}
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] td:nth-of-type(2) {
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+#daily-quote-image [data-quote-image-grid] [data-slot="data-grid-table"] td:nth-of-type(3) {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}

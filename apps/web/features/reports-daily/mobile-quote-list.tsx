@@ -4,9 +4,18 @@
  * 日报手机端板块分卡列表（借鉴导出图版式，与桌面/导出图口径同源）：
  * 按板块分卡，每卡五列固定对齐（品名/今日/昨日/涨跌/趋势图），
  * 库存板块换「增减/可用天数」；趋势线红涨绿跌 + 淡面积，与同一行涨跌色一致。
- * 桌面端仍走原六列表，这里只在 <640 替换 DataGridScrollArea 的内容。
+ * 桌面端走原六列表，这里只在 <640 用 ReUI DataGrid 承载五列手机视图。
  */
+import { useMemo } from "react"
+import { useTable, type ColumnDef } from "@tanstack/react-table"
+
 import { Badge } from "@/components/reui/badge"
+import {
+  DataGrid,
+  dataGridFeatures,
+  type DataGridFeatures,
+} from "@/components/reui/data-grid/data-grid"
+import { DataGridTable } from "@/components/reui/data-grid/data-grid-table"
 import { Frame, FrameHeader, FrameTitle } from "@/components/reui/frame"
 
 import {
@@ -65,9 +74,6 @@ function TrendLine({ values, tone }: { values: number[]; tone: string }) {
   )
 }
 
-const COLS_QUOTE = "29% 18% 17% 19% 17%"
-const COLS_INV = "34% 17% 16% 16% 17%"
-
 function Section({
   groupKey,
   rows,
@@ -85,143 +91,189 @@ function Section({
   const changeHeader = isInv ? "增减" : isFut ? "涨跌幅" : "涨跌额"
   const lastHeader = isInv ? "可用天数" : "趋势图"
 
-  return (
-    <Frame className="gap-0 overflow-hidden bg-card px-0 py-0">
-      <FrameHeader className="flex-row items-center gap-1.5 px-2.5 pt-2 pb-1">
-        <span aria-hidden="true" className="bg-primary size-1.5 shrink-0 rounded-full" />
-        <FrameTitle className="text-xs font-medium text-foreground">
-          {GROUP_LABEL[groupKey]}
-        </FrameTitle>
-        <span className="text-muted-foreground text-[10px]">
-          {GROUP_UNIT[groupKey]}
-        </span>
-        <span className="flex-1" />
-        {hasPrev ? (
-          <Badge
-            variant={
-              avgPct > 0
-                ? "destructive-light"
-                : avgPct < 0
-                  ? "success-light"
-                  : "secondary"
-            }
-            className="px-1 py-0 text-[10px] font-normal tabular-nums"
+  const columns = useMemo<ColumnDef<DataGridFeatures, QuoteRow>[]>(
+    () => [
+      {
+        id: "name",
+        header: () => "品名",
+        cell: ({ row }) => (
+          <span
+            className={`block truncate text-xs ${
+              row.original.stale ? "text-muted-foreground" : "text-foreground"
+            }`}
           >
-            均 {pctText(avgPct)}
-          </Badge>
-        ) : (
-          <span className="text-muted-foreground text-[10px]">暂无昨日价</span>
-        )}
-      </FrameHeader>
-      <table className="w-full table-fixed border-collapse">
-        <colgroup>
-          {(isInv ? COLS_INV : COLS_QUOTE)
-            .split(" ")
-            .map((width, index) => (
-              <col key={`${width}-${index}`} style={{ width }} />
-            ))}
-        </colgroup>
-        <thead>
-          <tr className="border-y border-border/60 bg-muted/40 text-[10px] text-muted-foreground">
-            {["品名", "今日", "昨日", changeHeader, lastHeader].map((label, index) => (
-              <th
-                key={label}
-                className={`px-1 py-1 font-normal whitespace-nowrap ${
-                  index === 0
-                    ? "text-start ps-2.5"
-                    : index === 4
-                      ? "text-end pe-2"
-                      : "text-end"
-                }`}
-              >
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const rowWhole = row.unit === "吨"
-            const isTransit = /在途|未发/.test(row.name)
-            const changeDir: "up" | "down" | "flat" = isFut
-              ? !row.hasPrev || Math.abs(row.pct) < 0.005
-                ? "flat"
-                : row.pct > 0
-                  ? "up"
-                  : "down"
-              : row.hasPrev
-                ? directionOf(row.delta)
-                : "flat"
-            const changeText = !row.hasPrev || changeDir === "flat"
+            {row.original.name}
+          </span>
+        ),
+        enableSorting: false,
+      },
+      {
+        id: "price",
+        header: () => "今日",
+        cell: ({ row }) => {
+          const rowWhole = row.original.unit === "吨"
+          return (
+            <span
+              className={`block text-end text-[13px] font-semibold tabular-nums ${
+                row.original.stale ? "text-muted-foreground" : "text-foreground"
+              }`}
+            >
+              {amount(row.original.price, rowWhole)}
+            </span>
+          )
+        },
+        enableSorting: false,
+      },
+      {
+        id: "prev",
+        header: () => "昨日",
+        cell: ({ row }) => {
+          const rowWhole = row.original.unit === "吨"
+          return (
+            <span className="text-muted-foreground block text-end text-[11px] tabular-nums">
+              {row.original.hasPrev ? amount(row.original.prev, rowWhole) : "—"}
+            </span>
+          )
+        },
+        enableSorting: false,
+      },
+      {
+        id: "change",
+        header: () => changeHeader,
+        cell: ({ row }) => {
+          const item = row.original
+          const changeDir: "up" | "down" | "flat" = isFut
+            ? !item.hasPrev || Math.abs(item.pct) < 0.005
+              ? "flat"
+              : item.pct > 0
+                ? "up"
+                : "down"
+            : item.hasPrev
+              ? directionOf(item.delta)
+              : "flat"
+          const changeText =
+            !item.hasPrev || changeDir === "flat"
               ? "—"
               : isFut
-                ? `${Math.abs(row.pct).toFixed(2)}%`
-                : amount(Math.abs(row.delta), rowWhole)
-            const badgeVariant =
-              changeDir === "up"
-                ? "destructive-light"
-                : changeDir === "down"
-                  ? "success-light"
-                  : "secondary"
-            const lineTone =
-              changeDir === "up"
-                ? "text-destructive"
-                : changeDir === "down"
-                  ? "text-success"
-                  : "text-muted-foreground/45"
+                ? `${Math.abs(item.pct).toFixed(2)}%`
+                : amount(Math.abs(item.delta), item.unit === "吨")
+          const badgeVariant =
+            changeDir === "up"
+              ? "destructive-light"
+              : changeDir === "down"
+                ? "success-light"
+                : "secondary"
+          return (
+            <Badge
+              variant={badgeVariant}
+              className="min-w-12 justify-center gap-0.5 px-1 py-0.5 text-[10px]"
+            >
+              {changeDir === "up" ? "▲" : changeDir === "down" ? "▼" : null}
+              {changeText}
+            </Badge>
+          )
+        },
+        enableSorting: false,
+      },
+      {
+        id: "last",
+        header: () => lastHeader,
+        cell: ({ row }) => {
+          const item = row.original
+          const isTransit = /在途|未发/.test(item.name)
+          const changeDir: "up" | "down" | "flat" = isFut
+            ? !item.hasPrev || Math.abs(item.pct) < 0.005
+              ? "flat"
+              : item.pct > 0
+                ? "up"
+                : "down"
+            : item.hasPrev
+              ? directionOf(item.delta)
+              : "flat"
+          const lineTone =
+            changeDir === "up"
+              ? "text-destructive"
+              : changeDir === "down"
+                ? "text-success"
+                : "text-muted-foreground/45"
+          if (isInv) {
             const days =
-              isInv && !isTransit && row.dailyUseT !== null && row.dailyUseT > 0
-                ? (row.price / row.dailyUseT).toFixed(1)
+              !isTransit && item.dailyUseT !== null && item.dailyUseT > 0
+                ? (item.price / item.dailyUseT).toFixed(1)
                 : null
-
-            return (
-              <tr key={row.id} className="border-t border-border/60">
-                <td className="px-2.5 py-1.5">
-                  <span
-                    className={`block truncate text-xs ${
-                      row.stale ? "text-muted-foreground" : "text-foreground"
-                    }`}
-                  >
-                    {row.name}
-                  </span>
-                </td>
-                <td
-                  className={`px-1 py-1.5 text-end text-[13px] font-semibold tabular-nums ${
-                    row.stale ? "text-muted-foreground" : "text-foreground"
-                  }`}
-                >
-                  {amount(row.price, rowWhole)}
-                </td>
-                <td className="text-muted-foreground px-1 py-1.5 text-end text-[11px] tabular-nums">
-                  {row.hasPrev ? amount(row.prev, rowWhole) : "—"}
-                </td>
-                <td className="px-1 py-1.5 text-end">
-                  <Badge variant={badgeVariant} className="min-w-12 justify-center gap-0.5 px-1 py-0.5 text-[10px]">
-                    {changeDir === "up" ? "▲" : changeDir === "down" ? "▼" : null}
-                    {changeText}
-                  </Badge>
-                </td>
-                <td className="py-1.5 ps-1 pe-2 text-end">
-                  {isInv ? (
-                    days !== null ? (
-                      <span className="tabular-nums text-success text-[11px] whitespace-nowrap">
-                        {days} 天
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground text-[11px]">—</span>
-                    )
-                  ) : (
-                    <div className="ms-auto h-5 w-12">
-                      <TrendLine values={row.trend} tone={lineTone} />
-                    </div>
-                  )}
-                </td>
-              </tr>
+            return days !== null ? (
+              <span className="tabular-nums text-success text-[11px] whitespace-nowrap">
+                {days} 天
+              </span>
+            ) : (
+              <span className="text-muted-foreground text-[11px]">—</span>
             )
-          })}
-        </tbody>
-      </table>
-    </Frame>
+          }
+          return (
+            <div className="ms-auto h-5 w-12">
+              <TrendLine values={item.trend} tone={lineTone} />
+            </div>
+          )
+        },
+        enableSorting: false,
+      },
+    ],
+    [changeHeader, isFut, isInv, lastHeader]
+  )
+
+  const table = useTable({
+    features: dataGridFeatures,
+    data: rows,
+    columns,
+    getRowId: (row) => row.id,
+  })
+
+  return (
+    <DataGrid
+      table={table}
+      recordCount={rows.length}
+      tableLayout={{
+        dense: true,
+        columnsResizable: false,
+        rowBorder: true,
+        headerBorder: true,
+        headerBackground: true,
+      }}
+    >
+      <Frame
+        data-mobile-quote-grid=""
+        data-mobile-quote-cols={isInv ? "inv" : "quote"}
+        className="gap-0 overflow-hidden bg-card px-0 py-0"
+      >
+        <FrameHeader className="flex-row items-center gap-1.5 px-2.5 pt-2 pb-1">
+          <span aria-hidden="true" className="bg-primary size-1.5 shrink-0 rounded-full" />
+          <FrameTitle className="text-xs font-medium text-foreground">
+            {GROUP_LABEL[groupKey]}
+          </FrameTitle>
+          <span className="text-muted-foreground text-[10px]">
+            {GROUP_UNIT[groupKey]}
+          </span>
+          <span className="flex-1" />
+          {hasPrev ? (
+            <Badge
+              variant={
+                avgPct > 0
+                  ? "destructive-light"
+                  : avgPct < 0
+                    ? "success-light"
+                    : "secondary"
+              }
+              className="px-1 py-0 text-[10px] font-normal tabular-nums"
+            >
+              均 {pctText(avgPct)}
+            </Badge>
+          ) : (
+            <span className="text-muted-foreground text-[10px]">暂无昨日价</span>
+          )}
+        </FrameHeader>
+        <DataGridTable />
+      </Frame>
+    </DataGrid>
   )
 }
 

@@ -1,8 +1,18 @@
 "use client"
 
+import { useMemo } from "react"
+import { useTable, type ColumnDef } from "@tanstack/react-table"
+import { Area, AreaChart, YAxis } from "recharts"
+
+import {
+  DataGrid,
+  dataGridFeatures,
+  type DataGridFeatures,
+} from "@/components/reui/data-grid/data-grid"
+import { DataGridTable } from "@/components/reui/data-grid/data-grid-table"
+
 import { type QuoteGroupSummary, type QuoteRow } from "./quote-data"
 import { buildGroups, directionOf, groupKeyOf, inventoryRunway, quoteDirectionCounts } from "./quote-data"
-import { Area, AreaChart, YAxis } from "recharts"
 
 /**
  * 日报导出的图片版式（390 逻辑宽，导出按 3x 放大成 1170 宽）。
@@ -379,6 +389,219 @@ function Section({
   const changeHeader = isInv ? "增减" : isFut ? "涨跌幅" : "涨跌额"
   const lastHeader = isInv ? "可用天数" : "趋势图"
 
+  const columns = useMemo<ColumnDef<DataGridFeatures, QuoteRow>[]>(
+    () => {
+      // 涨跌格：现货/钢铁看额，期货看百分比，库存看吨数增减
+      // 涨跌幅用 0.005 的阈值、涨跌额用 0.5（两套口径，同老项目）
+      const changeOf = (row: QuoteRow) => {
+        const changeValue = isFut ? row.pct : row.delta
+        const changeDir: "up" | "down" | "flat" = isFut
+          ? Math.abs(row.pct) < 0.005
+            ? "flat"
+            : row.pct > 0
+              ? "up"
+              : "down"
+          : directionOf(row.delta)
+        // 平盘写「—」：写 0 会被当成「涨跌为零的报价」，老项目也是「—」
+        const changeText =
+          changeDir === "flat"
+            ? "—"
+            : isFut
+              ? // 三角已表方向，数值取绝对值（老项目 chgBadge 同写法），
+                // 否则会出现「▼ −0.13%」这种双重负号
+                `${Math.abs(row.pct).toFixed(2)}%`
+              : number(Math.abs(row.delta), row.unit === "吨")
+        return { changeDir, changeText, changeValue }
+      }
+      return [
+      {
+        id: "name",
+        header: () => "品名",
+        cell: ({ row }) => (
+          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            {/* 品名前蓝点：老项目每行都有，用于串行读数 */}
+            <span
+              style={{
+                width: 4,
+                height: 4,
+                borderRadius: 2,
+                background: "#60a5fa",
+                flexShrink: 0,
+              }}
+            />
+            <span
+              style={{
+                fontSize: 12,
+                color: row.original.stale ? C.sub : C.title,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {row.original.name}
+            </span>
+          </div>
+        ),
+        enableSorting: false,
+      },
+      {
+        id: "price",
+        header: () => "今日",
+        cell: ({ row }) => (
+          <span
+            style={{
+              fontSize: 13.5,
+              fontVariantNumeric: "tabular-nums",
+              textAlign: "right",
+              whiteSpace: "nowrap",
+              color: row.original.stale ? C.sub : C.title,
+            }}
+          >
+            {number(row.original.price, row.original.unit === "吨")}
+          </span>
+        ),
+        enableSorting: false,
+      },
+      {
+        id: "prev",
+        header: () => "昨日",
+        cell: ({ row }) => (
+          <span
+            style={{
+              fontSize: 10.5,
+              fontVariantNumeric: "tabular-nums",
+              textAlign: "right",
+              whiteSpace: "nowrap",
+              color: C.sub,
+            }}
+          >
+            {row.original.hasPrev
+              ? number(row.original.prev, row.original.unit === "吨")
+              : "—"}
+          </span>
+        ),
+        enableSorting: false,
+      },
+      {
+        id: "change",
+        header: () => changeHeader,
+        cell: ({ row }) => {
+          const { changeDir, changeText, changeValue } = changeOf(row.original)
+          return row.original.hasPrev ? (
+            <ChangePill
+              dir={changeDir}
+              amount={changeValue}
+              text={changeText}
+            />
+          ) : (
+            <span style={{ fontSize: 9, color: C.muted }}>—</span>
+          )
+        },
+        enableSorting: false,
+      },
+      {
+        id: "last",
+        header: () => lastHeader,
+        cell: ({ row }) => {
+          const r = row.original
+          if (isInv) {
+            if (/在途|未发/.test(r.name)) {
+              return <span style={{ fontSize: 9, color: C.muted }}>—</span>
+            }
+            return (
+              <span style={{ fontSize: 10.5, color: C.accent }}>
+                {r.dailyUseT !== null && r.dailyUseT > 0
+                  ? (r.price / r.dailyUseT).toFixed(1)
+                  : "—"}
+                <span style={{ fontSize: 8, color: C.muted }}> 天</span>
+              </span>
+            )
+          }
+          return (
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Spark values={r.trend} />
+            </span>
+          )
+        },
+        enableSorting: false,
+      },
+      ]
+    },
+    [changeHeader, isFut, isInv, lastHeader]
+  )
+
+  const table = useTable({
+    features: dataGridFeatures,
+    data: own,
+    columns,
+    getRowId: (row) => row.id,
+  })
+
+  const footerRow =
+    isInv && own.length > 0 ? (
+      <tr>
+        <td style={{ padding: "6px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <span
+              style={{
+                width: 4,
+                height: 4,
+                borderRadius: 2,
+                background: C.sub,
+                flexShrink: 0,
+              }}
+            />
+            <span style={{ fontSize: 12, color: C.title }}>合计</span>
+          </div>
+        </td>
+        <td
+          style={{
+            padding: "5px",
+            fontSize: 13.5,
+            textAlign: "right",
+            fontVariantNumeric: "tabular-nums",
+            color: C.total,
+          }}
+        >
+          {number(invTotal, true)}
+        </td>
+        <td
+          style={{
+            padding: "5px",
+            fontSize: 10.5,
+            textAlign: "right",
+            fontVariantNumeric: "tabular-nums",
+            color: C.sub,
+          }}
+        >
+          {hasPrev ? number(invPrev, true) : "—"}
+        </td>
+        <td style={{ padding: "6px", textAlign: "right" }}>
+          {hasPrev ? (
+            <ChangePill
+              dir={directionOf(invTotal - invPrev)}
+              amount={invTotal - invPrev}
+              text={number(Math.abs(invTotal - invPrev), true)}
+            />
+          ) : (
+            <span style={{ fontSize: 9, color: C.muted }}>—</span>
+          )}
+        </td>
+        <td style={{ padding: "6px", textAlign: "center" }}>
+          <span style={{ fontSize: 10.5, color: C.down }}>
+            {invRunway.days !== null ? invRunway.days.toFixed(1) : "—"}
+            <span style={{ fontSize: 8, color: C.muted }}> 天</span>
+          </span>
+        </td>
+      </tr>
+    ) : undefined
+
   return (
     <section
       style={{
@@ -438,237 +661,23 @@ function Section({
           本期无数据
         </div>
       ) : (
-        <table
-          style={{
-            width: "100%",
-            borderCollapse: "collapse",
-            tableLayout: "fixed",
+        <DataGrid
+          table={table}
+          recordCount={own.length}
+          tableLayout={{
+            width: "fixed",
+            dense: true,
+            columnsResizable: false,
+            rowBorder: false,
+            headerBorder: false,
+            headerBackground: false,
+            footerBackground: false,
           }}
         >
-          <colgroup>
-            {/* 30/17/16/19/18：老项目 32/16/16/18/18，品名让 2% 给涨跌 pill */}
-            <col style={{ width: "30%" }} />
-            <col style={{ width: "17%" }} />
-            <col style={{ width: "16%" }} />
-            <col style={{ width: "19%" }} />
-            <col style={{ width: "18%" }} />
-          </colgroup>
-          <thead>
-            <tr>
-              {["品名", "今日", "昨日", changeHeader, lastHeader].map(
-                (label, index) => (
-                  <th
-                    key={label}
-                    style={{
-                      padding: "3px 5px 5px",
-                      fontSize: 9,
-                      letterSpacing: 0.3,
-                      color: C.muted,
-                      textAlign:
-                        index === 0 ? "left" : index === 4 ? "center" : "right",
-                      borderBottom: `1px solid ${C.innerLine}`,
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {label}
-                  </th>
-                )
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {own.map((row) => {
-              const whole = row.unit === "吨"
-              const isTransit = /在途|未发/.test(row.name)
-              // 涨跌格：现货/钢铁看额，期货看百分比，库存看吨数增减
-              const changeValue = isFut ? row.pct : row.delta
-              // 涨跌幅用 0.005 的阈值、涨跌额用 0.5（两套口径，同老项目）
-              const changeDir: "up" | "down" | "flat" = isFut
-                ? Math.abs(row.pct) < 0.005
-                  ? "flat"
-                  : row.pct > 0
-                    ? "up"
-                    : "down"
-                : directionOf(row.delta)
-              // 平盘写「—」：写 0 会被当成「涨跌为零的报价」，老项目也是「—」
-              const changeText =
-                changeDir === "flat"
-                  ? "—"
-                  : isFut
-                    ? // 三角已表方向，数值取绝对值（老项目 chgBadge 同写法），
-                      // 否则会出现「▼ −0.13%」这种双重负号
-                      `${Math.abs(row.pct).toFixed(2)}%`
-                    : number(Math.abs(row.delta), whole)
-              return (
-                <tr key={row.name}>
-                  <td
-                    style={{
-                      padding: "6px",
-                      borderBottom: `1px solid ${C.innerLine}`,
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                      {/* 品名前蓝点：老项目每行都有，用于串行读数 */}
-                      <span
-                        style={{
-                          width: 4,
-                          height: 4,
-                          borderRadius: 2,
-                          background: "#60a5fa",
-                          flexShrink: 0,
-                        }}
-                      />
-                      <span
-                        style={{
-                          fontSize: 12,
-                          color: row.stale ? C.sub : C.title,
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
-                      >
-                        {row.name}
-                      </span>
-                    </div>
-                  </td>
-                  <td
-                    style={{
-                      padding: "5px",
-                      fontSize: 13.5,
-                      fontVariantNumeric: "tabular-nums",
-                      textAlign: "right",
-                      borderBottom: `1px solid ${C.innerLine}`,
-                      whiteSpace: "nowrap",
-                      color: row.stale ? C.sub : C.title,
-                    }}
-                  >
-                    {number(row.price, whole)}
-                  </td>
-                  <td
-                    style={{
-                      padding: "5px",
-                      fontSize: 10.5,
-                      fontVariantNumeric: "tabular-nums",
-                      textAlign: "right",
-                      borderBottom: `1px solid ${C.innerLine}`,
-                      whiteSpace: "nowrap",
-                      color: C.sub,
-                    }}
-                  >
-                    {row.hasPrev ? number(row.prev, whole) : "—"}
-                  </td>
-                  <td
-                    style={{
-                      padding: "6px",
-                      textAlign: "right",
-                      borderBottom: `1px solid ${C.innerLine}`,
-                    }}
-                  >
-                    {row.hasPrev ? (
-                      <ChangePill
-                        dir={changeDir}
-                        amount={changeValue}
-                        text={changeText}
-                      />
-                    ) : (
-                      <span style={{ fontSize: 9, color: C.muted }}>—</span>
-                    )}
-                  </td>
-                  <td
-                    style={{
-                      padding: "6px",
-                      borderBottom: `1px solid ${C.innerLine}`,
-                      textAlign: "center",
-                    }}
-                  >
-                    {isInv ? (
-                      isTransit ? (
-                        <span style={{ fontSize: 9, color: C.muted }}>—</span>
-                      ) : (
-                        <span style={{ fontSize: 10.5, color: C.accent }}>
-                          {row.dailyUseT !== null && row.dailyUseT > 0
-                            ? (row.price / row.dailyUseT).toFixed(1)
-                            : "—"}
-                          <span style={{ fontSize: 8, color: C.muted }}> 天</span>
-                        </span>
-                      )
-                    ) : (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Spark values={row.trend} />
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-          {/* 库存合计行：报价板块加总没有意义，所以只在库存出现（同老项目） */}
-          {isInv && own.length > 0 ? (
-            <tfoot>
-              <tr>
-                <td style={{ padding: "6px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                    <span
-                      style={{
-                        width: 4,
-                        height: 4,
-                        borderRadius: 2,
-                        background: C.sub,
-                        flexShrink: 0,
-                      }}
-                    />
-                    <span style={{ fontSize: 12, color: C.title }}>合计</span>
-                  </div>
-                </td>
-                <td
-                  style={{
-                    padding: "5px",
-                    fontSize: 13.5,
-                    textAlign: "right",
-                    fontVariantNumeric: "tabular-nums",
-                    color: C.total,
-                  }}
-                >
-                  {number(invTotal, true)}
-                </td>
-                <td
-                  style={{
-                    padding: "5px",
-                    fontSize: 10.5,
-                    textAlign: "right",
-                    fontVariantNumeric: "tabular-nums",
-                    color: C.sub,
-                  }}
-                >
-                  {hasPrev ? number(invPrev, true) : "—"}
-                </td>
-                <td style={{ padding: "6px", textAlign: "right" }}>
-                  {hasPrev ? (
-                    <ChangePill
-                      dir={directionOf(invTotal - invPrev)}
-                      amount={invTotal - invPrev}
-                      text={number(Math.abs(invTotal - invPrev), true)}
-                    />
-                  ) : (
-                    <span style={{ fontSize: 9, color: C.muted }}>—</span>
-                  )}
-                </td>
-                <td style={{ padding: "6px", textAlign: "center" }}>
-                  <span style={{ fontSize: 10.5, color: C.down }}>
-                    {invRunway.days !== null ? invRunway.days.toFixed(1) : "—"}
-                    <span style={{ fontSize: 8, color: C.muted }}> 天</span>
-                  </span>
-                </td>
-              </tr>
-            </tfoot>
-          ) : null}
-        </table>
+          <div data-quote-image-grid="" style={{ width: "100%" }}>
+            <DataGridTable footerContent={footerRow} />
+          </div>
+        </DataGrid>
       )}
     </section>
   )
