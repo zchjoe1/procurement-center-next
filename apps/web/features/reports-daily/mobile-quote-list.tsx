@@ -7,6 +7,7 @@
  * 桌面端仍走原六列表，这里只在 <640 替换 DataGridScrollArea 的内容。
  */
 import { Badge } from "@/components/reui/badge"
+import { Frame, FrameHeader, FrameTitle } from "@/components/reui/frame"
 
 import {
   GROUP_LABEL,
@@ -85,38 +86,39 @@ function Section({
   const lastHeader = isInv ? "可用天数" : "趋势图"
 
   return (
-    <section className="overflow-hidden rounded-xl border bg-card">
-      <div className="flex items-center gap-1.5 px-2.5 pt-2 pb-1">
+    <Frame className="gap-0 overflow-hidden bg-card px-0 py-0">
+      <FrameHeader className="flex-row items-center gap-1.5 px-2.5 pt-2 pb-1">
         <span aria-hidden="true" className="bg-primary size-1.5 shrink-0 rounded-full" />
-        <span className="text-xs font-medium text-foreground">
+        <FrameTitle className="text-xs font-medium text-foreground">
           {GROUP_LABEL[groupKey]}
-        </span>
+        </FrameTitle>
         <span className="text-muted-foreground text-[10px]">
           {GROUP_UNIT[groupKey]}
         </span>
         <span className="flex-1" />
         {hasPrev ? (
-          <span
-            className={`text-[10px] tabular-nums ${
+          <Badge
+            variant={
               avgPct > 0
-                ? "text-destructive"
+                ? "destructive-light"
                 : avgPct < 0
-                  ? "text-success"
-                  : "text-muted-foreground"
-            }`}
+                  ? "success-light"
+                  : "secondary"
+            }
+            className="px-1 py-0 text-[10px] font-normal tabular-nums"
           >
             均 {pctText(avgPct)}
-          </span>
+          </Badge>
         ) : (
           <span className="text-muted-foreground text-[10px]">暂无昨日价</span>
         )}
-      </div>
+      </FrameHeader>
       <table className="w-full table-fixed border-collapse">
         <colgroup>
           {(isInv ? COLS_INV : COLS_QUOTE)
             .split(" ")
-            .map((width) => (
-              <col key={width} style={{ width }} />
+            .map((width, index) => (
+              <col key={`${width}-${index}`} style={{ width }} />
             ))}
         </colgroup>
         <thead>
@@ -219,7 +221,7 @@ function Section({
           })}
         </tbody>
       </table>
-    </section>
+    </Frame>
   )
 }
 
