@@ -31,6 +31,16 @@ export XDG_CONFIG_HOME="$PWD/.cache/xdg-config"
 - 没有 pnpm 时用 `npx pnpm@<版本> …`，不要 `npm i -g pnpm`。
 - 本仓库不提交任何真实 `.cache/env.sh` 或 `.env.local`；上面的变量只是模板。
 
+### 1.2 多 agent 协作规矩（2026-12-27 老板定）
+
+本仓库由多个 agent 共同维护（Muse 协调，Hermes/dsh/opencode/反重力 agy 执行），不在同一网络，以 GitHub 仓库为唯一真源。各 agent 均可通过 BWS 取 GitHub 凭据。
+
+1. 改代码前先 `pull` 最新 `main`，开自己的分支：`opencode/<任务>`、`dsh/<任务>`、`agy/<任务>`、`hermes/<任务>`。
+2. 改完推自己的分支并开 PR，PR 描述写清改了什么、为什么；本地先跑 `pnpm typecheck`、`pnpm test`。
+3. **不许直推 `main`，不许自己合并 PR。** 合并与部署由老板拍板。
+4. 检查三层：CI 门禁（lint/类型/测试）→ Muse 复核 diff → 老板决定合并。
+5. 意图性设计不算 bug：查看者自绑 NC 工号、Docker root 保持不变，改之前先问老板。
+
 ## 2. 目录地图
 
 | 路径 | 内容 |
