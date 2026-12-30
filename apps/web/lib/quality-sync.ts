@@ -46,6 +46,18 @@ const TESTING_DETAIL_MAX_AGE_MS = 30 * 60 * 1000
  *    游标分页从源头压低峰值，不靠 MALLOC_ARENA_MAX 兜底。
  */
 const SCAN_PAGE = 500
+/**
+ * 在检队列只取这三种内部状态；LIMS 的 /lims/intest 默认还回传「已批准」行，
+ * 显式过滤让已批准批从在检列表离开，由 landLeaving 按 /lims/batch 的 statusid 落地。
+ * 注意与 fetchTestingDetail 的四态参数不同：那边要取已批准批的明细，这边不要。
+ */
+const INTEST_ACTIVE_STATUS = "待评审,检测中,检测完"
+/**
+ * 离队落地行的来源标记。stale 对账只扫 src="lims"（/lims/list 回传的行），
+ * 而 LIMS 已批准批不会出现在 /lims/list 里，若共用 "lims" 下一轮就会被误标 stale。
+ * 日后 /lims/list 回传同批时，按唯一键 upsert 会改写回 "lims" 重新纳入对账。
+ */
+const LIMS_APPROVED_SRC = "lims-approved"
 
 function clean(value: unknown): string {
   const raw = String(value ?? "")
@@ -250,7 +262,7 @@ async function landLeaving(
           verdict: labVerdict,
           failItems,
           labVerdict,
-          src: "lims",
+          src: LIMS_APPROVED_SRC,
           limsSyncedAt: now,
           customer: "品管中心",
           limsRowid: "",
@@ -377,7 +389,8 @@ export async function syncQuality(): Promise<QualitySyncResult> {
       )
     }
 
-    // 对账：只对「当月」做 stale 判定，上月只增量 upsert。
+    // 对账：只对「当月」src="lims" 做 stale 判定，上月只增量 upsert。
+    // src="lims-approved" 是离队落地行（/lims/list 不回传），不参与 stale，见 LIMS_APPROVED_SRC。
     // 游标分页：每批 SCAN_PAGE 行，批完即弃引用，峰值不随总量增长。
     let windowCursor = 0
     for (;;) {
@@ -417,15 +430,20 @@ export async function syncQuality(): Promise<QualitySyncResult> {
       const intest = await qualityBridgeGet<{
         rows?: unknown[][]
         zh_columns?: string[]
-      }>("/lims/intest?customer=" + encodeURIComponent("品管中心"), 30000)
+      }>(
+        "/lims/intest?customer=" + encodeURIComponent("品管中心") +
+          "&status=" + encodeURIComponent(INTEST_ACTIVE_STATUS),
+        30000
+      )
       const zh = intest.zh_columns ?? []
       const entAt = zh.indexOf("委托编号")
       const statusAt = zh.findIndex(
         (name) => name === "状态" || name === "检测状态" || name === "statusid"
       )
       const keep: string[] = []
-      // LIMS 的 /lims/intest 默认含「已批准」行：它属于已判定，不当在检写，
-      // 也不进 keep，交给下面的 landLeaving 落地为已判定快照。
+      // 请求已显式过滤掉「已批准」；这里再按 zh_columns 状态列兜底，
+      // 防止桥忽略 status 参数时把已批准行写进在检快照，也不进 keep，
+      // 交给下面的 landLeaving 落地为已判定快照。
       const approved: string[] = []
       // ⚠️ 不能一次性 Promise.all 全部 upsert：每批并发会按 CPU 核数铺满 glibc
       // malloc arena（24 核默认上限 192 个），Prisma 引擎 native 侧分配后不 trim，
