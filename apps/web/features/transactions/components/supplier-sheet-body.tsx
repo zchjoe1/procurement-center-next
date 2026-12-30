@@ -81,9 +81,10 @@ import { SupplierDocUploadDialog } from "./supplier-doc-upload-dialog"
  * 供应商抽屉正文：四个页签（基本信息 / 资质 / 考察 / 建档），
  * 每页内容装进盯盘材料同款 Frame 卡片。
  *
- * 数据全部来自真库：supplier（基本信息与建档）、supplier_doc（资质，只含未被替代
- * 的 cert，与资质页同口径）、supplier_visit（考察）、purchase_invoice（今年供货
- * 金额，按会计期间汇总，价税合计）。空值写「未填写」，不写 None。
+ * 数据全部来自真库：supplier（基本信息与建档）、supplier_doc（资质页签内按
+ * docKind 分「资质证件 cert」与「过程资料 survey」两卡展示；统计、预警、合格率
+ * 仍只算 cert，与资质页同口径）、supplier_visit（考察）、purchase_invoice（今年
+ * 供货金额，按会计期间汇总，价税合计）。空值写「未填写」，不写 None。
  */
 
 const TABS = [
@@ -422,6 +423,7 @@ export function SupplierSheetBody({
   }
 
   const certs = supplier.certs ?? []
+  const surveys = supplier.surveys ?? []
   const visits = supplier.visits ?? []
   const expiredCount = certs.filter((cert) => cert.expired).length
   const dueSoonCount = certs.filter((cert) => cert.expiring && !cert.expired).length
@@ -905,7 +907,7 @@ export function SupplierSheetBody({
                       onClick={() => setUploadOpen(true)}
                     >
                       <Plus className="size-3.5" aria-hidden="true" />
-                      上传证件
+                      上传资料
                     </Button>
                   ) : null}
                 </FrameHeader>
@@ -998,7 +1000,7 @@ export function SupplierSheetBody({
                   >
                     <AlertDialogContent size="sm">
                       <AlertDialogHeader>
-                        <AlertDialogTitle>删除这张证件？</AlertDialogTitle>
+                        <AlertDialogTitle>删除这份资料？</AlertDialogTitle>
                         <AlertDialogDescription>
                           将删除{" "}
                           <span className="text-foreground font-medium">
@@ -1021,6 +1023,83 @@ export function SupplierSheetBody({
                   </AlertDialog>
                 </FramePanel>
               </Frame>
+
+              {surveys.length > 0 ? (
+                <Frame dense spacing="sm" className="min-w-0">
+                  <FrameHeader className="flex-row flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <IconTile size="sm" aria-hidden="true">
+                        <ClipboardCheck />
+                      </IconTile>
+                      <div className="flex min-w-0 flex-col gap-(--frame-panel-header-gap)">
+                        <FrameTitle>过程资料</FrameTitle>
+                        <FrameDescription className="text-xs">
+                          共 {surveys.length} 份 · 调查表 / 考察报告等，不参与证书统计
+                        </FrameDescription>
+                      </div>
+                    </div>
+                  </FrameHeader>
+                  <FramePanel>
+                    <ul className="flex flex-col divide-y">
+                      {surveys.map((doc) => (
+                        <li
+                          key={doc.id}
+                          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-2.5 first:pt-0 last:pb-0 sm:flex sm:flex-wrap sm:gap-y-1"
+                        >
+                          <span className="col-start-1 row-start-1 min-w-0 text-sm break-words sm:flex-1">
+                            {doc.name}
+                          </span>
+                          <span className="text-muted-foreground col-start-1 row-start-2 text-xs">
+                            {doc.type ? `${doc.type} · ` : ""}
+                            {doc.filename ? "原件已归档" : "仅登记"}
+                          </span>
+                          <div className="col-start-2 row-start-1 justify-self-end sm:contents">
+                            <Badge variant="secondary">过程资料</Badge>
+                          </div>
+                          <div className="col-start-2 row-start-2 flex shrink-0 items-center justify-self-end gap-1.5 sm:contents">
+                            {doc.filename ? (
+                              <>
+                                <a
+                                  href={`/api/suppliers/${supplier.id}/docs/${doc.id}/file`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center border transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                                  aria-label={`查看 ${doc.name} 原件`}
+                                  title="查看原件"
+                                >
+                                  <FileText className="size-3.5" aria-hidden="true" />
+                                </a>
+                                <a
+                                  href={`/api/suppliers/${supplier.id}/docs/${doc.id}/file?download=1`}
+                                  className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center border transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                                  aria-label={`下载 ${doc.name}`}
+                                  title="下载原件"
+                                >
+                                  <Download className="size-3.5" aria-hidden="true" />
+                                </a>
+                              </>
+                            ) : null}
+                            {canEditSupplier ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="text-muted-foreground hover:text-destructive border-border size-7 border"
+                                aria-label={`删除 ${doc.name}`}
+                                onClick={() =>
+                                  setPendingDelete({ id: doc.id, label: doc.name })
+                                }
+                              >
+                                <Trash2 className="size-3.5" aria-hidden="true" />
+                              </Button>
+                            ) : null}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </FramePanel>
+                </Frame>
+              ) : null}
             </TabsContent>
 
             <TabsContent value="visits">

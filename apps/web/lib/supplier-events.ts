@@ -77,6 +77,12 @@ export function supplierToEvent(row: SupplierRecord, details?: SupplierDetails):
         expiring: cert.expiring,
         filename: cert.filename,
       })),
+      surveys: (details?.surveys ?? []).map((doc) => ({
+        id: doc.id,
+        type: doc.type,
+        name: doc.name,
+        filename: doc.filename,
+      })),
       visits: (details?.visits ?? []).map((visit) => ({
         id: visit.id,
         visitDate: visit.visitDate,
@@ -94,8 +100,8 @@ export function suppliersToEvents(
 }
 
 /**
- * 首屏瘦身（性能审计 A2）：去掉仅抽屉详情才用的四块重字段
- * （年度分材料金额 / 近 5 年合计 / 资质明细 / 考察明细），
+ * 首屏瘦身（性能审计 A2）：去掉仅抽屉详情才用的五块重字段
+ * （年度分材料金额 / 近 5 年合计 / 资质明细 / 过程资料明细 / 考察明细），
  * 列表、筛选、排序、导出所需字段（含 yearMaterials、summary、certCount 等）保留。
  * 抽屉打开时由 GET /api/suppliers/[id] 按需补回同一口径的完整数据。
  */
@@ -106,6 +112,7 @@ export function slimSupplierEvents(events: AuditEvent[]): AuditEvent[] {
     delete supplier.yearMaterialAmounts
     delete supplier.yearTotals
     delete supplier.certs
+    delete supplier.surveys
     delete supplier.visits
     return { ...event, supplier }
   })

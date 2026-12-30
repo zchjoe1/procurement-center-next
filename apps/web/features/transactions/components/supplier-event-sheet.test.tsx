@@ -123,3 +123,55 @@ describe("SupplierEventSheet 删除回调", () => {
     expect(refresh).not.toHaveBeenCalled()
   })
 })
+
+describe("SupplierSheetBody 资质页签", () => {
+  it("证书与过程资料分卡展示，仅保留一个「上传资料」入口", () => {
+    const detailEvent = {
+      ...event,
+      supplier: {
+        ...event.supplier,
+        certCount: 2,
+        certs: [
+          {
+            id: 47,
+            type: "营业执照",
+            name: "营业执照",
+            certNo: "",
+            expiryDate: "2029-09-30",
+            expired: false,
+            expiring: false,
+            filename: "suppliers/成渝钒钛/营业执照.pdf",
+          },
+        ],
+        surveys: [
+          {
+            id: 49,
+            type: "供方质保能力调查评价表",
+            name: "供方质保能力调查表（生产企业）.pdf",
+            filename: "suppliers/成渝钒钛/供方质保能力调查表（生产企业）.pdf",
+          },
+        ],
+      },
+    } as unknown as AuditEvent
+    render(<SupplierEventSheet {...makeProps({ event: detailEvent, events: [detailEvent] })} />)
+    fireEvent.click(screen.getByRole("tab", { name: /资质/ }))
+
+    expect(screen.getAllByRole("button", { name: "上传资料" })).toHaveLength(1)
+    expect(screen.queryByRole("button", { name: "上传证件" })).toBeNull()
+    expect(screen.getByText("资质证件")).toBeTruthy()
+    expect(screen.getAllByText("过程资料").length).toBeGreaterThan(0)
+    expect(screen.getByText("供方质保能力调查评价表 · 原件已归档")).toBeTruthy()
+    expect(screen.getByText("供方质保能力调查表（生产企业）.pdf")).toBeTruthy()
+    expect(
+      screen.getByRole("link", { name: "查看 供方质保能力调查表（生产企业）.pdf 原件" })
+    ).toHaveAttribute("href", "/api/suppliers/64/docs/49/file")
+  })
+
+  it("无过程资料时不显示过程资料卡", () => {
+    render(<SupplierEventSheet {...makeProps()} />)
+    fireEvent.click(screen.getByRole("tab", { name: /资质/ }))
+
+    expect(screen.getByRole("button", { name: "上传资料" })).toBeTruthy()
+    expect(screen.queryByText("过程资料")).toBeNull()
+  })
+})

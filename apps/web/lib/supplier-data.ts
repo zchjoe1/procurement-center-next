@@ -34,6 +34,15 @@ export interface SupplierCertItem {
   filename: string
 }
 
+/** 过程资料（调查表 / 考察报告 / 自查报告等，无有效期概念，保留原件标题）。 */
+export interface SupplierSurveyItem {
+  id: number
+  type: string
+  name: string
+  /** 原件相对路径（suppliers/…）；空串表示没有原件 */
+  filename: string
+}
+
 export interface SupplierVisitItem {
   id: number
   visitDate: string
@@ -72,6 +81,8 @@ export interface SupplierRecord {
 
 export interface SupplierDetails {
   certs: SupplierCertItem[]
+  /** 过程资料明细；与 certs 分开，保证资质数/到期统计口径不变 */
+  surveys?: SupplierSurveyItem[]
   visits: SupplierVisitItem[]
 }
 
@@ -613,7 +624,7 @@ export async function getSupplierDetailById(
   if (!s) return null
 
   const supplyYear = new Date().getFullYear()
-  const [docs, visits, supply] = await Promise.all([
+  const [docs, surveyDocs, visits, supply] = await Promise.all([
     prisma.supplierDoc.findMany({
       where: { supplierId: id, supersededAt: "", docKind: "cert" },
       orderBy: [{ expiryDate: "asc" }, { id: "asc" }],
@@ -624,6 +635,17 @@ export async function getSupplierDetailById(
         name: true,
         note: true,
         expiryDate: true,
+        filename: true,
+      },
+    }),
+    // 过程资料（调查表/考察报告等）无有效期，按最新上传在前；不计入资质数与到期预警。
+    prisma.supplierDoc.findMany({
+      where: { supplierId: id, supersededAt: "", docKind: "survey" },
+      orderBy: [{ id: "desc" }],
+      select: {
+        id: true,
+        type: true,
+        name: true,
         filename: true,
       },
     }),
@@ -657,6 +679,13 @@ export async function getSupplierDetailById(
     }
   })
 
+  const surveys: SupplierSurveyItem[] = surveyDocs.map((doc) => ({
+    id: doc.id,
+    type: doc.type ?? "",
+    name: doc.name || doc.type || "过程资料",
+    filename: (doc.filename ?? "").trim(),
+  }))
+
   const visitItems: SupplierVisitItem[] = visits.map((visit) => ({
     id: visit.id,
     visitDate: visit.visitDate ?? "",
@@ -686,5 +715,5 @@ export async function getSupplierDetailById(
     yearTotals: supply.totals,
   }
 
-  return { row, details: { certs, visits: visitItems } }
+  return { row, details: { certs, surveys, visits: visitItems } }
 }

@@ -366,13 +366,17 @@ function SupplierDocUploadBody({
         | null
       if (!saved.ok || !data?.ok) throw new Error(data?.error || "上传失败")
       const replacedCount = data.replaced?.length ?? 0
+      const kindLabel = fields.docKind === "survey" ? "过程资料" : "资质证件"
       toast.success(
         (supplierId
-          ? "资质证件已上传"
+          ? `${kindLabel}已上传`
           : bySimilarity
-            ? `已按相似名称关联到「${targetName}」并上传`
-            : `已关联「${targetName}」并上传`) +
-          (replacedCount ? `，已替换并删除 ${replacedCount} 条旧证` : "")
+            ? `已按相似名称关联到「${targetName}」并上传${kindLabel}`
+            : `已关联「${targetName}」并上传${kindLabel}`) +
+          (replacedCount ? `，已替换并删除 ${replacedCount} 条旧证` : "") +
+          (fields.docKind === "survey"
+            ? "，可在供应商档案抽屉「资质」页签查看"
+            : "")
       )
       onUploaded?.()
       onClose()
@@ -397,11 +401,11 @@ function SupplierDocUploadBody({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>上传资质证件</DialogTitle>
+        <DialogTitle>上传资质资料</DialogTitle>
         <DialogDescription>
           {supplierId
-            ? `上传后自动读取字段并归到「${supplierName ?? ""}」，同类型旧证将被替换并删除。`
-            : "上传后自动识别供应商名称并关联，无需手动选择；同类型旧证将被替换并删除。"}
+            ? `上传后自动读取字段并归到「${supplierName ?? ""}」；证照类替换同类型旧证，调查表等过程资料按原件标题保留。`
+            : "上传后自动识别供应商名称并关联，无需手动选择；证照类替换同类型旧证，调查表等过程资料按原件标题保留。"}
         </DialogDescription>
       </DialogHeader>
 

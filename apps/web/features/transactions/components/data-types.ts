@@ -181,6 +181,13 @@ export type AuditEvent = {
       expiring: boolean
       filename: string
     }[]
+    /** 过程资料（调查表/考察报告等）明细，与 certs 分开；打开抽屉时按需取 */
+    surveys?: {
+      id: number
+      type: string
+      name: string
+      filename: string
+    }[]
     /** 考察记录；首屏摘要不传，打开抽屉时按需取 */
     visits?: {
       id: number
