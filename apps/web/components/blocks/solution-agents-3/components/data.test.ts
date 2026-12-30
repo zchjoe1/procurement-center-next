@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { QualityDetail } from "@/lib/quality-data"
 
-import { summarizeMatrix } from "./data"
+import { summarizeMatrix, verdictBadge } from "./data"
 
 const pendingDetail: QualityDetail = {
   entrustNo: "A63472",
@@ -53,5 +53,18 @@ describe("检测明细汇总", () => {
     expect(summary.measured).toBe(1)
     expect(summary.passCells).toBe(0)
     expect(summary.undecidedCells).toBe(1)
+  })
+})
+
+describe("verdictBadge", () => {
+  it("LIMS 已批准不被兜底成检测中", () => {
+    expect(verdictBadge("已批准")).toEqual({
+      label: "已批准",
+      variant: "success-light",
+    })
+    expect(verdictBadge("检测中")).toEqual({
+      label: "检测中",
+      variant: "info-light",
+    })
   })
 })
