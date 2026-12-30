@@ -265,6 +265,58 @@ describe("syncQuality 在检队列写入", () => {
       .toEqual([])
   })
 
+  it("在检段请求显式排除已批准状态，让已批准批进入离队落地", async () => {
+    mocks.bridgeGet.mockImplementation(async (url: string) => {
+      if (url.includes("/lims/list")) return { rows: [] }
+      if (url.includes("/lims/intest")) return { rows: [], zh_columns: ZH }
+      if (url.includes("/lims/batch")) return []
+      return {}
+    })
+
+    const result = await syncQuality()
+    expect(result.ok).toBe(true)
+    const intestines = mocks.bridgeGet.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes("/lims/intest") && !url.includes("&batch="))
+    expect(intestines).toHaveLength(1)
+    expect(new URL(intestines[0], "http://bridge").searchParams.get("status"))
+      .toBe("待评审,检测中,检测完")
+  })
+
+  it("离队落地行标记独立来源，不参与当月 stale 对账", async () => {
+    const COLS = [
+      "rowid", "batchno", "statusid", "samplemainname", "c4", "factory",
+      "c6", "samplestyle", "songdate", "pzdate", "pddate", "presult",
+    ]
+    mocks.bridgeGet.mockImplementation(async (url: string) => {
+      if (url.includes("/lims/list")) return { rows: [] }
+      if (url.includes("/lims/intest")) return { rows: [], zh_columns: ZH }
+      if (url.includes("/lims/batch?batch=OLD2")) {
+        return {
+          columns: COLS,
+          rows: [["R2", "OLD2", "已批准", "样品2", "", "产地", "", "规格", "", "", "2026-12-30", "合格"]],
+          detail: { samples: [{ id: "OLD2-1" }], items: [] },
+        }
+      }
+      if (url.includes("/lims/batch")) return []
+      return {}
+    })
+    mocks.findManyTesting.mockImplementation(async (args: { where?: { entrustNo?: { gt?: string } } }) => {
+      if (!args.where?.entrustNo?.gt) return [{ entrustNo: "OLD2" }]
+      return []
+    })
+
+    const result = await syncQuality()
+    expect(result.ok).toBe(true)
+    expect(mocks.upsertTest).toHaveBeenCalledTimes(1)
+    const landed = mocks.upsertTest.mock.calls[0][0] as {
+      create: { entrustNo: string; src: string }
+    }
+    // stale 对账只扫 src: "lims"；离队落地行必须另标来源，否则下一轮被 /lims/list 缺失误杀
+    expect(landed.create.src).not.toBe("lims")
+    expect(landed.create.src).toBe("lims-approved")
+  })
+
   it("已批准批落地失败时留在在检快照，下轮重试不丢", async () => {
     const ZH = ["委托编号", "样品名称", "状态"]
     mocks.bridgeGet.mockImplementation(async (url: string) => {
