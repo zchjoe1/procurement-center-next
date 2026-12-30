@@ -209,20 +209,28 @@ async function landLeaving(
       // 判定「有没有查到」看 rows 长度，桥没有 found 字段。
       const payload = await qualityBridgeGet<{
         total?: number
+        columns?: string[]
         rows?: unknown[][]
         detail?: Detail
       }>(`/lims/batch?batch=${encodeURIComponent(entrust)}&detail=true`, 30000)
       const row = payload?.rows?.[0] ?? []
+      // 按桥给的列名取值，兼容历史下标；列序变化不会把状态/日期/判定读错列。
+      const cols = payload?.columns ?? []
+      const pick = (name: string, fallback: number) => {
+        const at = cols.indexOf(name)
+        return String(row[at >= 0 ? at : fallback] ?? "").trim()
+      }
+      const status = pick("statusid", 2)
       // 查不到（已不在已判定页）或状态还不是已批准：留在 pending 里保快照，
       // 下轮再试 —— 下面按 retain 清理时不能把快照删掉。
-      if (!row.length || String(row[2] ?? "").trim() !== "已批准") {
+      if (!row.length || status !== "已批准") {
         pending.add(entrust)
         continue
       }
-      const date = String(row[10] ?? "").trim()
+      const date = pick("pddate", 10)
       const month = date.slice(0, 7) || currentMonth()
       const root = batchKey(entrust)
-      const result = String(row[11] ?? "").trim()
+      const result = pick("presult", 11)
       const labVerdict = verdict(result)
       const failItems = labVerdict === "不合格" ? reasonsOf(payload.detail) : ""
       const sampleNos = (payload.detail?.samples ?? [])
@@ -233,9 +241,9 @@ async function landLeaving(
         const data = {
           month,
           entrustNo: root,
-          origin: String(row[5] ?? "").trim(),
-          sampleName: String(row[3] ?? "").trim(),
-          spec: String(row[7] ?? "").trim(),
+          origin: pick("factory", 5),
+          sampleName: pick("samplemainname", 3),
+          spec: pick("samplestyle", 7),
           testDate: date,
           judgeBy: "",
           sampleNo,
@@ -412,7 +420,13 @@ export async function syncQuality(): Promise<QualitySyncResult> {
       }>("/lims/intest?customer=" + encodeURIComponent("品管中心"), 30000)
       const zh = intest.zh_columns ?? []
       const entAt = zh.indexOf("委托编号")
+      const statusAt = zh.findIndex(
+        (name) => name === "状态" || name === "检测状态" || name === "statusid"
+      )
       const keep: string[] = []
+      // LIMS 的 /lims/intest 默认含「已批准」行：它属于已判定，不当在检写，
+      // 也不进 keep，交给下面的 landLeaving 落地为已判定快照。
+      const approved: string[] = []
       // ⚠️ 不能一次性 Promise.all 全部 upsert：每批并发会按 CPU 核数铺满 glibc
       // malloc arena（24 核默认上限 192 个），Prisma 引擎 native 侧分配后不 trim，
       // RSS 从 ~130MB 冲到 1.7GB 且不回落（生产实测）。按 CHUNK 分批串行，
@@ -422,6 +436,10 @@ export async function syncQuality(): Promise<QualitySyncResult> {
       ;(intest.rows ?? []).forEach((row, seq) => {
         const entrust = entAt >= 0 ? String(row[entAt] ?? "").trim() : ""
         if (!entrust) return
+        if (statusAt >= 0 && String(row[statusAt] ?? "").trim() === "已批准") {
+          approved.push(entrust)
+          return
+        }
         keep.push(entrust)
         writes.push({
           entrust,
@@ -504,9 +522,12 @@ export async function syncQuality(): Promise<QualitySyncResult> {
         testingCursor = page[page.length - 1].entrustNo
       }
       const pending = new Set<string>()
-      await landLeaving(leaving, now, pending)
+      const approvedSet = new Set(approved)
+      await landLeaving(approved, now, pending)
+      await landLeaving(leaving.filter((entrust) => !approvedSet.has(entrust)), now, pending)
       const retain = [...keep, ...pending]
-      if (retain.length) {
+      // 已落地/已批准的批即便 keep 为空也要清掉在检快照；失败的进 pending 受 retain 保护。
+      if (retain.length || leaving.length || approved.length) {
         await prisma.qualityTesting.deleteMany({
           where: { entrustNo: { notIn: retain } },
         })
