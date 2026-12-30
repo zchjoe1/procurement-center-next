@@ -367,7 +367,7 @@ export function SupplierCertView({
   supplierOptions,
 }: {
   data: SupplierCertData;
-  /** 仅 admin 显示上传证件入口（与供应商抽屉同口径）。 */
+  /** 仅 admin 显示上传资料入口（与供应商抽屉同口径）。 */
   canUpload?: boolean;
   supplierOptions?: SupplierOption[];
 }) {
@@ -639,7 +639,7 @@ export function SupplierCertView({
                 onClick={() => setUploadOpen(true)}
               >
                 <Plus className="size-3.5" aria-hidden="true" />
-                上传证件
+                上传资料
               </Button>
             ) : null}
           </FrameHeader>

@@ -238,14 +238,14 @@ describe("供应商资质管理页", () => {
     ];
 
     const { unmount } = render(<SupplierCertView data={data} />);
-    expect(screen.queryByRole("button", { name: "上传证件" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "上传资料" })).toBeNull();
     unmount();
 
     render(<SupplierCertView data={data} canUpload supplierOptions={options} />);
     await user.click(screen.getByRole("button", { name: /只看已过期/ }));
-    await user.click(screen.getByRole("button", { name: "上传证件" }));
+    await user.click(screen.getByRole("button", { name: "上传资料" }));
 
-    expect(screen.getByText("上传资质证件")).toBeInTheDocument();
+    expect(screen.getByText("上传资质资料")).toBeInTheDocument();
     expect(screen.queryByLabelText("供应商")).toBeNull();
     expect(screen.getByText(/自动识别供应商名称并关联/)).toBeInTheDocument();
   })

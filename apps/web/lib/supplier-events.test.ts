@@ -44,6 +44,14 @@ describe("slimSupplierEvents（性能审计 A2）", () => {
           filename: "",
         },
       ],
+      surveys: [
+        {
+          id: 49,
+          type: "供方质保能力调查评价表",
+          name: "供方质保能力调查表（生产企业）.pdf",
+          filename: "suppliers/成渝钒钛/供方质保能力调查表（生产企业）.pdf",
+        },
+      ],
       visits: [{ id: 9, visitDate: "2026-01-01", title: "考察", conclusion: "", rating: 0 }],
     })
     const [slim] = slimSupplierEvents([event])
@@ -51,12 +59,15 @@ describe("slimSupplierEvents（性能审计 A2）", () => {
     expect(slim.supplier?.yearMaterialAmounts).toBeUndefined()
     expect(slim.supplier?.yearTotals).toBeUndefined()
     expect(slim.supplier?.certs).toBeUndefined()
+    expect(slim.supplier?.surveys).toBeUndefined()
     expect(slim.supplier?.visits).toBeUndefined()
     expect(slim.supplier?.yearMaterials).toEqual(["H08GX"])
     expect(slim.supplier?.certCount).toBe(2)
     expect(slim.summary).toBe(event.summary)
     // 原事件不被原地修改
     expect(event.supplier?.certs).toHaveLength(1)
+    expect(event.supplier?.surveys).toHaveLength(1)
+    expect(event.supplier?.surveys?.[0].name).toBe("供方质保能力调查表（生产企业）.pdf")
     expect(event.supplier?.yearTotals).toHaveLength(1)
   })
 

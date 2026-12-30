@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { toast } from "sonner"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
@@ -6,6 +7,10 @@ import {
   matchSupplier,
   matchSupplierByName,
 } from "./supplier-doc-upload-dialog"
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+}))
 
 const originalFetch = globalThis.fetch
 afterEach(() => {
@@ -70,8 +75,9 @@ describe("SupplierDocUploadDialog 标准弹窗", () => {
         supplierOptions={options}
       />
     )
-    expect(screen.getByText("上传资质证件")).toBeTruthy()
+    expect(screen.getByText("上传资质资料")).toBeTruthy()
     expect(screen.getByText(/自动识别供应商名称并关联/)).toBeTruthy()
+    expect(screen.getByText(/调查表等过程资料按原件标题保留/)).toBeTruthy()
     expect(screen.getByRole("button", { name: "选择文件" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "取消" })).toBeTruthy()
     expect(screen.getByText(/拖到此处/)).toBeTruthy()
@@ -204,6 +210,50 @@ describe("SupplierDocUploadDialog 标准弹窗", () => {
       expect(fetchSpy).toHaveBeenCalledTimes(2)
       expect(screen.getByRole("button", { name: "开始上传" })).toBeTruthy()
     })
+  })
+})
+
+describe("SupplierDocUploadDialog 单入口自动归类", () => {
+  it("调查表识别为 survey 时按原件标题写库，并提示去供应商抽屉查看", async () => {
+    vi.mocked(toast.success).mockClear()
+    const fetchSpy = mockUploadFlow({
+      ok: true,
+      status: "done",
+      fields: [
+        {
+          supplier: "锦州宏达新材料有限公司",
+          type: "供方质保能力调查评价表",
+          name: "供方质保能力调查表（生产企业）.pdf",
+          issuedDate: "",
+          expiryDate: "",
+          note: "",
+          docKind: "survey",
+        },
+      ],
+    })
+    globalThis.fetch = fetchSpy as unknown as typeof fetch
+    const onUploaded = vi.fn()
+
+    render(
+      <SupplierDocUploadDialog
+        open
+        onOpenChange={() => {}}
+        supplierId="1"
+        supplierName="锦州宏达新材料有限公司"
+        onUploaded={onUploaded}
+      />
+    )
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [png()] },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "开始上传" }))
+
+    await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1))
+    const body = fetchSpy.mock.calls[2][1]?.body as FormData
+    expect(body.get("docKind")).toBe("survey")
+    expect(body.get("name")).toBe("供方质保能力调查表（生产企业）.pdf")
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("过程资料已上传"))
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("供应商档案抽屉"))
   })
 })
 
