@@ -52,8 +52,9 @@ export function safeDocPath(
 }
 
 /**
- * 证件类型归一：只作为「同供应商同类型自动替换」的匹配键，不改入库原文。
+ * 证件类型归一：只作为「同供应商同类型自动替换」的匹配键，不改 type 入库原文。
  * OCR 提示词要求 type 用简称，但模型偶发返回完整证书标题，这里做别名兜底。
+ * 入库的 name 另由 normalizeCertName 收敛到规范名称。
  */
 const CERT_TYPE_ALIASES: Record<string, string> = {
   iso9001: "ISO9001",
@@ -75,6 +76,42 @@ export function normalizeCertType(raw: string): string {
     .replace(/[\s\-_/（）()]/g, "")
     .toLowerCase()
   return CERT_TYPE_ALIASES[key] ?? key.toUpperCase()
+}
+
+/** 标准类型对应的规范证件名称：列表展示与归档文件名统一口径。 */
+export const CERT_CANONICAL_NAMES: Record<string, string> = {
+  ISO9001: "质量管理体系认证证书",
+  ISO14001: "环境管理体系认证证书",
+  ISO45001: "职业健康安全管理体系认证证书",
+  营业执照: "营业执照",
+  危化品经营许可证: "危化品经营许可证",
+}
+
+/** 从 type / name 中识别标准类型键；非标准类型返回 null。 */
+function canonicalTypeOf(rawType: string, rawName: string): string | null {
+  for (const raw of [rawType, rawName]) {
+    const key = normalizeCertType(raw)
+    if (key in CERT_CANONICAL_NAMES) return key
+  }
+  // OCR 偶发把完整标题写进 type/name（如 CERTIFICATE（ISO 9001:2015 质量管理体系认证证书））。
+  const combined = `${rawType} ${rawName}`.toLowerCase()
+  if (/iso\s*9001|9001|质量管理体系/.test(combined)) return "ISO9001"
+  if (/iso\s*14001|14001|环境管理体系/.test(combined)) return "ISO14001"
+  if (/iso\s*45001|45001|职业健康安全管理体系/.test(combined)) return "ISO45001"
+  if (/营业执照/.test(combined)) return "营业执照"
+  if (/危(险)?化学品?经营许可证/.test(combined)) return "危化品经营许可证"
+  return null
+}
+
+/**
+ * 证件名称归一：标准类型收敛到规范中文名，确保列表展示与归档文件名一致；
+ * 其他类型保留原始 name（空则回退 type）。只用于 cert，survey 保留原件标题。
+ */
+export function normalizeCertName(rawType: string, rawName: string): string {
+  const type = String(rawType ?? "").trim()
+  const name = String(rawName ?? "").trim()
+  const key = canonicalTypeOf(type, name)
+  return key ? CERT_CANONICAL_NAMES[key] : name || type
 }
 
 /**

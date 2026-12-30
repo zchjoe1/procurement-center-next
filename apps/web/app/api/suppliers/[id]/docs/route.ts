@@ -10,6 +10,7 @@ import { requireAdminUser } from "@/lib/require-admin"
 import {
   docWritesEnabled,
   MAX_DOC_BYTES,
+  normalizeCertName,
   normalizeCertType,
   resolveStoredDoc,
   safeDocPath,
@@ -27,7 +28,8 @@ import {
  * ⛔ 供应商从 URL 的 id 取（强制归当前这家），不信任表单里的供应商名——
  *    与老项目「弹窗内上传强制归当前供应商」同口径。
  * ⛔ 新证日期早于同类型旧证时返回 409，不替换、不删旧证（防误传旧证）。
- * ⛔ survey（调查评价表/考察报告）不参与替换，同家可有多份。
+ * ⛔ survey（调查评价表/考察报告）不参与替换，同家可有多份，名称保留原件标题。
+ * ⛔ cert 的 name 统一走 normalizeCertName 收敛到规范中文名，列表与归档文件名一致。
  * ⛔ 写开关 ALLOW_SUPPLIER_DOC_WRITES 未设置即关，生产开启须用户单独批准。
  */
 export const dynamic = "force-dynamic"
@@ -130,12 +132,14 @@ export async function POST(
     return fail("无法解析上传表单")
   }
   const type = field(form, "type")
-  const name = field(form, "name")
-  if (!type && !name) return fail("请填写证书类型或名称")
+  const rawName = field(form, "name")
+  if (!type && !rawName) return fail("请填写证书类型或名称")
   const issuedDate = field(form, "issuedDate")
   const expiryDate = field(form, "expiryDate")
   const note = field(form, "note")
   const docKind = field(form, "docKind") === "survey" ? "survey" : "cert"
+  // 标准证件名称收敛到规范叫法（原件标题/OCR 长名不再进入列表与归档文件名）
+  const name = docKind === "cert" ? normalizeCertName(type, rawName) : rawName
 
   // 5) 原件校验 + 原子落盘（可选：允许只登记字段不传文件）。
   // ⛔ 不能用 `upload instanceof File`：Node 22 的 undici FormData 返回的 File
