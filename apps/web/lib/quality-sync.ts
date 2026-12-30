@@ -47,11 +47,12 @@ const TESTING_DETAIL_MAX_AGE_MS = 30 * 60 * 1000
  */
 const SCAN_PAGE = 500
 /**
- * 在检队列只取这三种内部状态；LIMS 的 /lims/intest 默认还回传「已批准」行，
- * 显式过滤让已批准批从在检列表离开，由 landLeaving 按 /lims/batch 的 statusid 落地。
- * 注意与 fetchTestingDetail 的四态参数不同：那边要取已批准批的明细，这边不要。
+ * 在检队列取这四种内部状态，含「已批准」：LIMS 已批准批常缺 pddate/presult
+ * （实测 2026-12-30 桥上 9 批全空），若从在检快照剔除又无法落地已判定表，
+ * 这些批就会在系统中彻底消失。留在在检快照并按状态列显示「已批准」，
+ * 既保住批次可见性，也不进已判定表与合格率分母。
  */
-const INTEST_ACTIVE_STATUS = "待评审,检测中,检测完"
+const INTEST_QUEUE_STATUS = "待评审,检测中,检测完,已批准"
 /**
  * 离队落地行的来源标记。stale 对账只扫 src="lims"（/lims/list 回传的行），
  * 而 LIMS 已批准批不会出现在 /lims/list 里，若共用 "lims" 下一轮就会被误标 stale。
@@ -432,19 +433,15 @@ export async function syncQuality(): Promise<QualitySyncResult> {
         zh_columns?: string[]
       }>(
         "/lims/intest?customer=" + encodeURIComponent("品管中心") +
-          "&status=" + encodeURIComponent(INTEST_ACTIVE_STATUS),
+          "&status=" + encodeURIComponent(INTEST_QUEUE_STATUS),
         30000
       )
       const zh = intest.zh_columns ?? []
       const entAt = zh.indexOf("委托编号")
-      const statusAt = zh.findIndex(
-        (name) => name === "状态" || name === "检测状态" || name === "statusid"
-      )
       const keep: string[] = []
-      // 请求已显式过滤掉「已批准」；这里再按 zh_columns 状态列兜底，
-      // 防止桥忽略 status 参数时把已批准行写进在检快照，也不进 keep，
-      // 交给下面的 landLeaving 落地为已判定快照。
-      const approved: string[] = []
+      // 四态（含「已批准」）全进在检快照，状态列原文随 rowData 落库，
+      // 展示层据此显示「已批准」（见 snapshot.ts 的 limsStatus）。
+      // 已批准批留在 keep 里，不进 leaving，因此不会触发 landLeaving 写已判定表。
       // ⚠️ 不能一次性 Promise.all 全部 upsert：每批并发会按 CPU 核数铺满 glibc
       // malloc arena（24 核默认上限 192 个），Prisma 引擎 native 侧分配后不 trim，
       // RSS 从 ~130MB 冲到 1.7GB 且不回落（生产实测）。按 CHUNK 分批串行，
@@ -454,10 +451,6 @@ export async function syncQuality(): Promise<QualitySyncResult> {
       ;(intest.rows ?? []).forEach((row, seq) => {
         const entrust = entAt >= 0 ? String(row[entAt] ?? "").trim() : ""
         if (!entrust) return
-        if (statusAt >= 0 && String(row[statusAt] ?? "").trim() === "已批准") {
-          approved.push(entrust)
-          return
-        }
         keep.push(entrust)
         writes.push({
           entrust,
@@ -540,12 +533,10 @@ export async function syncQuality(): Promise<QualitySyncResult> {
         testingCursor = page[page.length - 1].entrustNo
       }
       const pending = new Set<string>()
-      const approvedSet = new Set(approved)
-      await landLeaving(approved, now, pending)
-      await landLeaving(leaving.filter((entrust) => !approvedSet.has(entrust)), now, pending)
+      await landLeaving(leaving, now, pending)
       const retain = [...keep, ...pending]
-      // 已落地/已批准的批即便 keep 为空也要清掉在检快照；失败的进 pending 受 retain 保护。
-      if (retain.length || leaving.length || approved.length) {
+      // 真正离队的批已落地再清快照；落地失败的进 pending 受 retain 保护。
+      if (retain.length || leaving.length) {
         await prisma.qualityTesting.deleteMany({
           where: { entrustNo: { notIn: retain } },
         })

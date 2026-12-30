@@ -436,6 +436,7 @@ async function mergedBatches(year: string): Promise<QualityMergedBatches> {
       verdict: "未判定",
       state: "testing",
       fail_items: "",
+      limsStatus: field("状态") || undefined,
     })
   }
   rows.sort((a, b) => String(b.test_date).localeCompare(String(a.test_date)))

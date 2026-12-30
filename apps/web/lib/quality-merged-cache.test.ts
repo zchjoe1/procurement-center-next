@@ -20,11 +20,22 @@ import {
 const testingFindMany = vi.mocked(prisma.qualityTesting.findMany)
 const testFindMany = vi.mocked(prisma.qualityTest.findMany)
 
-function testingRow(entrustNo: string, name: string, date: string) {
+function testingRow(
+  entrustNo: string,
+  name: string,
+  date: string,
+  status?: string
+) {
+  const columns = ["样品名称", "产地", "规格", "送样日期", "件数"]
+  const values: (string | number)[] = [name, "峨眉", "—", date, 2]
+  if (status) {
+    columns.push("状态")
+    values.push(status)
+  }
   return {
     entrustNo,
-    zhColumns: JSON.stringify(["样品名称", "产地", "规格", "送样日期", "件数"]),
-    rowData: JSON.stringify([name, "峨眉", "—", date, 2]),
+    zhColumns: JSON.stringify(columns),
+    rowData: JSON.stringify(values),
   }
 }
 
@@ -79,6 +90,21 @@ describe("质量合并列表缓存（P1-2）", () => {
 
     const invalid = await getQualityBatches({ year: "26", status: "testing" })
     expect(invalid.ok).toBe(true)
+  })
+
+  it("在检快照透传 LIMS 状态列（已批准），不改判定与合格率口径", async () => {
+    testingFindMany.mockResolvedValue([
+      testingRow("A66217", "钒铁", "2026-12-14", "已批准"),
+    ] as never)
+    const result = await qualitySnapshot({ year: "2026", status: "testing" })
+    expect(result.batchTotal).toBe(1)
+    expect(result.judgedTotal).toBe(0)
+    expect(result.batches[0]).toMatchObject({
+      entrust_no: "A66217",
+      verdict: "未判定",
+      state: "testing",
+      limsStatus: "已批准",
+    })
   })
 
   it("失效后下一次请求重新查在检队列", async () => {

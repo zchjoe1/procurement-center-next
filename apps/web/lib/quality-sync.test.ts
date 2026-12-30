@@ -183,11 +183,7 @@ describe("syncQuality 在检队列写入", () => {
     expect(del.where.entrustNo.notIn).toEqual(expect.arrayContaining(["E1", "E2", "OLD"]))
   })
 
-  it("在检队列里已批准的批次直接落地已判定，不留在在检快照", async () => {
-    const COLS = [
-      "rowid", "batchno", "statusid", "samplemainname", "c4", "factory",
-      "c6", "samplestyle", "songdate", "pzdate", "pddate", "presult",
-    ]
+  it("在检队列含已批准批：留在在检快照并显示状态，不写已判定表", async () => {
     const ZH = ["委托编号", "样品名称", "状态"]
     mocks.bridgeGet.mockImplementation(async (url: string) => {
       if (url.includes("/lims/list")) return { rows: [] }
@@ -196,15 +192,8 @@ describe("syncQuality 在检队列写入", () => {
           zh_columns: ZH,
           rows: [
             ["A1", "样品1", "检测中"],
-            ["A2", "样品2", "已批准"],
+            ["A2", "钒铁", "已批准"],
           ],
-        }
-      }
-      if (url.includes("/lims/batch?batch=A2")) {
-        return {
-          columns: COLS,
-          rows: [["R2", "A2", "已批准", "样品2", "", "产地", "", "规格", "", "", "2026-12-30", "合格"]],
-          detail: { samples: [{ id: "A2-1" }], items: [] },
         }
       }
       if (url.includes("/lims/batch")) return []
@@ -213,23 +202,17 @@ describe("syncQuality 在检队列写入", () => {
 
     const result = await syncQuality()
     expect(result.ok).toBe(true)
-    // 只有 A1 留在在检；A2 已批准，不当在检写
-    expect(mocks.upsertTesting).toHaveBeenCalledTimes(1)
-    expect((mocks.upsertTesting.mock.calls[0][0] as { where: { entrustNo: string } }).where.entrustNo).toBe("A1")
-    // A2 落地为已判定快照
-    expect(mocks.upsertTest).toHaveBeenCalledTimes(1)
-    const landed = mocks.upsertTest.mock.calls[0][0] as {
-      create: { entrustNo: string; verdict: string; labVerdict: string; testDate: string }
-    }
-    expect(landed.create).toMatchObject({
-      entrustNo: "A2",
-      verdict: "合格",
-      labVerdict: "合格",
-      testDate: "2026-12-30",
-    })
-    // A2 已从在检快照剔除，只剩 A1 需保留
+    // A1、A2 都进在检快照，A2 的状态列原文随 rowData 落库
+    expect(mocks.upsertTesting).toHaveBeenCalledTimes(2)
+    const approved = (mocks.upsertTesting.mock.calls as unknown as [{ create: { entrustNo: string; rowData: string } }][])
+      .map(([arg]) => arg.create)
+      .find((row) => row.entrustNo === "A2")
+    expect(approved?.rowData).toBe(JSON.stringify(["A2", "钒铁", "已批准"]))
+    // 已批准批不落地已判定表，不影响合格率口径
+    expect(mocks.upsertTest).not.toHaveBeenCalled()
+    // 清理时 A1、A2 都在 retain 中
     expect((mocks.deleteTesting.mock.calls[0]?.[0] as { where: { entrustNo: { notIn: string[] } } })?.where.entrustNo.notIn)
-      .toEqual(["A1"])
+      .toEqual(expect.arrayContaining(["A1", "A2"]))
   })
 
   it("离队落地按 statusid 列名取状态，列序变化不误判", async () => {
@@ -280,7 +263,7 @@ describe("syncQuality 在检队列写入", () => {
       .filter((url) => url.includes("/lims/intest") && !url.includes("&batch="))
     expect(intestines).toHaveLength(1)
     expect(new URL(intestines[0], "http://bridge").searchParams.get("status"))
-      .toBe("待评审,检测中,检测完")
+      .toBe("待评审,检测中,检测完,已批准")
   })
 
   it("离队落地行标记独立来源，不参与当月 stale 对账", async () => {
@@ -317,12 +300,12 @@ describe("syncQuality 在检队列写入", () => {
     expect(landed.create.src).toBe("lims-approved")
   })
 
-  it("已批准批落地失败时留在在检快照，下轮重试不丢", async () => {
+  it("已批准批即使桥无判定结论也留在在检快照，不丢批次", async () => {
     const ZH = ["委托编号", "样品名称", "状态"]
     mocks.bridgeGet.mockImplementation(async (url: string) => {
       if (url.includes("/lims/list")) return { rows: [] }
       if (url.includes("/lims/intest")) {
-        return { zh_columns: ZH, rows: [["A2", "样品2", "已批准"]] }
+        return { zh_columns: ZH, rows: [["A2", "钒铁", "已批准"]] }
       }
       if (url.includes("/lims/batch")) return []
       return {}
@@ -330,9 +313,9 @@ describe("syncQuality 在检队列写入", () => {
 
     const result = await syncQuality()
     expect(result.ok).toBe(true)
-    expect(mocks.upsertTesting).not.toHaveBeenCalled()
+    expect(mocks.upsertTesting).toHaveBeenCalledTimes(1)
     expect(mocks.upsertTest).not.toHaveBeenCalled()
-    // 桥没给已判定行 → A2 进 pending，清理时保留在检快照
+    // A2 在正常 keep 里，清理时保留在检快照
     expect((mocks.deleteTesting.mock.calls[0]?.[0] as { where: { entrustNo: { notIn: string[] } } })?.where.entrustNo.notIn)
       .toEqual(expect.arrayContaining(["A2"]))
   })
