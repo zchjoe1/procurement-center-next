@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   bridgeGet: vi.fn(),
-  upsertTest: vi.fn(async () => ({})),
-  upsertTesting: vi.fn(async () => ({})),
+  upsertTest: vi.fn(async (_args: unknown) => ({})),
+  upsertTesting: vi.fn(async (_args: unknown) => ({})),
   aggregate: vi.fn(async () => ({ _max: { id: 0 } })),
   findManyTest: vi.fn(async (_args: { where?: { id?: { gt?: number } }; take?: number }): Promise<{ id: number; month: string; entrustNo: string; sampleNo: string }[]> => []),
   updateTest: vi.fn(async () => ({})),
@@ -181,5 +181,107 @@ describe("syncQuality 在检队列写入", () => {
     const del = mocks.deleteTesting.mock.calls[0][0]
     // 在检批必须保留；OLD 离队批取数失败 → 留在 pending 下轮重试，同样不删。
     expect(del.where.entrustNo.notIn).toEqual(expect.arrayContaining(["E1", "E2", "OLD"]))
+  })
+
+  it("在检队列里已批准的批次直接落地已判定，不留在在检快照", async () => {
+    const COLS = [
+      "rowid", "batchno", "statusid", "samplemainname", "c4", "factory",
+      "c6", "samplestyle", "songdate", "pzdate", "pddate", "presult",
+    ]
+    const ZH = ["委托编号", "样品名称", "状态"]
+    mocks.bridgeGet.mockImplementation(async (url: string) => {
+      if (url.includes("/lims/list")) return { rows: [] }
+      if (url.includes("/lims/intest")) {
+        return {
+          zh_columns: ZH,
+          rows: [
+            ["A1", "样品1", "检测中"],
+            ["A2", "样品2", "已批准"],
+          ],
+        }
+      }
+      if (url.includes("/lims/batch?batch=A2")) {
+        return {
+          columns: COLS,
+          rows: [["R2", "A2", "已批准", "样品2", "", "产地", "", "规格", "", "", "2026-12-30", "合格"]],
+          detail: { samples: [{ id: "A2-1" }], items: [] },
+        }
+      }
+      if (url.includes("/lims/batch")) return []
+      return {}
+    })
+
+    const result = await syncQuality()
+    expect(result.ok).toBe(true)
+    // 只有 A1 留在在检；A2 已批准，不当在检写
+    expect(mocks.upsertTesting).toHaveBeenCalledTimes(1)
+    expect((mocks.upsertTesting.mock.calls[0][0] as { where: { entrustNo: string } }).where.entrustNo).toBe("A1")
+    // A2 落地为已判定快照
+    expect(mocks.upsertTest).toHaveBeenCalledTimes(1)
+    const landed = mocks.upsertTest.mock.calls[0][0] as {
+      create: { entrustNo: string; verdict: string; labVerdict: string; testDate: string }
+    }
+    expect(landed.create).toMatchObject({
+      entrustNo: "A2",
+      verdict: "合格",
+      labVerdict: "合格",
+      testDate: "2026-12-30",
+    })
+    // A2 已从在检快照剔除，只剩 A1 需保留
+    expect((mocks.deleteTesting.mock.calls[0]?.[0] as { where: { entrustNo: { notIn: string[] } } })?.where.entrustNo.notIn)
+      .toEqual(["A1"])
+  })
+
+  it("离队落地按 statusid 列名取状态，列序变化不误判", async () => {
+    const ZH = ["委托编号", "样品名称"]
+    mocks.bridgeGet.mockImplementation(async (url: string) => {
+      if (url.includes("/lims/list")) return { rows: [] }
+      if (url.includes("/lims/intest")) return { rows: [], zh_columns: ZH }
+      if (url.includes("/lims/batch?batch=OLD1")) {
+        // statusid 在第 0 列，不再是历史硬编码的下标 2
+        return {
+          columns: ["statusid", "pddate", "presult"],
+          rows: [["已批准", "2026-12-30", "不合格"]],
+          detail: { samples: [{ id: "OLD1-1" }], items: [] },
+        }
+      }
+      if (url.includes("/lims/batch")) return []
+      return {}
+    })
+    mocks.findManyTesting.mockImplementation(async (args: { where?: { entrustNo?: { gt?: string } } }) => {
+      if (!args.where?.entrustNo?.gt) return [{ entrustNo: "OLD1" }]
+      return []
+    })
+
+    const result = await syncQuality()
+    expect(result.ok).toBe(true)
+    expect(mocks.upsertTest).toHaveBeenCalledTimes(1)
+    const landed = mocks.upsertTest.mock.calls[0][0] as {
+      create: { entrustNo: string; verdict: string; labVerdict: string }
+    }
+    expect(landed.create).toMatchObject({ entrustNo: "OLD1", verdict: "不合格", labVerdict: "不合格" })
+    // 落地成功 → 不需要留在 pending 保快照
+    expect((mocks.deleteTesting.mock.calls[0]?.[0] as { where: { entrustNo: { notIn: string[] } } })?.where.entrustNo.notIn)
+      .toEqual([])
+  })
+
+  it("已批准批落地失败时留在在检快照，下轮重试不丢", async () => {
+    const ZH = ["委托编号", "样品名称", "状态"]
+    mocks.bridgeGet.mockImplementation(async (url: string) => {
+      if (url.includes("/lims/list")) return { rows: [] }
+      if (url.includes("/lims/intest")) {
+        return { zh_columns: ZH, rows: [["A2", "样品2", "已批准"]] }
+      }
+      if (url.includes("/lims/batch")) return []
+      return {}
+    })
+
+    const result = await syncQuality()
+    expect(result.ok).toBe(true)
+    expect(mocks.upsertTesting).not.toHaveBeenCalled()
+    expect(mocks.upsertTest).not.toHaveBeenCalled()
+    // 桥没给已判定行 → A2 进 pending，清理时保留在检快照
+    expect((mocks.deleteTesting.mock.calls[0]?.[0] as { where: { entrustNo: { notIn: string[] } } })?.where.entrustNo.notIn)
+      .toEqual(expect.arrayContaining(["A2"]))
   })
 })
