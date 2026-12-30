@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import {
   ALLOWED_DOC_EXT,
   docWritesEnabled,
+  normalizeCertName,
   normalizeCertType,
   resolveStoredDoc,
   safeDocName,
@@ -61,5 +62,42 @@ describe("证件类型归一（替换匹配键）", () => {
     expect(normalizeCertType("职业健康安全管理体系认证证书")).toBe("ISO45001")
     expect(normalizeCertType("危险化学品经营许可证")).toBe("危化品经营许可证")
     expect(normalizeCertType("营业执照")).toBe("营业执照")
+  })
+})
+
+describe("证件名称归一（列表展示与归档文件名统一）", () => {
+  it("三体系长标题 / OCR 原件标题收敛到规范中文名", () => {
+    expect(
+      normalizeCertName("ISO9001", "CERTIFICATE（ISO 9001:2015 质量管理体系认证证书）")
+    ).toBe("质量管理体系认证证书")
+    expect(normalizeCertName("ISO 14001", "环境管理体系认证证书 EMS 83746")).toBe(
+      "环境管理体系认证证书"
+    )
+    expect(normalizeCertName("ISO45001", "OHS 83733")).toBe(
+      "职业健康安全管理体系认证证书"
+    )
+  })
+  it("type 写成完整标题、name 为空也能识别标准类型", () => {
+    expect(normalizeCertName("CERTIFICATE（ISO 9001:2015 质量管理体系认证证书）", "")).toBe(
+      "质量管理体系认证证书"
+    )
+  })
+  it("营业执照与危化品经营许可证归到统一叫法", () => {
+    expect(normalizeCertName("营业执照", "营业执照副本")).toBe("营业执照")
+    expect(normalizeCertName("危险化学品经营许可证", "危化品经营许可证（2026）")).toBe(
+      "危化品经营许可证"
+    )
+  })
+  it("非标准类型保留原始标题，name 为空回退 type", () => {
+    expect(normalizeCertName("安全生产许可证", "安全生产许可证（建筑施工）")).toBe(
+      "安全生产许可证（建筑施工）"
+    )
+    expect(normalizeCertName("安全生产许可证", "")).toBe("安全生产许可证")
+  })
+  it("归一化后的名称直接产出整齐的归档文件名", () => {
+    const name = normalizeCertName("ISO9001", "CERTIFICATE（ISO 9001:2015 质量管理体系认证证书）")
+    expect(safeDocPath("宝山钢铁股份有限公司", name, ".pdf")?.rel).toBe(
+      "suppliers/宝山钢铁股份有限公司/质量管理体系认证证书.pdf"
+    )
   })
 })

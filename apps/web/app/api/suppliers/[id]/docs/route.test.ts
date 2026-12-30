@@ -315,4 +315,39 @@ describe.skipIf(!schemaReady)("资质写入接口闸门", () => {
     })
     expect(surveys.length).toBeGreaterThanOrEqual(2)
   })
+
+  it("标准类型原件长标题写库自动收敛为规范名称与归档文件名", async () => {
+    process.env.ALLOW_SUPPLIER_DOC_WRITES = "1"
+    const res = await post(
+      multipart(
+        {
+          type: "ISO9001",
+          name: "CERTIFICATE（ISO 9001:2015 质量管理体系认证证书）",
+          issuedDate: "2026-11-24",
+          expiryDate: "2029-09-30",
+          note: "证书编号：F02326Q00660R802",
+          docKind: "cert",
+        },
+        true,
+        "CERTIFICATE.pdf"
+      ),
+      adminCookie
+    )
+    if (res.status !== 200) console.error("[调试] 名称归一响应:", res.status, await res.clone().text())
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as {
+      doc: { id: number; name: string; filename: string }
+      replaced: { id: number }[]
+    }
+    createdDocIds.push(body.doc.id)
+    createdFiles.push(path.join(DOC_ROOT, "..", body.doc.filename))
+    expect(body.doc.name).toBe("质量管理体系认证证书")
+    // 原子落盘时旧原件尚在，同名会加 (2)；替换提交后旧原件删除，但新文件名不变。
+    expect(body.doc.filename).toContain(`/${supplierName}/质量管理体系认证证书`)
+    expect(body.doc.filename).toMatch(/质量管理体系认证证书(?:\(\d+\))?\.pdf$/)
+    expect(body.replaced.length).toBeGreaterThanOrEqual(1)
+    const doc = await prisma.supplierDoc.findUnique({ where: { id: body.doc.id } })
+    expect(doc?.name).toBe("质量管理体系认证证书")
+    await expect(access(path.join(DOC_ROOT, "..", body.doc.filename))).resolves.toBeUndefined()
+  })
 })
