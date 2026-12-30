@@ -67,6 +67,38 @@ describe("质量分析明细表的真实数据", () => {
     expect(line.values["2026-11"]).toBeUndefined()
   })
 
+  it("LIMS 已批准批在在检队列显示「已批准」，不进已判定口径", async () => {
+    const approvedPayload: QualityPayload = {
+      ...payload,
+      batchTotal: 1,
+      batches: [
+        {
+          entrust_no: "A66217",
+          material: "钒铁",
+          origin: "锦州特冶",
+          test_date: "2026-12-14",
+          sample_count: 3,
+          verdict: "未判定",
+          state: "testing",
+          fail_items: "",
+          limsStatus: "已批准",
+        },
+      ],
+    }
+    const book = buildQualityBook(approvedPayload.batches)
+    expect(book.funding).toHaveLength(1)
+    expect(book.funding[0].detail?.status).toBe("已批准")
+    expect(book.income).toHaveLength(0)
+    expect(book.expenses).toHaveLength(0)
+
+    await act(async () => {
+      render(<TreasuryGridView data={approvedPayload} />)
+    })
+    expect(screen.getByText("A66217")).toBeInTheDocument()
+    expect(screen.getByText("已批准")).toBeInTheDocument()
+    expect(screen.queryByText("检测中")).not.toBeInTheDocument()
+  })
+
   it("取数失败不回落演示行", async () => {
     await act(async () => {
       render(<TreasuryGridView data={EMPTY_QUALITY_PAYLOAD} />)

@@ -479,6 +479,9 @@ export const TREASURY_LINES: IFinanceLine[] = buildTreasuryLines(SEED_BOOK)
 
 /** 状态列的真实文案：老接口 state=judged/testing + verdict。 */
 export function statusOfBatch(row: QualityBatchRow) {
+  // LIMS 已批准批常缺 pddate/presult，留在在检快照里按原始状态显示「已批准」，
+  // 不写已判定表、不进合格率分母。
+  if (row.limsStatus === "已批准") return "已批准"
   return row.state === "testing" ? "检测中" : row.verdict
 }
 
@@ -493,7 +496,9 @@ export function buildQualityBook(rows: QualityBatchRow[]): LineBook {
       id: `batch:${row.entrust_no}:${index}`,
       label: row.material || "—",
       section: "revenue",
-      searchTerms: [row.entrust_no, row.origin, row.verdict].filter(Boolean),
+      searchTerms: [row.entrust_no, row.origin, row.verdict, row.limsStatus].filter(
+        (term): term is string => Boolean(term)
+      ),
       values: buildSeries(
         FINANCE_MONTHS.map(() => 0),
         FINANCE_MONTHS.map(() => 0)

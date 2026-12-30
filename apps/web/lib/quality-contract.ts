@@ -30,6 +30,8 @@ export type QualityBatchRow = {
   verdict: "合格" | "不合格" | "未判定"
   state: "judged" | "testing"
   fail_items: string
+  /** 在检快照行的 LIMS 原始状态（如「已批准」）；仅展示用，不进判定与合格率口径。 */
+  limsStatus?: string
 }
 
 export type QualityKpi = {

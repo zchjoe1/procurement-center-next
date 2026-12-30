@@ -71,8 +71,8 @@ function EntrustCell({ row }: { row: FinanceTableRow }) {
 }
 
 /**
- * 状态列读流程状态，和右边的判定列分开：真实行 detail.status 对已判定批次
- * 写的是判定值（合格/不合格），这里归到「已判定」，避免两列重复。
+ * 状态列读流程状态：真实行 detail.status 对已判定批次写的是判定值
+ * （合格/不合格），这里归到「已判定」；LIMS「已批准」按原状态显示。
  */
 function statusOf(line: IFinanceLine) {
   const status = line.detail?.status ?? LINE_DETAILS[line.id]?.status ?? "检测中"
