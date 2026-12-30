@@ -2,12 +2,14 @@
  * NC/LIMS 只读桥客户端。老项目只在同步层用它（lib/limsync/sync.js:354,373），
  * 质量页改为直连桥取原始检测行，再在本层按老项目口径聚合。
  *
- * 桥在内外网零鉴权（内网），凭据不落代码；地址解析顺序：
+ * 桥在 NC_BRIDGE_TOKEN 启用后要求 Bearer 鉴权，凭据只走环境变量、不落代码；
+ * 地址解析顺序：
  * 系统设置库内覆盖（bridge.baseUrl）→ 环境变量 NC_BRIDGE_URL。
  * 地址是页面可改配置，禁止放模块顶层常量，一律调用时读。
  */
 
 import { getChannelValue } from "@/lib/channel-config"
+import { bridgeAuthHeaders } from "@/lib/bridge-auth"
 
 export async function bridgeBase(): Promise<string | null> {
   const value = await getChannelValue("bridge.baseUrl")
@@ -28,6 +30,7 @@ export async function bridgeGet<T>(path: string, timeoutMs = 180_000, attempts =
     try {
       const res = await fetch(`${base}${path}`, {
         signal: controller.signal,
+        headers: bridgeAuthHeaders(),
         cache: "no-store",
       })
       if (!res.ok) throw new Error(`NC/LIMS 桥 ${path} 返回 HTTP ${res.status}`)

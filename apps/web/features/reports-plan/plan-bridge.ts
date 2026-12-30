@@ -1,3 +1,4 @@
+import { bridgeAuthHeaders } from "@/lib/bridge-auth"
 import { bridgeBase } from "@/lib/nc-bridge"
 
 const DEFAULT_LOCAL_BRIDGE = "http://127.0.0.1:18080"
@@ -51,6 +52,7 @@ export async function fetchPlanBridgeJson(
   try {
     const res = await fetch(base + path, {
       signal: AbortSignal.timeout(timeoutMs),
+      headers: bridgeAuthHeaders(),
     })
     if (!res.ok) {
       throw new PlanBridgeUnavailableError(

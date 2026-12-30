@@ -27,6 +27,8 @@ function table(overrides: Partial<BridgeTable> = {}): BridgeTable {
   }
 }
 
+const origToken = process.env.NC_BRIDGE_TOKEN
+
 beforeEach(() => {
   getChannelValue.mockReset()
   vi.stubGlobal("fetch", vi.fn())
@@ -34,6 +36,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  if (origToken === undefined) delete process.env.NC_BRIDGE_TOKEN
+  else process.env.NC_BRIDGE_TOKEN = origToken
 })
 
 describe("bridgeBase", () => {
@@ -69,6 +73,19 @@ describe("bridgeGet", () => {
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe("http://bridge.local:18080/inventory")
     expect(init.cache).toBe("no-store")
+    expect(init.headers).toEqual({})
+  })
+
+  it("配置 NC_BRIDGE_TOKEN 时带上 Bearer 鉴权头", async () => {
+    process.env.NC_BRIDGE_TOKEN = "bridge-secret"
+    getChannelValue.mockResolvedValue("http://bridge.local:18080")
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: 1 }), { status: 200 })
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await expect(bridgeGet("/inventory")).resolves.toEqual({ ok: 1 })
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({ Authorization: "Bearer bridge-secret" })
   })
 
   it("前两次失败第三次成功，默认重试 3 次", async () => {
