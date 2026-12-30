@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
+import { bridgeAuthHeaders } from "@/lib/bridge-auth"
 import { getChannelValue, setLastTest } from "@/lib/channel-config"
 import { validateChannelBaseUrl } from "@/lib/channel-url-guard"
 
@@ -30,7 +31,11 @@ async function probeBridge(): Promise<{ ok: boolean; message: string }> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
   try {
-    const res = await fetch(checked.normalized, { signal: controller.signal, cache: "no-store" })
+    const res = await fetch(checked.normalized, {
+      signal: controller.signal,
+      headers: bridgeAuthHeaders(),
+      cache: "no-store",
+    })
     return { ok: true, message: `可达（HTTP ${res.status}）` }
   } catch (error) {
     const err = error as Error

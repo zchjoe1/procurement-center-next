@@ -7,6 +7,7 @@
  */
 
 import { getChannelValue } from "@/lib/channel-config"
+import { bridgeAuthHeaders } from "@/lib/bridge-auth"
 
 const DEFAULT_BASE = "http://127.0.0.1:18080"
 
@@ -22,7 +23,7 @@ export async function qualityBridgeGet<T>(
 ): Promise<T> {
   const res = await fetch(`${await qualityBridgeBase()}${path}`, {
     signal: AbortSignal.timeout(timeoutMs),
-    headers: { Accept: "application/json" },
+    headers: { Accept: "application/json", ...bridgeAuthHeaders() },
     cache: "no-store",
   })
   if (!res.ok) throw new Error(`LIMS 桥 ${path} 返回 HTTP ${res.status}`)
