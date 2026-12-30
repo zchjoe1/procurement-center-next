@@ -60,6 +60,10 @@ export function verdictBadge(verdict: string): {
   if (/合格|符合|通过/.test(verdict)) {
     return { label: "合格", variant: "success-light" }
   }
+  // LIMS 已批准批常缺 pddate/presult，留在在检队列按原状态显示，不能被兜底成「检测中」
+  if (/已批准|批准/.test(verdict)) {
+    return { label: "已批准", variant: "success-light" }
+  }
   return { label: "检测中", variant: "info-light" }
 }
 
