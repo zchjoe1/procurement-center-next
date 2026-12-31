@@ -1,10 +1,33 @@
 // @vitest-environment node
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+const store = vi.hoisted(() => ({
+  row: null as null | {
+    year: number
+    dataJson: string
+    originalName: string
+    sha256: string
+    uploadedBy: string
+    uploadedAt: string
+    savedAt: Date
+  },
+}))
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    salesPlanSnapshot: {
+      findUnique: vi.fn(async () => store.row),
+      upsert: vi.fn(async (args: { create: NonNullable<typeof store.row> }) => {
+        store.row = args.create
+      }),
+    },
+  },
+}))
+
+import { prisma } from "@/lib/db"
 import { loadSavedSalesPlan, salesPlanPaths, saveSalesPlan } from "./sales-plan-storage"
 import { buildXlsxBytes } from "./xlsx-export"
 
@@ -44,6 +67,9 @@ let warnSpy: ReturnType<typeof vi.spyOn>
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), "pcn-sales-plan-"))
+  store.row = null
+  vi.mocked(prisma.salesPlanSnapshot.findUnique).mockClear()
+  vi.mocked(prisma.salesPlanSnapshot.upsert).mockClear()
   warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
 })
 
@@ -52,8 +78,8 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-describe("销售计划存储", () => {
-  it("保存写原件到 uploads/plan-sales、解析结果到 sales-plans/2027.json，并能读回", async () => {
+describe("销售计划存储（SQLite sales_plan_snapshots）", () => {
+  it("保存写原件到 uploads/plan-sales、解析结果入库（不再写 sales-plans/2027.json），并能读回", async () => {
     const bytes = planBytes()
     const { saved, preview } = await saveSalesPlan(
       { bytes, originalName: "2027年内销销售计划.xlsx", uploadedBy: "管理员" },
@@ -67,10 +93,14 @@ describe("销售计划存储", () => {
     expect(saved.categories).toHaveLength(13)
     expect(preview.groups.find((g) => g.key === "盘条H08A")?.target).toBe(20186.6)
 
+    expect(prisma.salesPlanSnapshot.upsert).toHaveBeenCalledTimes(1)
+    expect(store.row?.year).toBe(2027)
+    expect(store.row?.originalName).toBe(saved.originalName)
+    expect(store.row?.sha256).toBe(saved.sha256)
+    expect(JSON.parse(store.row!.dataJson)).toEqual(saved)
+    await expect(stat(salesPlanPaths(root).jsonPath)).rejects.toThrow()
+
     const paths = salesPlanPaths(root)
-    const json = JSON.parse(await readFile(paths.jsonPath, "utf8"))
-    expect(json.sha256).toBe(saved.sha256)
-    expect(json.categories).toHaveLength(13)
     const uploads = await readdir(paths.uploadDir)
     expect(uploads).toHaveLength(1)
     expect(uploads[0]).toMatch(/^plan-sales-2027-\d{14}-[0-9a-f]{12}\.xlsx$/)
@@ -80,7 +110,7 @@ describe("销售计划存储", () => {
     expect(loaded).toEqual(saved)
   })
 
-  it("再次上传覆盖解析结果（按新销量生效）", async () => {
+  it("再次上传覆盖库中解析结果（按新销量生效）", async () => {
     await saveSalesPlan({ bytes: planBytes(), originalName: "a.xlsx", uploadedBy: "管理员" }, root)
     const second = await saveSalesPlan(
       {
@@ -96,22 +126,39 @@ describe("销售计划存储", () => {
     expect(loaded?.categories.find((c) => c.category === "普通")?.volume).toBe(30000)
   })
 
+  it("库中无记录时兼容旧版 JSON 并幂等回写库", async () => {
+    const { saved } = await saveSalesPlan(
+      { bytes: planBytes(), originalName: "legacy.xlsx", uploadedBy: "管理员" },
+      root
+    )
+    const legacy = {
+      ...saved,
+      sha256: "a".repeat(64),
+      uploadedAt: "2026-12-25T00:00:00.000Z",
+    }
+    // 模拟「库中无记录、仅有旧版 JSON」的升级前状态
+    store.row = null
+    vi.mocked(prisma.salesPlanSnapshot.upsert).mockClear()
+    const { jsonPath } = salesPlanPaths(root)
+    await mkdir(path.dirname(jsonPath), { recursive: true })
+    await writeFile(jsonPath, JSON.stringify(legacy), "utf8")
+
+    expect(await loadSavedSalesPlan(root)).toEqual(legacy)
+    expect(prisma.salesPlanSnapshot.upsert).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(store.row!.dataJson)).toEqual(legacy)
+  })
+
   it("缺失/损坏/字段不全时返回 null 并 console.warn", async () => {
     expect(await loadSavedSalesPlan(root)).toBeNull()
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("未找到已保存的 2027 销售计划"))
 
-    const paths = salesPlanPaths(root)
     await saveSalesPlan({ bytes: planBytes(), originalName: "a.xlsx", uploadedBy: "管理员" }, root)
-    await writeFile(paths.jsonPath, "{not-json", "utf8")
+    store.row!.dataJson = "{not-json"
     warnSpy.mockClear()
     expect(await loadSavedSalesPlan(root)).toBeNull()
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("文件损坏"))
 
-    await writeFile(
-      paths.jsonPath,
-      JSON.stringify({ version: 1, year: 2027, categories: [] }),
-      "utf8"
-    )
+    store.row!.dataJson = JSON.stringify({ version: 1, year: 2027, categories: [] })
     warnSpy.mockClear()
     expect(await loadSavedSalesPlan(root)).toBeNull()
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("内容不完整"))

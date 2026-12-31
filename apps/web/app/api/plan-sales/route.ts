@@ -18,8 +18,8 @@ import { saveSalesPlan } from "@/features/reports-plan/sales-plan-storage"
  *
  * - 仅管理员（未登录 401、非 admin 403）；
  * - preview：只解析校验，不写盘；返回解析预览（7 组目标 + 未映射大类）；
- * - save：重新解析后写 data/uploads/plan-sales/ 原件与 data/sales-plans/2027.json，
- *   清空计划缓存并等待一次强制重算（新快照写盘后返回），确保前端刷新立刻看到新销量；
+ * - save：重新解析后写 data/uploads/plan-sales/ 原件与 SQLite sales_plan_snapshots 解析结果，
+ *   清空计划缓存并等待一次强制重算（新快照写库后返回），确保前端刷新立刻看到新销量；
  *   若强制重算失败，销售计划仍已保存，返回 200 + warning（页面回退旧缓存/快照）；
  * - 仅支持 .xlsx，≤10MB。
  */
@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, preview }, { headers: NO_STORE })
     }
 
-    // save：saveSalesPlan 内部会重新解析后写盘
+    // save：saveSalesPlan 内部会重新解析后写原件与解析结果入库
     const { saved, preview } = await saveSalesPlan({
       bytes,
       originalName,

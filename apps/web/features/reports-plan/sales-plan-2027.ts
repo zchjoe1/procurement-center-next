@@ -20,7 +20,7 @@ export type SalesPlanCategory = {
   consumption?: number
 }
 
- /** 已保存到 data/sales-plans/2027.json 的结构 */
+ /** 已保存到 SQLite sales_plan_snapshots 的结构 */
 export type SalesPlanData = {
   version: 1
   year: 2027

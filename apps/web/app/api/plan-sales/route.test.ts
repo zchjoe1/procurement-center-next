@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises"
+import { mkdtemp, rm, stat } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 
@@ -56,6 +56,7 @@ const viewerName = `sales_viewer_${suffix}`
 let adminCookie = ""
 let viewerCookie = ""
 let root = ""
+let originalSnapshot: Awaited<ReturnType<typeof prisma.salesPlanSnapshot.findUnique>> = null
 
 async function makeUser(username: string, role: "admin" | "viewer") {
   await prisma.user.create({
@@ -99,6 +100,7 @@ function uploadRequest(opts: { cookie?: string; mode: string; bytes?: Uint8Array
 beforeAll(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), "pcn-plan-sales-api-"))
   process.env.PLAN_SALES_DATA_DIR = root
+  originalSnapshot = await prisma.salesPlanSnapshot.findUnique({ where: { year: 2027 } })
   adminCookie = await makeUser(adminName, "admin")
   viewerCookie = await makeUser(viewerName, "viewer")
 })
@@ -112,6 +114,16 @@ beforeEach(() => {
 afterAll(async () => {
   delete process.env.PLAN_SALES_DATA_DIR
   await rm(root, { recursive: true, force: true })
+  // 不污染本地真实库：测试后恢复原有销售计划快照
+  if (originalSnapshot) {
+    await prisma.salesPlanSnapshot.upsert({
+      where: { year: 2027 },
+      create: originalSnapshot,
+      update: originalSnapshot,
+    })
+  } else {
+    await prisma.salesPlanSnapshot.deleteMany({ where: { year: 2027 } })
+  }
   await prisma.session.deleteMany({
     where: { user: { username: { in: [adminName, viewerName] } } },
   })
@@ -137,6 +149,7 @@ describe("POST /api/plan-sales", () => {
     expect(planMocks.buildRebuildPlanData).not.toHaveBeenCalled()
     const paths = salesPlanPaths(root)
     await expect(stat(paths.jsonPath)).rejects.toThrow()
+    expect(await prisma.salesPlanSnapshot.findUnique({ where: { year: 2027 } })).toBeNull()
   })
 
   it("save 写盘、重新解析、失效缓存并等待强制新构建（新销量立即生效）", async () => {
@@ -168,10 +181,12 @@ describe("POST /api/plan-sales", () => {
     expect(data.preview.groups.find((g: { key: string }) => g.key === "盘条H08A").target).toBe(21000)
     expect(data.saved.originalName).toBe("sales-plan.xlsx")
     expect(data.saved.uploadedBy).toBe(adminName)
-    const paths = salesPlanPaths(root)
-    const json = JSON.parse(await readFile(paths.jsonPath, "utf8"))
+    const row = await prisma.salesPlanSnapshot.findUnique({ where: { year: 2027 } })
+    expect(row).not.toBeNull()
+    const json = JSON.parse(row!.dataJson)
     expect(json.year).toBe(2027)
     expect(json.categories.find((c: { category: string }) => c.category === "普通").volume).toBe(30000)
+    await expect(stat(salesPlanPaths(root).jsonPath)).rejects.toThrow()
   })
 
   it("保存成功但强制重算失败/回退时返回 200 + warning，计划仍已保存", async () => {
@@ -183,8 +198,8 @@ describe("POST /api/plan-sales", () => {
     const data = await res.json()
     expect(data.ok).toBe(true)
     expect(data.warning).toMatch(/计划重算失败/)
-    const paths = salesPlanPaths(root)
-    const json = JSON.parse(await readFile(paths.jsonPath, "utf8"))
+    const row = await prisma.salesPlanSnapshot.findUnique({ where: { year: 2027 } })
+    const json = JSON.parse(row!.dataJson)
     expect(json.categories.find((c: { category: string }) => c.category === "普通").volume).toBe(31000)
 
     // 强制构建回退旧快照（不抛错）但记录了上次错误 → 同样带 warning
