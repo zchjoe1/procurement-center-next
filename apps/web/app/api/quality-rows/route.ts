@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { getQualityBatches } from "@/lib/quality-data"
+import { QUALITY_SORT_FIELDS, type QualitySortBy } from "@/lib/quality/snapshot"
 import { requireSession } from "@/lib/require-session"
 
 /**
@@ -24,6 +25,10 @@ export async function GET(request: NextRequest) {
         verdict === "合格" || verdict === "不合格" || verdict === "未判定"
           ? verdict
           : undefined,
+      sortBy: QUALITY_SORT_FIELDS.includes(params.get("sortBy") as QualitySortBy)
+        ? (params.get("sortBy") as QualitySortBy)
+        : undefined,
+      sortDir: params.get("sortDir") === "asc" ? "asc" : "desc",
     })
     return NextResponse.json(payload, {
       headers: { "Cache-Control": "no-store" },

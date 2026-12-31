@@ -18,7 +18,7 @@ import {
   FrameTitle,
 } from "@/components/reui/frame"
 import { IconTile } from "@/components/reui/icon-tile"
-import { useTable, type PaginationState } from "@tanstack/react-table"
+import { useTable, type PaginationState, type SortingState } from "@tanstack/react-table"
 import { cn } from "cn"
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -100,6 +100,16 @@ import {
   CalendarIcon,
   ChevronRightIcon,
 } from "lucide-react"
+
+/** 列头 id → 服务端排序字段（与 lib/quality/snapshot.ts 白名单一致）。 */
+const SORT_FIELD_MAP: Record<string, string> = {
+  line: "entrust_no",
+  material: "material",
+  origin: "origin",
+  spec: "spec",
+  date: "test_date",
+  status: "status",
+}
 
 function lineMatchesQuery(line: IFinanceLine, query: string) {
   if (!query) return true
@@ -244,6 +254,8 @@ export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
     pageSize: 5,
   })
 
+  const [sorting, setSorting] = useState<SortingState>([])
+
   const resetPagination = useCallback(() => {
     setPagination((current) =>
       current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }
@@ -282,6 +294,12 @@ export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
     else if (view === "plan") params.set("status", "judged")
     else params.set("verdict", "不合格")
     if (search) params.set("search", search)
+    const sort = sorting[0]
+    const sortField = sort ? SORT_FIELD_MAP[sort.id] : undefined
+    if (sortField) {
+      params.set("sortBy", sortField)
+      params.set("sortDir", sort.desc ? "desc" : "asc")
+    }
     fetch(`/api/quality-rows?${params}`, { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((payload) => {
@@ -294,7 +312,7 @@ export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
         // 取数失败保留上一页真实数据，不回落演示。
       })
     return () => controller.abort()
-  }, [data, view, search, pagination.pageIndex, pagination.pageSize])
+  }, [data, view, search, pagination.pageIndex, pagination.pageSize, sorting])
 
   const filteredRootLines = useMemo(() => {
     const rootMatches = new Map<string, boolean>()
@@ -521,11 +539,17 @@ export function TreasuryGridView({ data }: { data?: QualityPayload } = {}) {
     columns,
     getRowId: (row) => row.id,
     manualPagination: true,
+    manualSorting: true,
     pageCount: Math.ceil((data ? remote.total : filteredRootLines.lines.length) / pagination.pageSize),
     state: {
       pagination,
+      sorting,
     },
     onPaginationChange: setPagination,
+    onSortingChange: (updater) => {
+      setSorting(updater)
+      resetPagination()
+    },
   })
 
   const visibleMonthCount = visibleRange.endIndex - visibleRange.startIndex + 1

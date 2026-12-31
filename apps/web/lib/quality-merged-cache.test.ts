@@ -113,4 +113,32 @@ describe("质量合并列表缓存（P1-2）", () => {
     await qualitySnapshot({ year: "2026" })
     expect(testingFindMany).toHaveBeenCalledTimes(2)
   })
+
+  it("按 sortBy/sortDir 全量服务端排序，且不污染年度缓存的默认顺序", async () => {
+    const byEntrustAsc = await getQualityBatches({
+      year: "2026",
+      sortBy: "entrust_no",
+      sortDir: "asc",
+    })
+    expect(byEntrustAsc.rows.map((r) => r.entrust_no)).toEqual(["A68009", "A68010"])
+
+    const byEntrustDesc = await getQualityBatches({
+      year: "2026",
+      sortBy: "entrust_no",
+      sortDir: "desc",
+    })
+    expect(byEntrustDesc.rows.map((r) => r.entrust_no)).toEqual(["A68010", "A68009"])
+
+    const byMaterialAsc = await getQualityBatches({
+      year: "2026",
+      sortBy: "material",
+      sortDir: "asc",
+    })
+    expect(byMaterialAsc.rows.map((r) => r.material)).toEqual(["75硅铁(药)", "盘条H08A"])
+
+    // 默认仍按缓存的 test_date 降序，排序未原地改缓存
+    const cached = await qualitySnapshot({ year: "2026" })
+    expect(cached.batches.map((r) => r.entrust_no)).toEqual(["A68009", "A68010"])
+    expect(testingFindMany).toHaveBeenCalledTimes(1)
+  })
 })
