@@ -49,7 +49,7 @@ const JOB_META: { name: string; label: string; description: string; defaultInter
   {
     name: "invoice-sync",
     label: "发票增量同步",
-    description: "NC 发票增量拉取，每天一轮。",
+    description: "NC 发票增量拉取，每天一轮；落库后自动刷新计划页实际采购数据。",
     defaultIntervalMs: 24 * 60 * 60 * 1000,
   },
   {

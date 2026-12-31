@@ -6,13 +6,16 @@
 import type { CategoryPeriodsData } from "@/components/blocks/chart-27/components/data"
 
 import { actualAmountOf } from "./plan-data"
-import { ACTUAL_BY_CATEGORY_YUAN } from "./data/plan-actuals"
+import { staticPlanActuals, type PlanActuals } from "./plan-actuals-types"
 import type { RebuildPlanData } from "./rebuild-plan-data"
 
 const wan = (yuan: number) => Math.round(yuan / 1e4)
 
-export function toRebuildCategoryPeriods(data: RebuildPlanData): CategoryPeriodsData {
-  const actual2026 = ACTUAL_BY_CATEGORY_YUAN[2026] ?? {}
+export function toRebuildCategoryPeriods(
+  data: RebuildPlanData,
+  actuals: PlanActuals = staticPlanActuals()
+): CategoryPeriodsData {
+  const actual2026 = actuals.byCategoryByYear[2026] ?? {}
   const sources = [...data.categories]
     .sort((a, b) => b.amount - a.amount)
     .map((c, index) => ({

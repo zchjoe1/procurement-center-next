@@ -1,28 +1,27 @@
 /**
- * 2027 计划结果快照（数据卷文件：data/plan-rebuild/2027.json）。
+ * 2027 计划结果快照（SQLite：plan_rebuild_snapshots）。
  *
- * 目的：内存缓存为空（重启 / 上传后清缓存）时不必等 NC 桥冷取 20 秒：
- * - buildRebuildPlanData 先读快照立即返回，后台再刷新；
- * - 每次成功刷新后原子写（tmp + rename）最新 RebuildPlanData，失败只 warn；
- * - 读取时校验基本形状，损坏/缺失按无快照处理。
+ * 目的：与质量页一致，把计算结果持久化在本地数据库，由后台定时任务刷新：
+ * - 内存缓存为空（重启 / 上传后清缓存）时先读库立即返回，后台再刷新；
+ * - 每次成功刷新后 upsert 最新 RebuildPlanData，失败保留旧快照；
+ * - 读取时校验基本形状，损坏/缺失按无快照处理，首次访问自动重建写库。
  *
- * 测试用 PLAN_REBUILD_DATA_DIR 覆盖根目录（默认 process.cwd()，与其它数据文件一致）。
+ * ⛔ 与 annual_plans / annual_plan_details（历史正式版）隔离，不动老方案数据。
  */
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
-import path from "node:path"
+import { prisma } from "@/lib/db"
 
 import type { RebuildCategory, RebuildPlanData, RebuildRow } from "./rebuild-plan-data"
 
-export function planSnapshotRootDir(): string {
-  return process.env.PLAN_REBUILD_DATA_DIR || process.cwd()
-}
-
-export function planSnapshotPath(root = planSnapshotRootDir()) {
-  return path.join(root, "data", "plan-rebuild", "2027.json")
-}
+export const PLAN_SNAPSHOT_YEAR = 2027
+/**
+ * 算法口径版本：改 rebuild-plan-data.ts 的价格/需求/库存/分类口径时必须递增，
+ * 否则旧快照会被继续复用、计划金额与数量不会随新算法更新。
+ */
+export const PLAN_ALGO_VERSION = "2026-12-31-plan-lock"
 
 type PlanSnapshotFile = {
   version: 1
+  algoVersion: string
   savedAt: string
   data: RebuildPlanData
 }
@@ -90,50 +89,60 @@ export function isValidPlanData(value: unknown): value is RebuildPlanData {
   return true
 }
 
-export async function loadPlanSnapshot(
-  root = planSnapshotRootDir()
-): Promise<RebuildPlanData | null> {
-  const file = planSnapshotPath(root)
-  let text: string
+export async function loadPlanSnapshot(): Promise<RebuildPlanData | null> {
+  let dataJson: string | null
   try {
-    // ⛔ turbopackIgnore：运行期数据卷快照，不纳入 build 文件追踪。
-    text = await readFile(/* turbopackIgnore: true */ file, "utf8")
+    const row = await prisma.planRebuildSnapshot.findUnique({
+      where: { year: PLAN_SNAPSHOT_YEAR },
+      select: { dataJson: true },
+    })
+    dataJson = row?.dataJson ?? null
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException)?.code
-    if (code !== "ENOENT") {
-      console.warn("[plan-rebuild] 读取计划快照失败，按无快照处理：", error)
-    }
+    console.warn("[plan-rebuild] 读取计划快照失败，按无快照处理：", error)
     return null
   }
+  if (!dataJson) return null
   try {
-    const parsed = JSON.parse(text) as unknown
+    const parsed = JSON.parse(dataJson) as unknown
     if (!isObject(parsed) || parsed.version !== 1 || !isValidPlanData(parsed.data)) {
       console.warn("[plan-rebuild] 计划快照格式不正确，按无快照处理")
+      return null
+    }
+    if (parsed.algoVersion !== PLAN_ALGO_VERSION) {
+      console.warn("[plan-rebuild] 计划算法版本已变更，按无快照处理并重新计算")
       return null
     }
     return parsed.data
   } catch (error) {
     console.warn(
-      "[plan-rebuild] 计划快照文件损坏，按无快照处理：" +
+      "[plan-rebuild] 计划快照数据损坏，按无快照处理：" +
         (error instanceof Error ? error.message : String(error))
     )
     return null
   }
 }
 
-export async function savePlanSnapshot(
-  data: RebuildPlanData,
-  root = planSnapshotRootDir()
-): Promise<void> {
-  const file = planSnapshotPath(root)
-  const dir = path.dirname(file)
-  await mkdir(dir, { recursive: true })
+export async function savePlanSnapshot(data: RebuildPlanData): Promise<void> {
   const payload: PlanSnapshotFile = {
     version: 1,
+    algoVersion: PLAN_ALGO_VERSION,
     savedAt: new Date().toISOString(),
     data,
   }
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
-  await writeFile(tmp, JSON.stringify(payload), "utf8")
-  await rename(tmp, file)
+  const dataJson = JSON.stringify(payload)
+  const savedAt = new Date()
+  await prisma.planRebuildSnapshot.upsert({
+    where: { year: PLAN_SNAPSHOT_YEAR },
+    create: {
+      year: PLAN_SNAPSHOT_YEAR,
+      dataJson,
+      generatedAt: data.generatedAt,
+      savedAt,
+    },
+    update: {
+      dataJson,
+      generatedAt: data.generatedAt,
+      savedAt,
+    },
+  })
 }

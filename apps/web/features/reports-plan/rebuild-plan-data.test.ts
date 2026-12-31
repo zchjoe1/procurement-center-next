@@ -1,11 +1,24 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/lib/db", () => ({ prisma: { $queryRawUnsafe: vi.fn() } }))
+const snapshotStore = vi.hoisted(() => ({
+  row: null as null | { year: number; dataJson: string; generatedAt: string; savedAt: Date },
+}))
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    $queryRawUnsafe: vi.fn(),
+    planRebuildSnapshot: {
+      findUnique: vi.fn(async () => snapshotStore.row),
+      upsert: vi.fn(async (args: { create: typeof snapshotStore.row }) => {
+        snapshotStore.row = args.create
+      }),
+    },
+  },
+}))
 
 import { prisma } from "@/lib/db"
 import {
@@ -14,7 +27,7 @@ import {
   invalidatePlanCache,
   type RebuildPlanData,
 } from "./rebuild-plan-data"
-import { loadPlanSnapshot, planSnapshotPath, savePlanSnapshot } from "./plan-snapshot"
+import { loadPlanSnapshot, savePlanSnapshot } from "./plan-snapshot"
 import { DEFAULT_SALES_PLAN_CATEGORIES } from "./sales-plan-2027"
 
 const queryMock = prisma.$queryRawUnsafe as unknown as ReturnType<typeof vi.fn>
@@ -71,18 +84,16 @@ async function waitUntil(check: () => boolean | Promise<boolean>, timeout = 3000
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), "pcn-plan-rebuild-"))
-  process.env.PLAN_REBUILD_DATA_DIR = root
   process.env.PLAN_SALES_DATA_DIR = path.join(root, "sales-empty")
 })
 
 afterAll(async () => {
-  delete process.env.PLAN_REBUILD_DATA_DIR
   delete process.env.PLAN_SALES_DATA_DIR
   await rm(root, { recursive: true, force: true })
 })
 
 beforeEach(async () => {
-  await rm(path.join(root, "data", "plan-rebuild"), { recursive: true, force: true })
+  snapshotStore.row = null
   invalidatePlanCache()
   warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
   queryMock.mockReset().mockResolvedValue(invoiceFixture)
@@ -95,7 +106,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("buildRebuildPlanData 磁盘快照", () => {
+describe("buildRebuildPlanData 数据库快照", () => {
   it("不再生成 3602 反包焊丝汇总行（加工原材料不计那 3000 多万）", async () => {
     // 对照：只有正常发票时的总额
     const baseline = await buildRebuildPlanData(true)
@@ -122,7 +133,7 @@ describe("buildRebuildPlanData 磁盘快照", () => {
   })
 
   it("缓存空但有快照：立即返回快照，后台刷新成功后更新内存缓存与快照", async () => {
-    await savePlanSnapshot(oldSnapshot, root)
+    await savePlanSnapshot(oldSnapshot)
     let releaseBridge!: () => void
     const gate = new Promise<void>((resolve) => { releaseBridge = resolve })
     fetchMock.mockImplementation(async (input: unknown) => {
@@ -141,20 +152,20 @@ describe("buildRebuildPlanData 磁盘快照", () => {
     await waitUntil(() => fetchMock.mock.calls.length >= 4)
     releaseBridge()
     await waitUntil(async () => {
-      const snap = await loadPlanSnapshot(root)
+      const snap = await loadPlanSnapshot()
       return !!snap && snap.generatedAt !== oldSnapshot.generatedAt
     })
     const fresh = await buildRebuildPlanData()
     expect(fresh.generatedAt).not.toBe(oldSnapshot.generatedAt)
     expect(fresh.total).not.toBe(oldSnapshot.total)
-    const snap = await loadPlanSnapshot(root)
+    const snap = await loadPlanSnapshot()
     expect(snap?.generatedAt).toBe(fresh.generatedAt)
     expect(snap?.total).toBe(fresh.total)
     expect(getLastPlanRefreshError()).toBeNull()
   })
 
-  it("无缓存也无快照：等待一次构建并写入新快照（返回前已落盘）", async () => {
-    await expect(stat(planSnapshotPath(root))).rejects.toThrow()
+  it("无缓存也无快照：等待一次构建并写入新快照（返回前已落库）", async () => {
+    expect(snapshotStore.row).toBeNull()
     let releaseBridge!: () => void
     const gate = new Promise<void>((resolve) => { releaseBridge = resolve })
     fetchMock.mockImplementation(async (input: unknown) => {
@@ -176,7 +187,7 @@ describe("buildRebuildPlanData 磁盘快照", () => {
       electrode: 86539.45, wire: 10279, strip: 288, flux: 4500,
       nonferrous: 636, total: 102242.45,
     })
-    const snap = await loadPlanSnapshot(root)
+    const snap = await loadPlanSnapshot()
     expect(snap).toEqual(data)
   })
 
@@ -215,24 +226,23 @@ describe("buildRebuildPlanData 磁盘快照", () => {
   })
 
   it("快照损坏时按无快照处理并告警，重新构建后覆盖为有效快照", async () => {
-    await mkdir(path.join(root, "data", "plan-rebuild"), { recursive: true })
-    await writeFile(planSnapshotPath(root), "{broken", "utf8")
+    snapshotStore.row = { year: 2027, dataJson: "{broken", generatedAt: "", savedAt: new Date() }
     const data = await buildRebuildPlanData()
     expect(data.total).toBeGreaterThan(0)
-    expect(warnSpy.mock.calls.some((args: unknown[]) => String(args[0]).includes("计划快照文件损坏"))).toBe(true)
-    const snap = await loadPlanSnapshot(root)
+    expect(warnSpy.mock.calls.some((args: unknown[]) => String(args[0]).includes("计划快照数据损坏"))).toBe(true)
+    const snap = await loadPlanSnapshot()
     expect(snap?.generatedAt).toBe(data.generatedAt)
   })
 
   it("force=true 等新构建；失败回退旧快照且不覆盖它，成功后更新快照", async () => {
-    await savePlanSnapshot(oldSnapshot, root)
+    await savePlanSnapshot(oldSnapshot)
     invalidatePlanCache()
     fetchMock.mockRejectedValue(new Error("bridge down"))
 
     const fallback = await buildRebuildPlanData(true)
     expect(fallback.generatedAt).toBe(oldSnapshot.generatedAt)
     expect(getLastPlanRefreshError()).toBe("bridge down")
-    const stillOld = await loadPlanSnapshot(root)
+    const stillOld = await loadPlanSnapshot()
     expect(stillOld?.generatedAt).toBe(oldSnapshot.generatedAt)
     expect(warnSpy.mock.calls.some((args: unknown[]) => String(args[0]).includes("回退旧缓存/快照"))).toBe(true)
 
@@ -240,7 +250,7 @@ describe("buildRebuildPlanData 磁盘快照", () => {
     const fresh = await buildRebuildPlanData(true)
     expect(fresh.generatedAt).not.toBe(oldSnapshot.generatedAt)
     expect(getLastPlanRefreshError()).toBeNull()
-    const snap = await loadPlanSnapshot(root)
+    const snap = await loadPlanSnapshot()
     expect(snap?.generatedAt).toBe(fresh.generatedAt)
   })
 })

@@ -11,6 +11,7 @@ import { runMailSync } from "./mail-service"
 import { warmDecisionCaches } from "./keepalive"
 import { INVENTORY_DAY_TABLE_DDL } from "./inventory-quote"
 import { invalidateQualitySnapshot } from "./quality-data"
+import { invalidatePlanActuals } from "@/features/reports-plan/plan-actuals-live"
 
 /**
  * 后台调度器（单进程，Next instrumentation 启动时挂上）。
@@ -549,7 +550,13 @@ export function startScheduler() {
       startupDelayMs: envInt("SCHEDULER_STARTUP_DELAY_MS", 90_000),
       catchUp: process.env.SCHEDULER_CATCH_UP !== "0",
       shadow,
-      run: syncInvoicesJob,
+      run: async () => {
+        const result = await syncInvoicesJob()
+        // 实际采购发票落库后作废计划页「实际采购」缓存：计划金额/数量不变，
+        // 完成率与计划 vs 实际自动跟着新发票刷新。
+        if (result.ok) invalidatePlanActuals()
+        return result
+      },
     },
     {
       name: "ledger-sync",
