@@ -7,11 +7,7 @@ import type {
   PlanCategory,
   PlanDetail,
 } from "./plan-types"
-import {
-  ACTUAL_BY_CATEGORY_YUAN,
-  ACTUAL_THROUGH,
-  ACTUAL_TOTAL_YUAN,
-} from "./data/plan-actuals"
+import { staticPlanActuals, type PlanActuals } from "./plan-actuals-types"
 
 export type RangeMode = "year" | "month" | "quarter"
 
@@ -54,8 +50,8 @@ export const num = (value: number, digits = 0) =>
 /** 元 → 亿元，保留两位；计划表的钱都是这个量级。 */
 export const yi = (yuan: number) => num(yuan / 1e8, 2)
 
-export function kpiOf(plan: AnnualPlan) {
-  const actual = ACTUAL_TOTAL_YUAN[plan.year] ?? 0
+export function kpiOf(plan: AnnualPlan, actuals: PlanActuals = staticPlanActuals()) {
+  const actual = actuals.totalByYear[plan.year] ?? 0
   const pct = plan.total > 0 ? (actual / plan.total) * 100 : null
   const splitTotal = (plan.cash ?? 0) + (plan.acceptance ?? 0)
   return {
@@ -65,7 +61,7 @@ export function kpiOf(plan: AnnualPlan) {
     cashShare: splitTotal > 0 ? ((plan.cash ?? 0) / splitTotal) * 100 : null,
     cash: plan.cash,
     acceptance: plan.acceptance,
-    through: ACTUAL_THROUGH[plan.year] ?? "",
+    through: actuals.throughByYear[plan.year] ?? "",
   }
 }
 
@@ -138,8 +134,8 @@ export type CompareRow = {
 }
 
 /** 只比金额：数量混用吨/公斤/张/只/个，不能加总。 */
-export function compareRows(plan: AnnualPlan): CompareRow[] {
-  const byCategory = ACTUAL_BY_CATEGORY_YUAN[plan.year] ?? {}
+export function compareRows(plan: AnnualPlan, actuals: PlanActuals = staticPlanActuals()): CompareRow[] {
+  const byCategory = actuals.byCategoryByYear[plan.year] ?? {}
   return plan.categories.map((c) => {
     const actual = actualAmountOf(c.name, byCategory)
     return {

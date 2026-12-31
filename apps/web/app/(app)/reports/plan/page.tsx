@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { cookies } from "next/headers"
 
 import { PlanReport } from "@/features/reports-plan/plan-report"
+import { getPlanActuals } from "@/features/reports-plan/plan-actuals-live"
 import { buildRebuildPlanData } from "@/features/reports-plan/rebuild-plan-data"
 import { SESSION_COOKIE, getSessionUser } from "@/lib/auth"
 
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic"
 
 export default async function ReportsPlanPage() {
   // 空库且 NC 桥不可用时允许降级为空态（不抛 500），与库存页一致。
-  const [rebuild, cookieStore] = await Promise.all([
+  const [rebuild, actuals, cookieStore] = await Promise.all([
     buildRebuildPlanData().catch((error) => {
       console.warn(
         "[reports/plan] 加载重建计划失败，降级为空态：",
@@ -23,6 +24,7 @@ export default async function ReportsPlanPage() {
       )
       return null
     }),
+    getPlanActuals(),
     cookies(),
   ])
   const user = await getSessionUser(cookieStore.get(SESSION_COOKIE)?.value).catch(
@@ -31,7 +33,7 @@ export default async function ReportsPlanPage() {
   const canUpload = user?.role === "admin"
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col items-start gap-4">
-      <PlanReport initialData={rebuild} canUpload={canUpload} />
+      <PlanReport initialData={rebuild} actuals={actuals} canUpload={canUpload} />
     </div>
   )
 }

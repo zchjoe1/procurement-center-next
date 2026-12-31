@@ -1,17 +1,22 @@
 // @vitest-environment node
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
-import os from "node:os"
-import path from "node:path"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+const store = vi.hoisted(() => ({
+  row: null as null | { year: number; dataJson: string; generatedAt: string; savedAt: Date },
+}))
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    planRebuildSnapshot: {
+      findUnique: vi.fn(async () => store.row),
+      upsert: vi.fn(async (args: { create: typeof store.row }) => {
+        store.row = args.create
+      }),
+    },
+  },
+}))
 
-import {
-  isValidPlanData,
-  loadPlanSnapshot,
-  planSnapshotPath,
-  planSnapshotRootDir,
-  savePlanSnapshot,
-} from "./plan-snapshot"
+import { prisma } from "@/lib/db"
+import { isValidPlanData, loadPlanSnapshot, PLAN_ALGO_VERSION, savePlanSnapshot } from "./plan-snapshot"
 import type { RebuildPlanData } from "./rebuild-plan-data"
 
 const sample: RebuildPlanData = {
@@ -34,47 +39,57 @@ const sample: RebuildPlanData = {
   invoiceRows: 1,
 }
 
-let root = ""
 let warnSpy: ReturnType<typeof vi.spyOn>
 
-beforeEach(async () => {
-  root = await mkdtemp(path.join(os.tmpdir(), "pcn-plan-snapshot-"))
+beforeEach(() => {
+  store.row = null
   warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+  vi.mocked(prisma.planRebuildSnapshot.findUnique).mockClear()
+  vi.mocked(prisma.planRebuildSnapshot.upsert).mockClear()
 })
 
-afterEach(async () => {
+afterEach(() => {
   warnSpy.mockRestore()
-  delete process.env.PLAN_REBUILD_DATA_DIR
-  await rm(root, { recursive: true, force: true })
 })
 
-describe("计划结果快照存储", () => {
-  it("原子写入 data/plan-rebuild/2027.json（version/savedAt/data）并能读回", async () => {
-    await savePlanSnapshot(sample, root)
-    const file = planSnapshotPath(root)
-    expect(file).toBe(path.join(root, "data", "plan-rebuild", "2027.json"))
-    const raw = JSON.parse(await readFile(file, "utf8"))
+describe("计划结果快照存储（SQLite plan_rebuild_snapshots）", () => {
+  it("upsert 写入 plan_rebuild_snapshots（version/savedAt/data）并能读回", async () => {
+    await savePlanSnapshot(sample)
+    expect(prisma.planRebuildSnapshot.upsert).toHaveBeenCalledTimes(1)
+    expect(store.row?.year).toBe(2027)
+    expect(store.row?.generatedAt).toBe(sample.generatedAt)
+    const raw = JSON.parse(store.row!.dataJson)
     expect(raw.version).toBe(1)
+    expect(raw.algoVersion).toBe(PLAN_ALGO_VERSION)
     expect(typeof raw.savedAt).toBe("string")
     expect(raw.data).toEqual(sample)
-    expect(await loadPlanSnapshot(root)).toEqual(sample)
+    expect(await loadPlanSnapshot()).toEqual(sample)
+  })
+
+  it("算法版本变更时旧快照失效，需按新算法重算", async () => {
+    await savePlanSnapshot(sample)
+    store.row!.dataJson = JSON.stringify({
+      version: 1,
+      algoVersion: "old-algo",
+      savedAt: "2026-12-01T00:00:00.000Z",
+      data: sample,
+    })
+    await expect(loadPlanSnapshot()).resolves.toBeNull()
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("计划算法版本已变更"))
   })
 
   it("缺失、JSON 损坏、基本形状不合法都按无快照处理（损坏时 warn）", async () => {
-    expect(await loadPlanSnapshot(root)).toBeNull()
+    expect(await loadPlanSnapshot()).toBeNull()
 
-    const file = planSnapshotPath(root)
-    await savePlanSnapshot(sample, root)
-    await writeFile(file, "{bad-json", "utf8")
-    await expect(loadPlanSnapshot(root)).resolves.toBeNull()
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("计划快照文件损坏"))
+    await savePlanSnapshot(sample)
+    store.row!.dataJson = "{bad-json"
+    await expect(loadPlanSnapshot()).resolves.toBeNull()
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("计划快照数据损坏"))
 
-    await writeFile(
-      file,
-      JSON.stringify({ version: 1, savedAt: "x", data: { ...sample, total: "oops" } }),
-      "utf8"
-    )
-    await expect(loadPlanSnapshot(root)).resolves.toBeNull()
+    store.row!.dataJson = JSON.stringify({
+      version: 1, algoVersion: PLAN_ALGO_VERSION, savedAt: "x", data: { ...sample, total: "oops" },
+    })
+    await expect(loadPlanSnapshot()).resolves.toBeNull()
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("计划快照格式不正确"))
 
     expect(isValidPlanData({ ...sample, rows: [{ name: "x" }] })).toBe(false)
@@ -96,11 +111,12 @@ describe("计划结果快照存储", () => {
     ).toBe(false)
   })
 
-  it("PLAN_REBUILD_DATA_DIR 环境变量可覆盖根目录", async () => {
-    process.env.PLAN_REBUILD_DATA_DIR = root
-    expect(planSnapshotRootDir()).toBe(root)
-    expect(planSnapshotPath()).toBe(path.join(root, "data", "plan-rebuild", "2027.json"))
-    await savePlanSnapshot(sample)
-    expect(await loadPlanSnapshot()).toEqual(sample)
+  it("读取数据库异常时按无快照处理并告警", async () => {
+    vi.mocked(prisma.planRebuildSnapshot.findUnique).mockRejectedValueOnce(new Error("db busy"))
+    await expect(loadPlanSnapshot()).resolves.toBeNull()
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining("读取计划快照失败"),
+      expect.anything()
+    )
   })
 })

@@ -57,7 +57,7 @@ import type { RebuildPlanData } from "./rebuild-plan-data"
 import { annualPlanFromRebuild, splitQuarters } from "./rebuild-plan-view"
 import { toRebuildCategoryPeriods } from "./rebuild-chart-data"
 import { buildXlsxBytes, type Sheet } from "./xlsx-export"
-import { ACTUAL_BY_CATEGORY_YUAN } from "./data/plan-actuals"
+import { staticPlanActuals, type PlanActuals } from "./plan-actuals-types"
 import { PlanSalesUploadDialog } from "./plan-sales-upload-dialog"
 import {
   DEFAULT_SALES_PLAN_CATEGORIES,
@@ -72,9 +72,12 @@ const DETAIL_STYLE_UNMATCHED = [12, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 
 
 export function PlanReport({
   initialData,
+  actuals,
   canUpload = false,
 }: {
   initialData: RebuildPlanData | null
+  /** 服务端实时汇总的实际采购数据；缺省回退静态 plan-actuals（单测/SSR 兼容）。 */
+  actuals?: PlanActuals
   canUpload?: boolean
 }) {
   const [year, setYear] = useState(2027)
@@ -82,14 +85,15 @@ export function PlanReport({
   const [salesBusy, setSalesBusy] = useState(false)
   // 数据由路由页在服务端取好后传入，打开页面即带数据（与库存页/日报页一致）
   const rebuild = initialData
+  const actualsData = useMemo(() => actuals ?? staticPlanActuals(), [actuals])
 
   const plan = useMemo(() =>
     year === 2027 && rebuild ? annualPlanFromRebuild(rebuild) : null
   , [year, rebuild])
-  const kpi = useMemo(() => (plan ? kpiOf(plan) : null), [plan])
+  const kpi = useMemo(() => (plan ? kpiOf(plan, actualsData) : null), [plan, actualsData])
   const chartData = useMemo(() =>
-    rebuild && year === 2027 ? toRebuildCategoryPeriods(rebuild) : undefined
-  , [rebuild, year])
+    rebuild && year === 2027 ? toRebuildCategoryPeriods(rebuild, actualsData) : undefined
+  , [rebuild, year, actualsData])
   const metricItems = useMemo<InventoryMetric[]>(() => {
     if (!plan || !kpi) return []
     const payment = paymentSplitOf(plan, kpi)
@@ -153,7 +157,7 @@ export function PlanReport({
       if (!grouped.has(key)) grouped.set(key, [])
       grouped.get(key)!.push(detail)
     }
-    const actualByCategory = ACTUAL_BY_CATEGORY_YUAN[year] ?? {}
+    const actualByCategory = actualsData.byCategoryByYear[year] ?? {}
     return [...grouped.entries()].map(([name, details]) => {
       const planWan = details.reduce((sum: number, d: PlanDetail) => sum + d.amount, 0) / 1e4
       const actualWan = actualAmountOf(name, actualByCategory) / 1e4
@@ -197,7 +201,7 @@ export function PlanReport({
         })),
       }
     })
-  }, [rows, year, plan])
+  }, [rows, year, plan, actualsData])
 
   const exportXlsx = () => {
     if (!plan) return

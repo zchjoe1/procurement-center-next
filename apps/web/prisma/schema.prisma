@@ -793,3 +793,14 @@ model AnnualPlanDetail {
   @@index([year, seq])
   @@map("annual_plan_details")
 }
+
+/// 2027 采购计划重建结果快照（替代 data/plan-rebuild/2027.json）。
+/// 与 annual_plans / annual_plan_details（历史正式版）隔离，不动老方案数据。
+model PlanRebuildSnapshot {
+  year        Int      @id
+  dataJson    String   @map("data_json")
+  generatedAt String   @map("generated_at")
+  savedAt     DateTime @default(now()) @map("saved_at")
+
+  @@map("plan_rebuild_snapshots")
+}

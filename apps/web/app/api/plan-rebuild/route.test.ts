@@ -14,6 +14,10 @@ vi.mock("@/lib/require-session", () => ({
 vi.mock("@/lib/db", () => ({
   prisma: {
     $queryRawUnsafe: vi.fn().mockResolvedValue([]),
+    planRebuildSnapshot: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      upsert: vi.fn().mockResolvedValue(null),
+    },
   },
 }))
 vi.mock("@/lib/nc-bridge", () => ({
@@ -29,12 +33,10 @@ const origNcBridge = process.env.NC_BRIDGE_URL
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), "pcn-plan-rebuild-api-"))
-  process.env.PLAN_REBUILD_DATA_DIR = root
   process.env.PLAN_SALES_DATA_DIR = path.join(root, "sales-empty")
 })
 
 afterAll(async () => {
-  delete process.env.PLAN_REBUILD_DATA_DIR
   delete process.env.PLAN_SALES_DATA_DIR
   await rm(root, { recursive: true, force: true })
 })
