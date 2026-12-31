@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
-import { validateChannelBaseUrl } from "@/lib/channel-url-guard"
+import { resolveSafeChannelBaseUrl } from "@/lib/channel-url-guard"
 import { llmConfig } from "@/lib/llm"
 import { requireAdmin } from "@/lib/require-admin"
 
@@ -27,9 +27,18 @@ export async function GET(request: NextRequest) {
       { status: 400 }
     )
   }
-  const checked = validateChannelBaseUrl(baseUrl, "大模型网关地址")
+  const checked = await resolveSafeChannelBaseUrl(baseUrl, "大模型网关地址")
   if (!checked.ok) {
-    return NextResponse.json({ ok: false, error: checked.error }, { status: 400 })
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          checked.reason === "dns"
+            ? `无法连接大模型网关：${checked.error}`
+            : checked.error,
+      },
+      { status: checked.reason === "dns" ? 502 : 400 }
+    )
   }
   if (!apiKey) {
     return NextResponse.json(
@@ -48,6 +57,7 @@ export async function GET(request: NextRequest) {
       },
       signal: controller.signal,
       cache: "no-store",
+      redirect: "error",
     })
     if (!res.ok) {
       return NextResponse.json(

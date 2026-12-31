@@ -34,6 +34,16 @@ const STATIC_ASSET_RE =
   /\.(?:ico|png|jpe?g|gif|svg|webp|avif|css|js|mjs|map|txt|xml|woff2?|ttf|otf|eot|webmanifest)$/i
 
 /**
+ * 固定回环到本机监听端口，彻底解耦 request.url（避免 HTTPS 反代下误用 https 回环
+ * 或未来误开 trustHostHeader 时引入 Host 伪造 / SSRF）。
+ */
+function internalAuthMeUrl(): string {
+  const rawPort = (process.env.PORT ?? "").trim()
+  const port = /^\d+$/.test(rawPort) ? rawPort : "3000"
+  return `http://127.0.0.1:${port}/api/auth/me`
+}
+
+/**
  * 放行并把（已验过的）角色与账号显示信息写进下游请求头。
  * ⛔ 先删掉客户端自带的同名头，防伪造管理员角色/用户名骗过导航过滤与侧栏显示。
  * 姓名/账号可能含中文：HTTP 头只能放 ASCII，按 encodeURIComponent 编码。
@@ -95,9 +105,10 @@ export async function proxy(request: NextRequest) {
         username: cached.username,
       }
     } else {
-      const me = await fetch(new URL("/api/auth/me", request.url), {
+      const me = await fetch(internalAuthMeUrl(), {
         headers: { cookie },
         cache: "no-store",
+        redirect: "error",
       })
       payload = (await me.json()) as typeof payload
       if (payload.ok && cookie) {

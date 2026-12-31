@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getSessionUser, tokenFromCookie } from "@/lib/auth"
 import { bridgeAuthHeaders } from "@/lib/bridge-auth"
 import { getChannelValue, setLastTest } from "@/lib/channel-config"
-import { validateChannelBaseUrl } from "@/lib/channel-url-guard"
+import { resolveSafeChannelBaseUrl } from "@/lib/channel-url-guard"
 
 /**
  * 外部通道探活（系统设置页「测试连通」按钮）。仅管理员。
@@ -24,7 +24,7 @@ async function probeBridge(): Promise<{ ok: boolean; message: string }> {
   if (!base) {
     return { ok: false, message: "未配置桥地址（环境变量 NC_BRIDGE_URL 也未设置）" }
   }
-  const checked = validateChannelBaseUrl(base, "桥地址")
+  const checked = await resolveSafeChannelBaseUrl(base, "桥地址")
   if (!checked.ok) {
     return { ok: false, message: checked.error }
   }
@@ -35,6 +35,7 @@ async function probeBridge(): Promise<{ ok: boolean; message: string }> {
       signal: controller.signal,
       headers: bridgeAuthHeaders(),
       cache: "no-store",
+      redirect: "error",
     })
     return { ok: true, message: `可达（HTTP ${res.status}）` }
   } catch (error) {
@@ -53,7 +54,7 @@ async function probeBridge(): Promise<{ ok: boolean; message: string }> {
 
 async function probeLlm(): Promise<{ ok: boolean; message: string }> {
   const rawBase = await getChannelValue("llm.baseUrl")
-  const checked = validateChannelBaseUrl(rawBase, "大模型网关地址")
+  const checked = await resolveSafeChannelBaseUrl(rawBase, "大模型网关地址")
   if (!checked.ok) {
     return { ok: false, message: checked.error }
   }
@@ -69,6 +70,7 @@ async function probeLlm(): Promise<{ ok: boolean; message: string }> {
       headers: { Authorization: "Bearer " + apiKey },
       signal: controller.signal,
       cache: "no-store",
+      redirect: "error",
     })
     if (!res.ok) {
       return { ok: false, message: `网关返回 HTTP ${res.status}（Key 可能无效）` }

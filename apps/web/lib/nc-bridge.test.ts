@@ -9,10 +9,14 @@ import {
   type BridgeTable,
 } from "./nc-bridge"
 
-const { getChannelValue } = vi.hoisted(() => ({
+const { getChannelValue, lookup } = vi.hoisted(() => ({
   getChannelValue: vi.fn<(key: string) => Promise<string>>(),
+  lookup: vi.fn(),
 }))
 
+vi.mock("node:dns/promises", () => ({
+  lookup,
+}))
 vi.mock("@/lib/channel-config", () => ({
   getChannelValue: (key: string) => getChannelValue(key),
 }))
@@ -31,6 +35,7 @@ const origToken = process.env.NC_BRIDGE_TOKEN
 
 beforeEach(() => {
   getChannelValue.mockReset()
+  lookup.mockReset().mockResolvedValue([{ address: "10.0.0.9", family: 4 }])
   vi.stubGlobal("fetch", vi.fn())
 })
 
@@ -73,6 +78,7 @@ describe("bridgeGet", () => {
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe("http://bridge.local:18080/inventory")
     expect(init.cache).toBe("no-store")
+    expect(init.redirect).toBe("error")
     expect(init.headers).toEqual({})
   })
 
@@ -117,6 +123,16 @@ describe("bridgeGet", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue("plain-string"))
 
     await expect(bridgeGet("/inventory", 1000, 1)).rejects.toThrow("plain-string")
+  })
+
+  it("桥地址解析到云元数据 IP 时拦截且不发请求", async () => {
+    getChannelValue.mockResolvedValue("http://evil.nip.io:18080")
+    lookup.mockResolvedValueOnce([{ address: "169.254.169.254", family: 4 }])
+    const fetchMock = vi.fn()
+    vi.stubGlobal("fetch", fetchMock)
+
+    await expect(bridgeGet("/inventory")).rejects.toThrow("禁止指向")
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
 

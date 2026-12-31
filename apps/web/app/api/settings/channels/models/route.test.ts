@@ -9,7 +9,13 @@ const authMock = vi.hoisted(() => ({
 const llmMock = vi.hoisted(() => ({
   llmConfig: vi.fn(),
 }))
+const dnsMock = vi.hoisted(() => ({
+  lookup: vi.fn(),
+}))
 
+vi.mock("node:dns/promises", () => ({
+  lookup: dnsMock.lookup,
+}))
 vi.mock("@/lib/auth", () => ({
   getSessionUser: authMock.getSessionUser,
   tokenFromCookie: authMock.tokenFromCookie,
@@ -32,6 +38,7 @@ beforeEach(() => {
   authMock.getSessionUser.mockReset()
   authMock.tokenFromCookie.mockReset().mockImplementation((cookie) => cookie ?? "")
   llmMock.llmConfig.mockReset()
+  dnsMock.lookup.mockReset().mockResolvedValue([{ address: "10.0.0.9", family: 4 }])
   fetchMock = vi.fn()
   vi.stubGlobal("fetch", fetchMock)
 })
@@ -114,6 +121,7 @@ describe("GET /api/settings/channels/models", () => {
       "Bearer sk-secret-key"
     )
     expect(init.cache).toBe("no-store")
+    expect(init.redirect).toBe("error")
     expect(init.signal).toBeInstanceOf(AbortSignal)
   })
 
@@ -167,5 +175,20 @@ describe("GET /api/settings/channels/models", () => {
     body = await res.json()
     expect(body.error).toContain("无法连接大模型网关")
     expect(JSON.stringify(body)).not.toContain("sk-secret-key")
+  })
+
+  it("域名 DNS 解析到云元数据地址时返回 400 且不发起 fetch", async () => {
+    authMock.getSessionUser.mockResolvedValue({ role: "admin" })
+    llmMock.llmConfig.mockResolvedValue({
+      baseUrl: "http://evil.nip.io/v1",
+      apiKey: "sk-secret-key",
+    })
+    dnsMock.lookup.mockResolvedValueOnce([{ address: "169.254.169.254", family: 4 }])
+
+    const res = await GET(request("session=admin"))
+    expect(res.status).toBe(400)
+    const body = await res.json()
+    expect(body.error).toContain("禁止指向")
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

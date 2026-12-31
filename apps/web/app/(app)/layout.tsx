@@ -1,11 +1,11 @@
-import { cookies, headers } from "next/headers"
+import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
 
 import { AppShell } from "@/components/app-shell/app-shell"
 import {
   isSidebarOpen,
   SIDEBAR_STATE_COOKIE,
 } from "@/components/app-shell/sidebar-state"
-import { readSessionProfile } from "@/lib/session-header"
 import { getSessionUser, SESSION_COOKIE } from "@/lib/auth"
 import { getNotificationsSnapshotForUser } from "@/lib/notifications"
 import type { Notification } from "@/components/app-shell/notifications-data"
@@ -29,35 +29,24 @@ export default async function AppLayout({
   const defaultOpen = isSidebarOpen(
     cookieStore.get(SIDEBAR_STATE_COOKIE)?.value
   )
-  // 导航按角色过滤、侧栏显示真实登录者：proxy 已在本请求验过会话并把角色与
-  // 姓名/账号放进内部请求头，这里直接读，不再查第二次库；无头时（如未走 proxy
-  // 的调用）才回退查会话。
-  const requestHeaders = await headers()
-  const fromProxy = readSessionProfile((name) => requestHeaders.get(name))
-  let sessionUser: { name: string; username: string; role: string } | null = null
-  if (fromProxy.role || fromProxy.name || fromProxy.username) {
-    sessionUser = {
-      name: fromProxy.name,
-      username: fromProxy.username,
-      role: fromProxy.role ?? "",
-    }
-  } else {
-    const fallback = await getSessionUser(cookieStore.get(SESSION_COOKIE)?.value)
-    if (fallback) {
-      sessionUser = {
-        name: fallback.name,
-        username: fallback.username,
-        role: fallback.role,
-      }
-    }
+  // 纵深鉴权：直接按会话 Cookie 回查数据库，不信任可被 proxy 旁路伪造的内部请求头；
+  // 未登录立即跳转登录页，防止 SSR 业务数据在任何代理层绕过场景下泄露。
+  const user = await getSessionUser(cookieStore.get(SESSION_COOKIE)?.value)
+  if (!user) {
+    redirect("/sign-in")
   }
-  const role = sessionUser?.role || null
+  const sessionUser = {
+    name: user.name,
+    username: user.username,
+    role: user.role,
+  }
+  const role = user.role
 
   // 顶栏铃铛的真实通知（调度异常/资质到期/未绑工号）：服务端取一次，避免首屏后再闪出角标。
   let notifications: Notification[] = []
   let notifNow: number | undefined
   try {
-    if (sessionUser?.username) {
+    if (sessionUser.username) {
       const snapshot = await getNotificationsSnapshotForUser(
         sessionUser.username
       )

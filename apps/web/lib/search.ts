@@ -18,8 +18,8 @@ export type SearchGroup = {
 
 const PER_GROUP = 5
 
-// 全局搜索的结果缓存：60s 内同一关键词直接复用结果；按「角色 + 关键词」分键，
-// 管理员可见的页面组不串。quality_tests 已改走 entrust_no 前缀索引查询。
+// 全局搜索的结果缓存：60s 内同一关键词直接复用结果；按「角色 + NC 工号 + 关键词」分键，
+// 管理员可见的页面组与各人台账分权结果互不串用。quality_tests 已改走 entrust_no 前缀索引查询。
 const SEARCH_CACHE_TTL_MS = 60_000
 const SEARCH_CACHE_MAX = 200
 const searchCache = new Map<string, { at: number; groups: SearchGroup[] }>()
@@ -99,11 +99,16 @@ function entrustNoPrefixWhere(qParam: string) {
  * 数据全部来自本地库；页面入口来自导航配置（adminOnly 仅管理员可见）。
  * 查询统一用 Prisma 参数化条件（不接受任何拼接 SQL）；quality_tests 按委托号前缀走索引，避免 23 万行全表扫描。
  */
-export async function searchAll(input: string, opts: { isAdmin: boolean }): Promise<SearchGroup[]> {
+export async function searchAll(
+  input: string,
+  opts: { isAdmin: boolean; ncPerson?: string }
+): Promise<SearchGroup[]> {
   const raw = input.trim()
   // 单字符过于宽泛，还会无谓触发 7 张表的全表 LIKE；直接不查库。
   if (raw.length < 2) return []
-  const cacheKey = `${opts.isAdmin ? "admin" : "user"}:${raw}`
+  // 台账按工号分权：缓存键必须包含 ncPerson，防止不同工号或未绑工号用户串数据。
+  const person = String(opts.ncPerson ?? "").trim()
+  const cacheKey = `${opts.isAdmin ? "admin" : "user"}\0${person}\0${raw}`
   const hit = cached(cacheKey)
   if (hit) return hit
   const q = raw.toLowerCase()
@@ -158,24 +163,55 @@ export async function searchAll(input: string, opts: { isAdmin: boolean }): Prom
       select: { id: true, materialName: true, grade: true, standardNo: true },
       take: PER_GROUP,
     }),
-    prisma.ledgerContract.findMany({
-      where: {
-        OR: [
-          { billcode: { contains: qParam } },
-          { name: { contains: qParam } },
-          { vendorName: { contains: qParam } },
-        ],
-      },
-      select: { pk: true, billcode: true, name: true, vendorName: true },
-      take: PER_GROUP,
-    }),
-    prisma.ledgerInvoice.findMany({
-      where: {
-        OR: [{ billcode: { contains: qParam } }, { supplierName: { contains: qParam } }],
-      },
-      select: { pk: true, billcode: true, supplierName: true, bizName: true },
-      take: PER_GROUP,
-    }),
+    // 台账合同/发票严格遵循按 NC 工号分权（与 lib/ledger-service.ts 一致）：
+    // 未绑定 NC 工号时不查台账，已绑定时仅查本人制单合同与经办发票。
+    person
+      ? prisma.ledgerContract.findMany({
+          where: {
+            AND: [
+              {
+                OR: [
+                  { makerCode: person },
+                  { makerName: person },
+                  { makerPk: person },
+                ],
+              },
+              {
+                OR: [
+                  { billcode: { contains: qParam } },
+                  { name: { contains: qParam } },
+                  { vendorName: { contains: qParam } },
+                ],
+              },
+            ],
+          },
+          select: { pk: true, billcode: true, name: true, vendorName: true },
+          take: PER_GROUP,
+        })
+      : Promise.resolve([]),
+    person
+      ? prisma.ledgerInvoice.findMany({
+          where: {
+            AND: [
+              {
+                OR: [
+                  { bizCode: person },
+                  { bizName: person },
+                  { bizPk: person },
+                ],
+              },
+              {
+                OR: [
+                  { billcode: { contains: qParam } },
+                  { supplierName: { contains: qParam } },
+                ],
+              },
+            ],
+          },
+          select: { pk: true, billcode: true, supplierName: true, bizName: true },
+          take: PER_GROUP,
+        })
+      : Promise.resolve([]),
     prisma.qualityTest.findMany({
       where: {
         staleAt: null,

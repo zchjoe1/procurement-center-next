@@ -9,6 +9,7 @@
  */
 
 import { getChannelValue } from "@/lib/channel-config"
+import { resolveSafeChannelBaseUrl } from "@/lib/channel-url-guard"
 import { bridgeAuthHeaders } from "@/lib/bridge-auth"
 
 export async function bridgeBase(): Promise<string | null> {
@@ -23,15 +24,20 @@ export async function bridgeGet<T>(path: string, timeoutMs = 180_000, attempts =
   if (!base) {
     throw new Error("未配置 NC/LIMS 桥地址（系统设置 → 外部通道，或环境变量 NC_BRIDGE_URL）")
   }
+  const checked = await resolveSafeChannelBaseUrl(base, "NC/LIMS 桥地址")
+  if (!checked.ok) {
+    throw new Error(checked.error)
+  }
   let lastError: unknown
   for (let attempt = 0; attempt < Math.max(1, attempts); attempt++) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
     try {
-      const res = await fetch(`${base}${path}`, {
+      const res = await fetch(`${checked.normalized}${path}`, {
         signal: controller.signal,
         headers: bridgeAuthHeaders(),
         cache: "no-store",
+        redirect: "error",
       })
       if (!res.ok) throw new Error(`NC/LIMS 桥 ${path} 返回 HTTP ${res.status}`)
       return (await res.json()) as T

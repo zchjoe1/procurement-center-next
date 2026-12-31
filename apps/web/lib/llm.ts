@@ -13,7 +13,7 @@
  */
 
 import { getChannelValue } from "@/lib/channel-config"
-import { validateChannelBaseUrl } from "@/lib/channel-url-guard"
+import { resolveSafeChannelBaseUrl } from "@/lib/channel-url-guard"
 
 export interface LlmChannelConfig {
   baseUrl: string
@@ -57,7 +57,7 @@ async function callChat(
         "未配置大模型网关 Key（系统设置 → 外部通道 → 大模型网关，或环境变量 LLM_API_KEY）。标准识别走 New API 网关（需鉴权），请配置后重试。",
     }
   }
-  const checkedUrl = validateChannelBaseUrl(baseUrl, "大模型网关地址")
+  const checkedUrl = await resolveSafeChannelBaseUrl(baseUrl, "大模型网关地址")
   if (!checkedUrl.ok) {
     return { ok: false, message: checkedUrl.error }
   }
@@ -72,6 +72,7 @@ async function callChat(
         Authorization: "Bearer " + apiKey,
       },
       signal: ctrl.signal,
+      redirect: "error",
       body: JSON.stringify({
         model,
         messages: [
