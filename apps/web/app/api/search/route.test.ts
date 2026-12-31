@@ -12,8 +12,16 @@ const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 const keyword = `zzsearch${suffix}`
 const idBase = 880000000 + Math.floor(Math.random() * 100000)
 const username = `search_${suffix}`
+const usernameOther = `search_other_${suffix}`
+const usernameUnbound = `search_unbound_${suffix}`
+const personA = `NC_A_${suffix}`
+const personB = `NC_B_${suffix}`
 let userId = 0
+let userOtherId = 0
+let userUnboundId = 0
 const token = `search-${suffix}`
+const tokenOther = `search-other-${suffix}`
+const tokenUnbound = `search-unbound-${suffix}`
 
 function get(q: string, cookie?: string) {
   return new NextRequest(`http://localhost/api/search?q=${encodeURIComponent(q)}`, {
@@ -23,18 +31,48 @@ function get(q: string, cookie?: string) {
 
 beforeAll(async () => {
   clearSearchCache()
-  const user = await prisma.user.create({
-    data: {
-      username,
-      name: "搜索测试",
-      passwordHash: await hashPassword("pass-12345"),
-      role: "viewer",
-      status: "approved",
-    },
-  })
+  const pwd = await hashPassword("pass-12345")
+  const [user, userOther, userUnbound] = await Promise.all([
+    prisma.user.create({
+      data: {
+        username,
+        name: "搜索测试A",
+        passwordHash: pwd,
+        role: "viewer",
+        status: "approved",
+        ncPerson: personA,
+      },
+    }),
+    prisma.user.create({
+      data: {
+        username: usernameOther,
+        name: "搜索测试B",
+        passwordHash: pwd,
+        role: "viewer",
+        status: "approved",
+        ncPerson: personB,
+      },
+    }),
+    prisma.user.create({
+      data: {
+        username: usernameUnbound,
+        name: "搜索测试未绑",
+        passwordHash: pwd,
+        role: "viewer",
+        status: "approved",
+        ncPerson: "",
+      },
+    }),
+  ])
   userId = user.id
-  await prisma.session.create({
-    data: { token, userId, expiresAt: new Date(Date.now() + 3600_000) },
+  userOtherId = userOther.id
+  userUnboundId = userUnbound.id
+  await prisma.session.createMany({
+    data: [
+      { token, userId, expiresAt: new Date(Date.now() + 3600_000) },
+      { token: tokenOther, userId: userOtherId, expiresAt: new Date(Date.now() + 3600_000) },
+      { token: tokenUnbound, userId: userUnboundId, expiresAt: new Date(Date.now() + 3600_000) },
+    ],
   })
   await prisma.supplier.create({
     data: { id: idBase, name: `${keyword}供应商`, materials: `特种材料${suffix}`, status: "已定点" },
@@ -45,11 +83,55 @@ beforeAll(async () => {
   await prisma.materialStandard.create({
     data: { materialName: `${keyword}材料`, grade: "G1", standardNo: `Q/${keyword}` },
   })
-  await prisma.ledgerContract.create({
-    data: { pk: keyword, billcode: `HT-${keyword}`, name: `${keyword}合同`, amountCents: BigInt(100) },
+  await prisma.ledgerContract.createMany({
+    data: [
+      {
+        pk: keyword,
+        billcode: `HT-${keyword}-A`,
+        name: `${keyword}合同A`,
+        makerCode: personA,
+        amountCents: BigInt(100),
+      },
+      {
+        pk: `${keyword}-B`,
+        billcode: `HT-${keyword}-B`,
+        name: `${keyword}合同B`,
+        makerCode: personB,
+        amountCents: BigInt(200),
+      },
+      {
+        pk: `${keyword}-EMPTY`,
+        billcode: `HT-${keyword}-E`,
+        name: `${keyword}无归属合同`,
+        makerCode: "",
+        amountCents: BigInt(300),
+      },
+    ],
   })
-  await prisma.ledgerInvoice.create({
-    data: { pk: `inv-${keyword}`, billcode: `FP-${keyword}`, supplierName: `${keyword}发票商`, amountCents: BigInt(100) },
+  await prisma.ledgerInvoice.createMany({
+    data: [
+      {
+        pk: `inv-${keyword}`,
+        billcode: `FP-${keyword}-A`,
+        supplierName: `${keyword}发票商A`,
+        bizCode: personA,
+        amountCents: BigInt(100),
+      },
+      {
+        pk: `inv-${keyword}-B`,
+        billcode: `FP-${keyword}-B`,
+        supplierName: `${keyword}发票商B`,
+        bizCode: personB,
+        amountCents: BigInt(200),
+      },
+      {
+        pk: `inv-${keyword}-EMPTY`,
+        billcode: `FP-${keyword}-E`,
+        supplierName: `${keyword}无归属发票商`,
+        bizCode: "",
+        amountCents: BigInt(300),
+      },
+    ],
   })
   await prisma.qualityTest.create({
     data: { month: "2026-12", entrustNo: keyword, sampleName: `${keyword}样品`, sampleNo: "S1" },
@@ -86,8 +168,12 @@ afterAll(async () => {
   await prisma.supplierVisit.deleteMany({ where: { id: idBase + 1 } })
   await prisma.inventoryItem.deleteMany({ where: { code: keyword } })
   await prisma.materialStandard.deleteMany({ where: { materialName: { contains: keyword } } })
-  await prisma.ledgerContract.deleteMany({ where: { pk: keyword } })
-  await prisma.ledgerInvoice.deleteMany({ where: { pk: `inv-${keyword}` } })
+  await prisma.ledgerContract.deleteMany({
+    where: { pk: { in: [keyword, `${keyword}-B`, `${keyword}-EMPTY`] } },
+  })
+  await prisma.ledgerInvoice.deleteMany({
+    where: { pk: { in: [`inv-${keyword}`, `inv-${keyword}-B`, `inv-${keyword}-EMPTY`] } },
+  })
   await prisma.qualityTest.deleteMany({
     where: {
       entrustNo: {
@@ -100,8 +186,12 @@ afterAll(async () => {
       },
     },
   })
-  await prisma.session.deleteMany({ where: { userId } })
-  await prisma.user.deleteMany({ where: { id: userId } })
+  await prisma.session.deleteMany({
+    where: { userId: { in: [userId, userOtherId, userUnboundId] } },
+  })
+  await prisma.user.deleteMany({
+    where: { id: { in: [userId, userOtherId, userUnboundId] } },
+  })
 })
 
 describe("/api/search", () => {
@@ -112,12 +202,13 @@ describe("/api/search", () => {
     await expect(res.json()).resolves.toEqual({ ok: true, groups: [] })
   })
 
-  it("按业务域分组返回供应商、库存物料、标准、合同、发票、质量、考察结果", async () => {
+  it("按业务域分组返回结果，且合同/发票严格按 NC 工号分权，不串他人与缓存", async () => {
+    clearSearchCache()
     const res = await GET(get(keyword, token))
     expect(res.status).toBe(200)
     const body = (await res.json()) as {
       ok: boolean
-      groups: { key: string; label: string; items: { title: string; href: string }[] }[]
+      groups: { key: string; label: string; items: { id: string; title: string; href: string }[] }[]
     }
     const keys = body.groups.map((g) => g.key)
     expect(keys).toEqual(
@@ -129,10 +220,29 @@ describe("/api/search", () => {
     expect(byKey.suppliers.items[0]?.href).toContain("/ledger/suppliers?q=")
     expect(byKey.inventory.items[0]?.href).toMatch(/^\/entity\/material\/[^/]+$/)
     expect(byKey.standards.items[0]?.href).toMatch(/^\/ledger\/standards\/\d+$/)
+    expect(byKey.contracts.items.map((i) => i.title)).toEqual([`${keyword}合同A`])
     expect(byKey.contracts.items[0]?.href).toContain("/ledger/records?type=contract&q=")
+    expect(byKey.invoices.items.map((i) => i.title)).toEqual([`FP-${keyword}-A`])
     expect(byKey.invoices.items[0]?.href).toContain("/ledger/records?type=invoice&q=")
     expect(byKey.quality.items[0]?.href).toBe(`/analysis/quality/entrust/${keyword}`)
     expect(byKey.visits.items[0]?.href).toBe(`/ledger/suppliers/visits/${idBase + 1}`)
+
+    // 紧接着用另一工号 B 搜同一关键词（测试缓存键隔离 + 分权）：只能看到 B 自己的合同/发票
+    const resB = await GET(get(keyword, tokenOther))
+    const bodyB = (await resB.json()) as typeof body
+    const byKeyB = Object.fromEntries(bodyB.groups.map((g) => [g.key, g]))
+    expect(byKeyB.contracts.items.map((i) => i.title)).toEqual([`${keyword}合同B`])
+    expect(byKeyB.invoices.items.map((i) => i.title)).toEqual([`FP-${keyword}-B`])
+
+    // 未绑定 NC 工号的用户搜同一关键词：可搜公共业务域，绝不返回任何合同/发票
+    const resUnbound = await GET(get(keyword, tokenUnbound))
+    const bodyUnbound = (await resUnbound.json()) as typeof body
+    const keysUnbound = bodyUnbound.groups.map((g) => g.key)
+    expect(keysUnbound).toEqual(
+      expect.arrayContaining(["suppliers", "inventory", "standards", "quality", "visits"])
+    )
+    expect(keysUnbound).not.toContain("contracts")
+    expect(keysUnbound).not.toContain("invoices")
   })
 
   it("页面分组按关键词命中，且普通用户看不到管理员专属页面", async () => {

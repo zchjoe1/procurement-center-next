@@ -22,7 +22,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ ok: true, groups: [] }, { headers: NO_STORE_HEADERS })
   }
   try {
-    const groups = await searchAll(q, { isAdmin: user.role === "admin" })
+    const groups = await searchAll(q, {
+      isAdmin: user.role === "admin",
+      ncPerson: user.ncPerson,
+    })
     return NextResponse.json({ ok: true, groups }, { headers: NO_STORE_HEADERS })
   } catch (error) {
     console.error("全局搜索失败", error)

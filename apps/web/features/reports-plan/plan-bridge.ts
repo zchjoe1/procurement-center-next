@@ -1,4 +1,5 @@
 import { bridgeAuthHeaders } from "@/lib/bridge-auth"
+import { resolveSafeChannelBaseUrl } from "@/lib/channel-url-guard"
 import { bridgeBase } from "@/lib/nc-bridge"
 
 const DEFAULT_LOCAL_BRIDGE = "http://127.0.0.1:18080"
@@ -49,10 +50,15 @@ export async function fetchPlanBridgeJson(
   timeoutMs: number
 ): Promise<{ rows?: unknown[][] }> {
   const base = await resolvePlanBridgeUrl()
+  const checked = await resolveSafeChannelBaseUrl(base, "NC 桥地址")
+  if (!checked.ok) {
+    throw new PlanBridgeUnavailableError(checked.error, "unreachable")
+  }
   try {
-    const res = await fetch(base + path, {
+    const res = await fetch(checked.normalized + path, {
       signal: AbortSignal.timeout(timeoutMs),
       headers: bridgeAuthHeaders(),
+      redirect: "error",
     })
     if (!res.ok) {
       throw new PlanBridgeUnavailableError(

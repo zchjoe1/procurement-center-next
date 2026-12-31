@@ -15,7 +15,7 @@ import {
 } from "@/lib/channel-config"
 import {
   normalizeComparableBaseUrl,
-  validateChannelBaseUrl,
+  resolveSafeChannelBaseUrl,
 } from "@/lib/channel-url-guard"
 import { NO_STORE } from "@/lib/http-cache"
 
@@ -168,7 +168,9 @@ export async function PUT(request: NextRequest) {
     }
     const urlLabel = URL_LABELS[key]
     if (urlLabel && value.trim()) {
-      const checked = validateChannelBaseUrl(value, urlLabel)
+      const checked = await resolveSafeChannelBaseUrl(value, urlLabel, {
+        allowUnresolved: true,
+      })
       if (!checked.ok) {
         return NextResponse.json({ ok: false, error: checked.error }, { status: 400, headers: NO_STORE_HEADERS })
       }

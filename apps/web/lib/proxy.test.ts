@@ -287,4 +287,29 @@ describe("proxy role gate", () => {
     )
     expect(reblocked.status).toBe(401)
   })
+
+  it("回环校验固定请求 http://127.0.0.1:PORT/api/auth/me 且禁止重定向，不采信 request.url 的协议或主机名", async () => {
+    const origPort = process.env.PORT
+    process.env.PORT = "4123"
+    const calls = vi.fn(async () => ({
+      json: async () => ({ ok: true, role: "admin" }),
+    }))
+    vi.stubGlobal("fetch", calls)
+    try {
+      const req = new NextRequest(
+        new URL("/admin/users", "https://spoofed.example.com:8443"),
+        { headers: { cookie: "pc_sid=loopback-check" } }
+      )
+      const res = await proxy(req)
+      expect(res.status).toBe(200)
+      expect(calls).toHaveBeenCalledTimes(1)
+      const [url, init] = calls.mock.calls[0] as unknown as [string, RequestInit]
+      expect(url).toBe("http://127.0.0.1:4123/api/auth/me")
+      expect(init.redirect).toBe("error")
+      expect(init.cache).toBe("no-store")
+    } finally {
+      if (origPort === undefined) delete process.env.PORT
+      else process.env.PORT = origPort
+    }
+  })
 })

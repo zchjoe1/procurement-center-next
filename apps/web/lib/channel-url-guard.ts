@@ -1,3 +1,4 @@
+import { lookup as dnsLookup } from "node:dns/promises"
 import net from "node:net"
 
 /**
@@ -114,32 +115,53 @@ function isBlockedChannelIpv6(g: number[]): boolean {
 
 export type ChannelUrlValidation =
   | { ok: true; normalized: string }
-  | { ok: false; error: string }
+  | { ok: false; error: string; reason?: "invalid" | "blocked" | "dns" }
+
+export type ChannelDnsLookupAll = (
+  hostname: string,
+  options: { all: true; verbatim: true }
+) => Promise<Array<{ address: string; family: number }>>
+
+/** 判断 IP（IPv4 或 IPv6）是否属于通道禁止连接的未指定/链路本地/云元数据地址。 */
+export function isBlockedChannelIp(ip: string): boolean {
+  const stripped = ip.trim().replace(/^\[|\]$/g, "")
+  if (!stripped || stripped.includes("%")) return true
+  const ipKind = net.isIP(stripped)
+  if (ipKind === 4) {
+    const v4 = parseIpv4Number(stripped)
+    return v4 === null || isBlockedChannelIpv4(v4)
+  }
+  if (ipKind === 6) {
+    const groups = parseIpv6Groups(stripped)
+    return groups === null || isBlockedChannelIpv6(groups)
+  }
+  return false
+}
 
 export function validateChannelBaseUrl(raw: string, label = "通道地址"): ChannelUrlValidation {
   const trimmed = raw.trim()
   if (!trimmed) {
-    return { ok: false, error: `${label}不能为空` }
+    return { ok: false, error: `${label}不能为空`, reason: "invalid" }
   }
   if (/[\u0000-\u001f\u007f\s]/.test(trimmed)) {
-    return { ok: false, error: `${label}包含非法空白或控制字符` }
+    return { ok: false, error: `${label}包含非法空白或控制字符`, reason: "invalid" }
   }
 
   let parsed: URL
   try {
     parsed = new URL(trimmed)
   } catch {
-    return { ok: false, error: `${label}格式无效，请填写合法的 http(s) 地址` }
+    return { ok: false, error: `${label}格式无效，请填写合法的 http(s) 地址`, reason: "invalid" }
   }
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return { ok: false, error: `${label}仅支持 http:// 或 https:// 协议` }
+    return { ok: false, error: `${label}仅支持 http:// 或 https:// 协议`, reason: "invalid" }
   }
   if (parsed.username || parsed.password) {
-    return { ok: false, error: `${label}不能包含用户名或密码` }
+    return { ok: false, error: `${label}不能包含用户名或密码`, reason: "invalid" }
   }
   if (parsed.search || parsed.hash) {
-    return { ok: false, error: `${label}不能包含查询参数或锚点` }
+    return { ok: false, error: `${label}不能包含查询参数或锚点`, reason: "invalid" }
   }
 
   const hostname = parsed.hostname
@@ -147,27 +169,70 @@ export function validateChannelBaseUrl(raw: string, label = "通道地址"): Cha
     .replace(/\.+$/, "")
     .toLowerCase()
   if (!hostname || hostname.includes("%")) {
-    return { ok: false, error: `${label}主机名无效` }
+    return { ok: false, error: `${label}主机名无效`, reason: "invalid" }
   }
   if (BLOCKED_METADATA_HOSTS.has(hostname)) {
-    return { ok: false, error: `${label}禁止指向云元数据地址` }
+    return { ok: false, error: `${label}禁止指向云元数据地址`, reason: "blocked" }
   }
 
   const ipKind = net.isIP(hostname)
-  if (ipKind === 4) {
-    const v4 = parseIpv4Number(hostname)
-    if (v4 === null || isBlockedChannelIpv4(v4)) {
-      return { ok: false, error: `${label}禁止指向链路本地或云元数据地址` }
-    }
-  } else if (ipKind === 6) {
-    const groups = parseIpv6Groups(hostname)
-    if (groups === null || isBlockedChannelIpv6(groups)) {
-      return { ok: false, error: `${label}禁止指向链路本地或云元数据地址` }
+  if (ipKind === 4 || ipKind === 6) {
+    if (isBlockedChannelIp(hostname)) {
+      return { ok: false, error: `${label}禁止指向链路本地或云元数据地址`, reason: "blocked" }
     }
   }
 
   const cleanPath = parsed.pathname.replace(/\/+$/, "")
   return { ok: true, normalized: `${parsed.origin}${cleanPath}` }
+}
+
+/**
+ * 通道地址连接前纵深校验：在同步 URL/字面 IP 校验基础上执行 DNS 解析，
+ * 任一 A / AAAA 记录命中未指定、链路本地或云元数据网段即拒绝（防止域名绕过字面 IP 黑名单）。
+ */
+export async function resolveSafeChannelBaseUrl(
+  raw: string,
+  label = "通道地址",
+  opts: {
+    lookup?: ChannelDnsLookupAll
+    /** 为 true 时 DNS 暂不可解（如离线保存/单测）不阻断；但只要解出黑名单 IP 仍坚决拦截。 */
+    allowUnresolved?: boolean
+  } = {}
+): Promise<ChannelUrlValidation> {
+  const checked = validateChannelBaseUrl(raw, label)
+  if (!checked.ok) return checked
+
+  const parsed = new URL(checked.normalized)
+  const hostname = parsed.hostname
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.+$/, "")
+    .toLowerCase()
+  if (net.isIP(hostname)) {
+    return checked
+  }
+
+  const lookupFn: ChannelDnsLookupAll = opts.lookup ?? dnsLookup
+  let records: Array<{ address: string; family: number }>
+  try {
+    records = await lookupFn(hostname, { all: true, verbatim: true })
+  } catch {
+    if (opts.allowUnresolved) return checked
+    return { ok: false, error: `${label}主机名解析失败`, reason: "dns" }
+  }
+  if (!records.length) {
+    if (opts.allowUnresolved) return checked
+    return { ok: false, error: `${label}主机名解析失败`, reason: "dns" }
+  }
+  for (const record of records) {
+    if (isBlockedChannelIp(record.address)) {
+      return {
+        ok: false,
+        error: `${label}禁止指向链路本地或云元数据地址`,
+        reason: "blocked",
+      }
+    }
+  }
+  return checked
 }
 
 /** 用于比较两个 baseUrl 是否指向同一端点（忽略末尾斜杠与协议/域名大小写）。 */
