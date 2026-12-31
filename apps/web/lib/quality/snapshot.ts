@@ -359,6 +359,17 @@ async function yearAggregate(year: string): Promise<YearAggregate> {
   return agg
 }
 
+/** 批次列表可排序字段白名单（与质量分析表格 6 列一一对应）。 */
+export const QUALITY_SORT_FIELDS = [
+  "entrust_no",
+  "material",
+  "origin",
+  "spec",
+  "test_date",
+  "status",
+] as const
+export type QualitySortBy = (typeof QUALITY_SORT_FIELDS)[number]
+
 export type QualitySnapshotQuery = {
   year?: string
   page?: number
@@ -366,6 +377,8 @@ export type QualitySnapshotQuery = {
   search?: string
   verdict?: string
   status?: string
+  sortBy?: QualitySortBy
+  sortDir?: "asc" | "desc"
 }
 
 /**
@@ -477,6 +490,37 @@ export async function qualitySnapshot(
     list = list.filter((row) => row.state === query.status)
   }
 
+  // 显式排序：先复制，绝不原地改 merged.rows（年度缓存按检验日期降序共享）。
+  // 不传 sortBy 时沿用缓存默认顺序，零额外开销。
+  if (query.sortBy) {
+    const sortBy = query.sortBy
+    const dir = query.sortDir === "asc" ? 1 : -1
+    const valueOf = (row: QualityBatchRow): string => {
+      switch (sortBy) {
+        case "entrust_no":
+          return row.entrust_no || ""
+        case "material":
+          return row.material || ""
+        case "origin":
+          return row.origin || ""
+        case "spec":
+          return row.spec || ""
+        case "status":
+          return row.limsStatus === "已批准"
+            ? "已批准"
+            : row.state === "testing"
+              ? "检测中"
+              : row.verdict
+        case "test_date":
+        default:
+          return row.test_date || ""
+      }
+    }
+    list = [...list].sort(
+      (a, b) => dir * valueOf(a).localeCompare(valueOf(b), "zh-CN")
+    )
+  }
+
   const pageSize = Math.max(1, Math.min(200, Number(query.pageSize) || 20))
   const page = Math.max(1, Number(query.page) || 1)
   const total = list.length
@@ -584,6 +628,8 @@ export type QualityBatchQuery = {
   status?: "all" | "judged" | "testing"
   search?: string
   verdict?: "合格" | "不合格" | "未判定"
+  sortBy?: QualitySortBy
+  sortDir?: "asc" | "desc"
 }
 
 export type QualityBatchPage = {
@@ -608,6 +654,8 @@ export async function getQualityBatches(
     search: query.search,
     verdict: query.verdict,
     status: query.status === "judged" || query.status === "testing" ? query.status : undefined,
+    sortBy: query.sortBy,
+    sortDir: query.sortDir,
   })
   return {
     ok: true,

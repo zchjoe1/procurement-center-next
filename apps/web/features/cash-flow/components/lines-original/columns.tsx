@@ -11,7 +11,6 @@ import { cn } from "cn"
 
 import {
   FINANCE_MONTHS,
-  getFinanceDisplayValue,
   type FinanceTableRow,
   type FinanceView,
 } from "./data"
@@ -20,6 +19,8 @@ import {
 
 /** 对照实验：把原版月份列表头换成正式表的中文字段名（数据仍是原版 demo）。 */
 const LABEL_FIELDS = ["物料名称", "产地", "规格", "检验日期", "状态"]
+/** 固定列 id：与服务端排序白名单映射，避免用动态 month.key 导致排序参数漂移。 */
+const FIELD_IDS = ["material", "origin", "spec", "date", "status"] as const
 
 /** 对照实验：六列中文表头对应的真实检测字段 cell（不改表头，只改显示内容）。 */
 function QualityFieldCell({ row, index }: { row: FinanceTableRow; index: number }) {
@@ -44,7 +45,7 @@ function QualityFieldCell({ row, index }: { row: FinanceTableRow; index: number 
 }
 
 export function createTreasuryColumns({
-  view,
+  view: _view,
   visibleMonthKeys,
   isExpanded: _isExpanded,
   onToggleExpanded: _onToggleExpanded,
@@ -71,11 +72,18 @@ export function createTreasuryColumns({
       const isLatestVisibleMonth = index === shownMonths.length - 1
 
       return {
-        accessorFn: (row) => getFinanceDisplayValue(row.line, month.key, view),
+        accessorFn: (row) => {
+          const d = row.line.detail
+          return index === 0 ? row.line.label :
+            index === 1 ? d?.origin ?? "" :
+            index === 2 ? d?.spec ?? "" :
+            index === 3 ? d?.date ?? "" :
+            index === 4 ? d?.status ?? "" : ""
+        },
         // index 0 是「物料名称」列，也是唯一的 meta.autoSize 吸收列。
-        // 用固定 id（而非动态的 month.key），PREFILL 才能像库存页的 name
-        // 那样写死 data-col-id / --col-*-size，SSR 帧就把余量给对列。
-        id: index === 0 ? "material" : month.key,
+        // 用固定 id（而非动态的 month.key），PREFILL 才能写死
+        // data-col-id / --col-*-size，排序参数也不会随月份范围漂移。
+        id: FIELD_IDS[index] ?? month.key,
         header: ({ column }) => (
           <DataGridColumnHeader
             title={LABEL_FIELDS[index] ?? month.label}
@@ -102,7 +110,8 @@ export function createTreasuryColumns({
         // 六列总宽压到 656px，1024 窄屏也不用左右拖。产地/规格实测最长才
         // 10 字符，不该按 216/160 白占；宽屏余量仍由物料列 autoSize 吸收。
         size: index === 0 ? 160 : index === 1 ? 130 : index === 2 ? 100 : index === 3 ? 128 : 88,
-        enableSorting: false,
+        // 排序走服务端（/api/quality-rows?sortBy=&sortDir=），manualSorting: true。
+        enableSorting: true,
         meta: {
           // 容器多出的宽度交给物料名称列（内容最长，不锈钢丝全称要靠它铺开），
           // 委托编号/产地/规格/检验日期/状态保持定宽。
@@ -131,7 +140,7 @@ export function createTreasuryColumns({
           {row.original.line.detail?.entrust ?? row.original.line.label}
         </span>
       ),
-      enableSorting: false,
+      enableSorting: true,
       enableHiding: false,
       // 委托编号 240：真实编号最长 16 字符（262071（CHE507）N1），
       // 含左内边距留足余量；宽屏余量给物料列 autoSize，末列贴齐右缘、不留空白。
