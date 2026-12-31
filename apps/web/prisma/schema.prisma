@@ -804,3 +804,17 @@ model PlanRebuildSnapshot {
 
   @@map("plan_rebuild_snapshots")
 }
+
+/// 2027 上传销售计划解析结果（替代 data/sales-plans/2027.json）。
+/// 与 annual_plans / annual_plan_details（历史正式版）隔离，不动老方案数据。
+model SalesPlanSnapshot {
+  year         Int      @id
+  dataJson     String   @map("data_json")
+  originalName String   @map("original_name")
+  sha256       String
+  uploadedBy   String   @map("uploaded_by")
+  uploadedAt   String   @map("uploaded_at")
+  savedAt      DateTime @default(now()) @map("saved_at")
+
+  @@map("sales_plan_snapshots")
+}

@@ -10,8 +10,8 @@
  * - 未纳入本映射的分类/行保持原有三年中位数自动值；H08GX 两行与水玻璃三行仍由
  *   need-overrides.ts 人工固定，不由本模块接管。
  *
- * 组目标来源：优先使用用户上传并保存的销售计划（data/sales-plans/2027.json 解析结果，
- * 由调用方 loadSavedSalesPlan 后传入）；没有上传或文件损坏时回退到内置默认 2027 数值。
+ * 组目标来源：优先使用用户上传并保存的销售计划（SQLite sales_plan_snapshots 解析结果，
+ * 由调用方 loadSavedSalesPlan 后传入）；没有上传或数据损坏时回退到内置默认 2027 数值。
  *
  * 只改 need，并用现有 purchaseOf / amountOf 重算 total/qty/amount；
  * stock/reserve/price/years/source 等保持系统当前口径不动。
