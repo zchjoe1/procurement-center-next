@@ -1,5 +1,6 @@
 import { Badge } from "@/components/reui/badge"
 import { Frame, FramePanel } from "@/components/reui/frame"
+import { Progress } from "@/components/reui/progress"
 import { Button } from "@/components/ui/button"
 import { cn } from "cn"
 
@@ -31,7 +32,8 @@ function SpendCard({ line }: { line: Line }) {
   const overUnder = budget - forecast
   const finish = forecastEndOf(line)
   const slipDays = dayNumber(finish) - dayNumber(line.end)
-  const top = Math.max(1, budget, forecast)
+  const overMax = Math.max(forecast, actual)
+  const top = Math.max(1, budget, forecast, actual)
   const at = (value: number) => `${(value / top) * 100}%`
   const over = overUnder < 0
 
@@ -96,47 +98,57 @@ function SpendCard({ line }: { line: Line }) {
             </>
           ) : null}
         </p>
-        {/* The track is the budget: spent solid, still to come a soft tint,
-            and any overrun runs past the track's end in red. 这是预算/预测/超支/
-            实际的叠加刻度，不是单一填充比例，保留手写叠层而不套 ReUI Progress。 */}
-        <div aria-hidden="true" className="relative h-2">
-          <span
-            className="absolute inset-y-0 start-0 rounded-full bg-muted"
-            style={{ width: at(budget) }}
-          />
-          {forecast > actual ? (
-            <span
+        {/* The track is the budget; forecast and actual paint over it, and any
+            overrun continues in a second stacked Progress segment past the
+            track's end. Layered ReUI Progress bars keep the four meanings. */}
+        <div aria-hidden="true" className="flex h-2 w-full items-stretch">
+          <div className="grid min-w-0" style={{ width: at(budget) }}>
+            <Progress
+              value={100}
+              className="col-start-1 row-start-1 h-full rounded-full bg-muted"
+            />
+            {forecast > actual ? (
+              <Progress
+                value={budget > 0 ? (Math.min(forecast, budget) / budget) * 100 : 0}
+                className={cn(
+                  "col-start-1 row-start-1 h-full bg-info/30",
+                  over ? "rounded-s-full" : "rounded-full"
+                )}
+              />
+            ) : null}
+            <Progress
+              value={budget > 0 ? (Math.min(actual, budget) / budget) * 100 : 0}
               className={cn(
-                "absolute inset-y-0 start-0 bg-info/30",
-                over ? "rounded-s-full" : "rounded-full"
+                "col-start-1 row-start-1 h-full bg-info",
+                actual > budget ? "rounded-s-full" : "rounded-full"
               )}
-              style={{ width: at(Math.min(forecast, budget)) }}
             />
-          ) : null}
-          {over ? (
-            <span
-              className="absolute inset-y-0 rounded-e-full bg-destructive/30"
-              style={{
-                insetInlineStart: at(budget),
-                width: at(forecast - budget),
-              }}
-            />
-          ) : null}
-          <span
-            className={cn(
-              "absolute inset-y-0 start-0 bg-info",
-              actual > budget ? "rounded-s-full" : "rounded-full"
-            )}
-            style={{ width: at(Math.min(actual, budget)) }}
-          />
-          {actual > budget ? (
-            <span
-              className="absolute inset-y-0 bg-destructive"
-              style={{
-                insetInlineStart: at(budget),
-                width: at(actual - budget),
-              }}
-            />
+          </div>
+          {overMax > budget ? (
+            <div className="grid min-w-0" style={{ width: at(overMax - budget) }}>
+              {forecast > budget ? (
+                <Progress
+                  value={
+                    overMax > budget
+                      ? ((Math.min(forecast, overMax) - budget) /
+                          (overMax - budget)) *
+                        100
+                      : 0
+                  }
+                  className="col-start-1 row-start-1 h-full rounded-e-full bg-destructive/30"
+                />
+              ) : null}
+              {actual > budget ? (
+                <Progress
+                  value={
+                    overMax > budget
+                      ? ((actual - budget) / (overMax - budget)) * 100
+                      : 0
+                  }
+                  className="col-start-1 row-start-1 h-full bg-destructive"
+                />
+              ) : null}
+            </div>
           ) : null}
         </div>
         {/* A key only for what the bar draws: a closed line has nothing

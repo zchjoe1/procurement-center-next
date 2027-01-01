@@ -1,5 +1,9 @@
 import type { ReactNode } from "react"
+import { Activity, Flame, TriangleAlert, Wallet } from "lucide-react"
 import { cn } from "cn"
+
+import { Frame, FrameHeader, FramePanel } from "@/components/reui/frame"
+import { IconTile } from "@/components/reui/icon-tile"
 
 import {
   formatMoney,
@@ -12,53 +16,48 @@ import {
 import type { Range } from "./data"
 import { CAP_BOX, CAP_TRUNCATE, TrendBadge } from "./value-faces"
 
-// Hairlines: stacked on a phone, closing cash over the other three from @xl,
-// one row from @4xl. Static literals so Tailwind sees every edge.
-const EDGES = [
-  "border-b @xl:col-span-3 @4xl:col-span-1 @4xl:border-e @4xl:border-b-0",
-  "border-b @xl:border-e @xl:border-b-0",
-  "border-b @xl:border-e @xl:border-b-0",
-  "",
-]
-
-function Stat({
+function KpiStat({
   label,
+  icon,
+  tone,
   value,
   badge,
   meta,
-  edge,
 }: {
   label: string
+  icon: ReactNode
+  tone: string
   value: ReactNode
   badge?: ReactNode
   meta: string
-  edge: string
 }) {
   return (
-    <div
-      className={cn(
-        "flex min-w-0 flex-col gap-3 px-(--frame-panel-px) py-(--frame-panel-py)",
-        edge
-      )}
-    >
-      <span className="flex h-5 items-center text-sm text-muted-foreground">
-        <span className={CAP_BOX}>{label}</span>
-      </span>
-      <span className="flex h-7 items-center gap-2.5">
-        <span
-          className={cn(
-            "text-2xl font-semibold tracking-tight tabular-nums",
-            CAP_BOX
-          )}
-        >
-          {value}
+    <Frame dense className="min-w-0">
+      <FrameHeader className="flex-row items-center gap-2">
+        <IconTile variant="soft" size="sm" className={tone} aria-hidden="true">
+          {icon}
+        </IconTile>
+        <span className={cn("min-w-0 truncate text-xs text-foreground/70", CAP_BOX)}>
+          {label}
         </span>
-        {badge}
-      </span>
-      <span className="flex h-4 min-w-0 items-center text-xs text-muted-foreground tabular-nums">
-        <span className={CAP_TRUNCATE}>{meta}</span>
-      </span>
-    </div>
+      </FrameHeader>
+      <FramePanel className="flex flex-col gap-2 py-3.5">
+        <span className="flex h-7 min-w-0 items-center gap-2.5">
+          <span
+            className={cn(
+              "text-2xl font-semibold tracking-tight tabular-nums",
+              CAP_BOX
+            )}
+          >
+            {value}
+          </span>
+          {badge}
+        </span>
+        <span className="flex h-4 min-w-0 items-center text-xs text-muted-foreground tabular-nums">
+          <span className={CAP_TRUNCATE}>{meta}</span>
+        </span>
+      </FramePanel>
+    </Frame>
   )
 }
 
@@ -70,10 +69,11 @@ export function StatStrip({
   range: Range
 }) {
   return (
-    <div className="grid @xl:grid-cols-3 @4xl:grid-cols-[minmax(0,1.35fr)_repeat(3,minmax(0,1fr))]">
-      <Stat
-        edge={EDGES[0]}
+    <div className="grid gap-2 @2xl:grid-cols-2 @5xl:grid-cols-4">
+      <KpiStat
         label="Closing Cash"
+        icon={<Wallet />}
+        tone="text-success"
         value={formatMoney(stats.closing)}
         badge={
           <TrendBadge
@@ -84,9 +84,10 @@ export function StatStrip({
         }
         meta={`From ${formatMoney(stats.opening)} on ${stats.openedOn}`}
       />
-      <Stat
-        edge={EDGES[1]}
+      <KpiStat
         label="Net Cash Flow"
+        icon={<Activity />}
+        tone="text-info"
         value={formatSigned(stats.net)}
         badge={
           <TrendBadge
@@ -97,9 +98,10 @@ export function StatStrip({
         }
         meta={`${formatSigned(stats.priorNet)} ${range.prior}`}
       />
-      <Stat
-        edge={EDGES[2]}
+      <KpiStat
         label="Gross Burn"
+        icon={<Flame />}
+        tone="text-warning"
         value={
           <>
             {formatMoney(stats.burn)}
@@ -117,9 +119,10 @@ export function StatStrip({
         }
         meta={`${stats.cover.toFixed(1)} months of cash cover`}
       />
-      <Stat
-        edge={EDGES[3]}
+      <KpiStat
         label="Low Point"
+        icon={<TriangleAlert />}
+        tone="text-destructive"
         value={formatMoney(stats.low.balance)}
         meta={`${stats.low.when}, ${reserveGap(stats.headroom)} reserve`}
       />

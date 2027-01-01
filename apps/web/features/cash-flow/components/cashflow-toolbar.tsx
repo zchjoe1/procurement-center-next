@@ -9,11 +9,18 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Tooltip,
   TooltipContent,
@@ -93,7 +100,7 @@ export function CashflowToolbar({
   return (
     <div className={`flex flex-wrap items-center gap-2 ${AWAIT_WHOLE}`}>
       <ButtonGroup aria-label="Cash flow scope">
-        <ChoiceMenu
+        <ChoiceSelect
           title="Range"
           value={range}
           options={RANGES}
@@ -101,7 +108,7 @@ export function CashflowToolbar({
           detailOf={windowCaption}
           onChange={onRangeChange}
         />
-        <ChoiceMenu
+        <ChoiceSelect
           title="Granularity"
           value={granularity}
           options={GRANULARITIES}
@@ -110,18 +117,27 @@ export function CashflowToolbar({
         />
       </ButtonGroup>
       {/* Its own group, so a phone wraps it beside the actions. */}
-      <ButtonGroup aria-label="Chart view">
-        <ChoiceMenu
-          title="Chart View"
-          value={view}
-          options={VIEWS}
-          icons={VIEW_ICONS}
-          detailOf={(value) =>
-            VIEWS.find((option) => option.value === value)?.detail ?? ""
-          }
-          onChange={onViewChange}
-        />
-      </ButtonGroup>
+      <ToggleGroup
+        multiple={false}
+        value={[view]}
+        onValueChange={(value: string[]) => {
+          const picked = VIEWS.find((option) => option.value === value[0])
+          if (picked) onViewChange(picked.value)
+        }}
+        variant="outline"
+        aria-label="Chart view"
+      >
+        {VIEWS.map((option) => (
+          <ToggleGroupItem
+            key={option.value}
+            value={option.value}
+            aria-label={`Chart View: ${option.label}`}
+          >
+            {VIEW_ICONS[option.value]}
+            <span>{option.label}</span>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
       <ButtonGroup aria-label="Chart actions">
         <IconMenu label="Display options" icon={UI_ICONS.display}>
           <DropdownMenuGroup>
@@ -187,8 +203,8 @@ export function CashflowToolbar({
   )
 }
 
-/** A labelled trigger naming its value, over one radio group; a pick closes it. */
-function ChoiceMenu<T extends string>({
+/** A labelled Select naming its value; a pick closes it. */
+function ChoiceSelect<T extends string>({
   title,
   value,
   options,
@@ -205,54 +221,35 @@ function ChoiceMenu<T extends string>({
 }) {
   const current = options.find((option) => option.value === value) ?? options[0]
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          // The default size, 28px, where the block has sm: Margin's toolbar
-          // controls are 28px on every page, the line grid's under this one
-          // included (the developer's request, 2026-11-13).
-          <Button
-            type="button"
-            variant="outline"
-            size="default"
-            aria-label={`${title}: ${current.label}`}
-          />
-        }
-      >
-        {icons[current.value]}
-        <span className={CAP_BOX}>{current.trigger ?? current.label}</span>
-        {UI_ICONS.chevron}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-auto">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{title}</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuRadioGroup
-            value={value}
-            onValueChange={(next: string) => {
-              const picked = options.find((option) => option.value === next)
-              if (picked) onChange(picked.value)
-            }}
-          >
-            {options.map((option) => (
-              <DropdownMenuRadioItem
-                key={option.value}
-                value={option.value}
-                closeOnClick
-              >
-                {icons[option.value]}
-                {option.label}
-                {detailOf && (
-                  <span className="ms-auto ps-6 text-xs text-muted-foreground tabular-nums">
-                    {detailOf(option.value)}
-                  </span>
-                )}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Select
+      value={value}
+      onValueChange={(next: string | null) => {
+        const picked = options.find((option) => option.value === next)
+        if (picked) onChange(picked.value)
+      }}
+    >
+      <SelectTrigger aria-label={`${title}: ${current.label}`}>
+        <SelectValue>
+          {icons[current.value]}
+          <span className={CAP_BOX}>{current.trigger ?? current.label}</span>
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent align="start" alignItemWithTrigger={false}>
+        <SelectGroup>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {icons[option.value]}
+              {option.label}
+              {detailOf && (
+                <span className="ms-auto ps-6 text-xs text-muted-foreground tabular-nums">
+                  {detailOf(option.value)}
+                </span>
+              )}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   )
 }
 

@@ -1,4 +1,12 @@
 import { type ReactNode } from "react"
+import {
+  CalendarDaysIcon,
+  LayersIcon,
+  TrendingUp,
+  WalletIcon,
+} from "lucide-react"
+
+import { IconTile } from "@/components/reui/icon-tile"
 
 import {
   type ChartSource,
@@ -17,16 +25,23 @@ import { PlanLogo, GrowthBadge } from "./value-faces"
 
 function Stat({
   label,
+  icon,
   value,
   meta,
 }: {
   label: string
+  icon: ReactNode
   value: string
   meta: ReactNode
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-2 text-center @[41rem]:py-(--frame-panel-py) @[41rem]:not-first:border-s @[41rem]:not-first:ps-6 @[41rem]:not-last:pe-6">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dt className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <IconTile variant="outline" size="xs" aria-hidden="true">
+          {icon}
+        </IconTile>
+        <span className="min-w-0 text-center">{label}</span>
+      </dt>
       <dd className="flex min-w-0 flex-col gap-2">
         <span className="text-2xl leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums">
           {value}
@@ -69,6 +84,7 @@ export function StatStrip({
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-5 @[41rem]:-my-(--frame-panel-py) @[41rem]:grid-cols-4 @[41rem]:gap-0">
       <Stat
+        icon={<WalletIcon />}
         label={
           !point
             ? zh
@@ -114,6 +130,7 @@ export function StatStrip({
         }
       />
       <Stat
+        icon={<LayersIcon />}
         label={
           filter === "all"
             ? zh ? "主力品类" : "Top Plan"
@@ -133,6 +150,7 @@ export function StatStrip({
       />
       {yearMode ? (
         <Stat
+          icon={<CalendarDaysIcon />}
           label={zh ? "年均采购额" : "Yearly Average"}
           value={series.length ? formatMoney(yearAvg, source) : "—"}
           meta={
@@ -149,6 +167,7 @@ export function StatStrip({
         />
       ) : open?.forecast !== undefined && open.growth !== undefined ? (
         <Stat
+          icon={<CalendarDaysIcon />}
           label={
             zh
               ? `${formatMonth(source.openMonth ?? source.defaultMonth, source)}预计`
@@ -167,6 +186,7 @@ export function StatStrip({
         />
       ) : null}
       <Stat
+        icon={<TrendingUp />}
         label={zh ? (yearMode ? "年均增长" : "月度环比") : "Monthly Growth"}
         value={cagr === undefined ? "n/a" : formatPercent(cagr, true)}
         meta={

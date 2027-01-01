@@ -28,5 +28,9 @@ describe("OverviewTab", () => {
     expect(row).toHaveAttribute("data-slot", "button")
     fireEvent.click(row)
     expect(onOpenLine).toHaveBeenCalledWith(related[0].id)
+    // 多段预算条用多层 ReUI Progress 叠加，保留预算/预测/实际/超支语义。
+    expect(
+      document.querySelectorAll('[data-slot="reui-progress"]').length
+    ).toBeGreaterThanOrEqual(2)
   })
 })
