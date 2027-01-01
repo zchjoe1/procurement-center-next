@@ -57,7 +57,8 @@ type SummaryState = "ready" | "loading" | "failed"
 /** 不合格列表最多列出的行数；更多的走「查看全部」。 */
 const FAIL_ROWS = 6
 
-function marginTone(margin: number, target: number): Tone {
+function marginTone(margin: number, target: number | null): Tone {
+  if (target == null) return "void"
   if (margin >= target) return "good"
   return margin >= target - 0.05 ? "warn" : "risk"
 }
@@ -70,7 +71,8 @@ const TONE_TEXT: Record<Tone, string> = {
   void: "text-muted-foreground",
 }
 
-function RateBadge({ diff }: { diff: number }) {
+function RateBadge({ diff }: { diff: number | null }) {
+  if (diff == null) return null
   const up = diff >= 0
   return (
     <Badge
@@ -100,18 +102,20 @@ function SummaryBar({
 }: {
   value: number
   tone: Tone
-  target: number
+  target: number | null
   label: string
   className?: string
 }) {
   return (
     <span className={cn("relative flex min-w-0 items-center", className)}>
       <ToneBar value={value} tone={tone} label={label} className="flex-1" />
-      <span
-        aria-hidden="true"
-        className="absolute -inset-y-1 w-px bg-foreground/60"
-        style={{ left: `${target}%` }}
-      />
+      {target != null ? (
+        <span
+          aria-hidden="true"
+          className="absolute -inset-y-1 w-px bg-foreground/60"
+          style={{ left: `${target}%` }}
+        />
+      ) : null}
     </span>
   )
 }
@@ -185,7 +189,7 @@ export function MarginSummary({
                 <DropdownMenuItem
                   onClick={() =>
                     onCopy(
-                      `${metrics.period}: 合格率 ${metrics.rate}%，上月 ${metrics.prevRate}%，${metrics.pass}/${metrics.batches} 批合格。`,
+                      `${metrics.period}: 合格率 ${metrics.rate == null ? "—" : `${metrics.rate}%`}，上月 ${metrics.prevRate == null ? "—" : `${metrics.prevRate}%`}，${metrics.pass}/${metrics.batches} 批合格。`,
                       "摘要已复制"
                     )
                   }
@@ -217,13 +221,13 @@ export function MarginSummary({
                 质量合格率
               </div>
               <div className="mt-1 text-4xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
-                {formatPercent(metrics.rate / 100)}
+                {metrics.rate == null ? "—" : formatPercent(metrics.rate / 100)}
               </div>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5">
               <RateBadge diff={metrics.diff} />
               <span className="text-xs leading-4 text-muted-foreground tabular-nums">
-                上月 {metrics.prevRate}%
+                {metrics.prevRate == null ? "上月 —" : `上月 ${metrics.prevRate}%`}
                 {metrics.momPartial ? (
                   <span
                     className="ms-1 text-muted-foreground/80"
@@ -236,10 +240,12 @@ export function MarginSummary({
             </div>
           </div>
           <SummaryBar
-            value={Math.max(0, Math.min(100, metrics.rate))}
-            tone="good"
+            value={
+              metrics.rate == null ? 0 : Math.max(0, Math.min(100, metrics.rate))
+            }
+            tone={metrics.rate == null ? "void" : "good"}
             target={target}
-            label={`合格率 ${formatPercent(metrics.rate / 100)}，上月 ${metrics.prevRate}%`}
+            label={`合格率 ${metrics.rate == null ? "—" : formatPercent(metrics.rate / 100)}，上月 ${metrics.prevRate == null ? "—" : `${metrics.prevRate}%`}`}
             className="mt-3.5 w-full"
           />
           {/* 批次统计徽章：合格 / 不合格 / 共 */}
@@ -275,13 +281,18 @@ export function MarginSummary({
                 按品类 · 本月合格率
               </span>
               <span className="shrink-0 text-xs leading-4 text-muted-foreground/80 tabular-nums">
-                刻度 = 上月 {metrics.prevRate}%
+                {metrics.prevRate == null
+                  ? "无上月基准"
+                  : `刻度 = 上月 ${metrics.prevRate}%`}
               </span>
             </div>
             <ul className="flex flex-col">
               {metrics.categories.map((category) => {
                 const margin = category.rate / 100
-                const tone = marginTone(margin, target / 100)
+                const tone = marginTone(
+                  margin,
+                  target == null ? null : target / 100
+                )
                 return (
                   <li key={category.name}>
                     <button

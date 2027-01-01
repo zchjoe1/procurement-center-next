@@ -184,6 +184,28 @@ describe("MarginSummary", () => {
     expect(screen.getByText("本月无不合格批次")).toBeInTheDocument()
   })
 
+  it("零批次时显示「—」且不显示较上月差值", () => {
+    renderSummary({
+      metrics: {
+        ...QUALITY_SUMMARY_STUB,
+        rate: null,
+        prevRate: null,
+        diff: null,
+        pass: 0,
+        fail: 0,
+        batches: 0,
+        categories: [],
+        lowest: null,
+        failBatches: [],
+      },
+    })
+
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0)
+    expect(screen.getByText("上月 —")).toBeInTheDocument()
+    expect(screen.queryByText(/较上月/)).not.toBeInTheDocument()
+    expect(screen.getByText("无上月基准")).toBeInTheDocument()
+  })
+
   it("stands in while the month loads or fails", () => {
     const { props } = renderSummary({ state: "loading" })
 

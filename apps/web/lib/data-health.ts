@@ -46,6 +46,8 @@ export type HealthCurrent = {
   productAlerts: number
   materialAlerts: number
   todayBatches: number
+  /** 近 3 天（不含今日）检测批次数，用于识别周末/节假日休市而非同步断流。 */
+  recentBatches: number
   avgBatches: number
   staleRows: number
   totalQualityRows: number
@@ -143,19 +145,23 @@ export function evaluateDataHealth(
     })
   }
   // 3) 当日检测批次 vs 近 30 日均值
+  //    当日 0 批但近 3 天有过检测 ⇒ 视为休市/节假日（元旦、春节、周末），不报偏离；
+  //    连续 3 天以上无检测仍会告警，避免真实同步断流被长期掩盖。
   {
+    const holidayLike = cur.todayBatches === 0 && cur.recentBatches > 0
     const dev =
-      (cur.todayBatches < cur.avgBatches * th.qcDropRatio &&
+      !holidayLike &&
+      ((cur.todayBatches < cur.avgBatches * th.qcDropRatio &&
         cur.avgBatches - cur.todayBatches >= th.qcDropAbs) ||
-      (cur.todayBatches > cur.avgBatches * th.qcSpikeRatio &&
-        cur.todayBatches - cur.avgBatches >= th.qcSpikeAbs)
+        (cur.todayBatches > cur.avgBatches * th.qcSpikeRatio &&
+          cur.todayBatches - cur.avgBatches >= th.qcSpikeAbs))
     checks.push({
       key: "qualityToday",
       label: "当日检测批次",
       value: String(cur.todayBatches),
       base: cur.avgBatches.toFixed(1),
       dev,
-      brief: `${cur.todayBatches} 批（30 日均 ${cur.avgBatches.toFixed(1)}）`,
+      brief: `${cur.todayBatches} 批（30 日均 ${cur.avgBatches.toFixed(1)}）${holidayLike ? " · 休市" : ""}`,
     })
   }
   // 4) stale_at 非空占比
@@ -222,10 +228,12 @@ export function evaluateDataHealth(
 async function collectCurrent(now: Date, days: number): Promise<HealthCurrent> {
   const today = ymdLocal(now)
   const from = addDays(today, -days)
+  const recentFrom = addDays(today, -3)
   const [
     productAlerts,
     materialAlerts,
     todayBatches,
+    recentBatches,
     rangeBatches,
     totalQualityRows,
     staleRows,
@@ -235,6 +243,9 @@ async function collectCurrent(now: Date, days: number): Promise<HealthCurrent> {
     prisma.inventoryItem.count({ where: { kind: "product", status: { in: ["out", "low"] } } }),
     prisma.inventoryItem.count({ where: { kind: "raw", status: { in: ["out", "low"] } } }),
     prisma.qualityTest.count({ where: { testDate: today, staleAt: null } }),
+    prisma.qualityTest.count({
+      where: { testDate: { gte: recentFrom, lt: today }, staleAt: null },
+    }),
     prisma.qualityTest.count({
       where: { testDate: { gte: from, lt: today }, staleAt: null },
     }),
@@ -259,6 +270,7 @@ async function collectCurrent(now: Date, days: number): Promise<HealthCurrent> {
     productAlerts,
     materialAlerts,
     todayBatches,
+    recentBatches,
     avgBatches: rangeBatches / days,
     staleRows,
     totalQualityRows,

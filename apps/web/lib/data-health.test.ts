@@ -13,6 +13,7 @@ function current(overrides: Partial<HealthCurrent> = {}): HealthCurrent {
     productAlerts: 10,
     materialAlerts: 12,
     todayBatches: 6,
+    recentBatches: 0,
     avgBatches: 5,
     staleRows: 0,
     totalQualityRows: 1000,
@@ -73,6 +74,21 @@ describe("数据健康巡检断言", () => {
       prev()
     )
     expect(normal.deviations.map((c) => c.key)).not.toContain("qualityToday")
+  })
+
+  it("休市日（当日 0 批但近 3 天有检测）不报偏离；连续 3 天无检测仍报", () => {
+    const holiday = evaluateDataHealth(
+      current({ todayBatches: 0, recentBatches: 12, avgBatches: 21.5 }),
+      prev()
+    )
+    expect(holiday.deviations.map((c) => c.key)).not.toContain("qualityToday")
+    expect(holiday.checks.find((c) => c.key === "qualityToday")?.brief).toContain("休市")
+
+    const outage = evaluateDataHealth(
+      current({ todayBatches: 0, recentBatches: 0, avgBatches: 21.5 }),
+      prev()
+    )
+    expect(outage.deviations.map((c) => c.key)).toContain("qualityToday")
   })
 
   it("隔离行占比 >5% 偏离", () => {
