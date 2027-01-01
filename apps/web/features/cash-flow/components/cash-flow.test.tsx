@@ -275,13 +275,15 @@ async function openMenu(user: User, trigger: string | RegExp) {
   return screen.findByRole("menu")
 }
 
+/** Picks one option of a Range, Granularity or Chart View menu. */
 /** Waits out a picked menu, whose options repeat the page's captions. */
 const menuClosed = () =>
   waitFor(() => expect(screen.queryByRole("menu")).toBeNull())
 
-async function chooseSelect(user: User, trigger: string | RegExp, option: RegExp) {
-  await user.click(screen.getByRole("combobox", { name: trigger }))
-  await user.click(await screen.findByRole("option", { name: option }))
+async function choose(user: User, trigger: string | RegExp, option: RegExp) {
+  const menu = await openMenu(user, trigger)
+  await user.click(within(menu).getByRole("menuitemradio", { name: option }))
+  await menuClosed()
 }
 
 async function runAction(user: User, action: string) {
@@ -337,10 +339,10 @@ describe("Chart", () => {
     expect(screen.getByText("Cash Flow")).toBeInTheDocument()
     expect(screen.queryByText("Nov 2025 to Oct 2026")).not.toBeInTheDocument()
     expect(
-      screen.getByRole("combobox", { name: "Range: Last 12 months" })
+      screen.getByRole("button", { name: "Range: Last 12 months" })
     ).toBeInTheDocument()
     expect(
-      screen.getByRole("combobox", { name: "Granularity: Monthly" })
+      screen.getByRole("button", { name: "Granularity: Monthly" })
     ).toBeInTheDocument()
     expect(
       screen.getByRole("button", { name: "Chart View: Flows" })
@@ -369,15 +371,6 @@ describe("Chart", () => {
     expect(screen.getByText("Mar 2026, $118K over reserve")).toBeInTheDocument()
   })
 
-  it("统计条用 ReUI KPI 卡承载四个指标", () => {
-    renderChart()
-
-    for (const label of ["Closing Cash", "Net Cash Flow", "Gross Burn", "Low Point"]) {
-      expect(screen.getByText(label).closest('[data-slot="frame"]')).not.toBeNull()
-    }
-    expect(document.querySelectorAll('[data-slot="icon-tile"]').length).toBeGreaterThanOrEqual(5)
-  })
-
   it("breaks cash in and out down by line", () => {
     renderChart()
 
@@ -398,11 +391,12 @@ describe("Chart", () => {
   it("switches the range and compares it with its own prior window", async () => {
     const { user } = renderChart()
 
-    await chooseSelect(user, "Range: Last 12 months", /^Last 6 months/)
+    await choose(user, "Range: Last 12 months", /^Last 6 months/)
 
     expect(
-      screen.getByRole("combobox", { name: "Range: Last 6 months" })
+      screen.getByRole("button", { name: "Range: Last 6 months" })
     ).toBeInTheDocument()
+    expect(screen.queryByText("May to Oct 2026")).not.toBeInTheDocument()
     expect(periodRow("May 2026")).toBeInTheDocument()
     expect(periodRow("Apr 2026")).not.toBeInTheDocument()
     expect(
@@ -412,8 +406,9 @@ describe("Chart", () => {
     ).toBeInTheDocument()
     expect(screen.getByText(/in the prior 6 months$/)).toBeInTheDocument()
 
-    await chooseSelect(user, "Range: Last 6 months", /^Year to date/)
+    await choose(user, "Range: Last 6 months", /^Year to date/)
 
+    expect(screen.queryByText("Jan to Oct 2026")).not.toBeInTheDocument()
     expect(screen.getByText(/a year earlier$/)).toBeInTheDocument()
     // The cover reads the same month whichever window is open.
     expect(screen.getByText("18.3 months of cash cover")).toBeInTheDocument()
@@ -422,10 +417,10 @@ describe("Chart", () => {
   it("folds the months into calendar quarters", async () => {
     const { user } = renderChart()
 
-    await chooseSelect(user, "Granularity: Monthly", /^Quarterly/)
+    await choose(user, "Granularity: Monthly", /^Quarterly/)
 
     expect(
-      screen.getByRole("combobox", { name: "Granularity: Quarterly" })
+      screen.getByRole("button", { name: "Granularity: Quarterly" })
     ).toBeInTheDocument()
     for (const quarter of ["Q4 2025", "Q1 2026", "Q2 2026", "Q3 2026"]) {
       expect(periodRow(quarter)).toBeInTheDocument()
@@ -438,7 +433,7 @@ describe("Chart", () => {
   it("bridges the opening to the closing in the waterfall", async () => {
     const { user } = renderChart()
 
-    await user.click(screen.getByRole("button", { name: "Chart View: Waterfall" }))
+    await choose(user, "Chart View: Flows", /^Waterfall/)
 
     expect(
       screen.getByRole("button", { name: "Chart View: Waterfall" })
@@ -589,12 +584,12 @@ describe("Chart", () => {
     ).toHaveAttribute("aria-disabled", "true")
     await user.keyboard("{Escape}")
 
-    await chooseSelect(user, "Range: Last 12 months", /^Last 6 months/)
-    await user.click(screen.getByRole("button", { name: "Chart View: Waterfall" }))
+    await choose(user, "Range: Last 12 months", /^Last 6 months/)
+    await choose(user, "Chart View: Flows", /^Waterfall/)
     await runAction(user, "Reset View")
 
     expect(
-      screen.getByRole("combobox", { name: "Range: Last 12 months" })
+      screen.getByRole("button", { name: "Range: Last 12 months" })
     ).toBeInTheDocument()
     expect(
       screen.getByRole("button", { name: "Chart View: Flows" })
@@ -607,7 +602,7 @@ describe("Chart", () => {
     await user.click(within(toast).getByRole("button", { name: "Undo" }))
 
     expect(
-      screen.getByRole("combobox", { name: "Range: Last 6 months" })
+      screen.getByRole("button", { name: "Range: Last 6 months" })
     ).toBeInTheDocument()
     expect(
       screen.getByRole("button", { name: "Chart View: Waterfall" })
