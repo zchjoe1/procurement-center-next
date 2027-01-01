@@ -30,7 +30,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl \
  && rm -rf /var/lib/apt/lists/*
 ENV PRISMA_CLI_BINARY_TARGETS=debian-openssl-3.0.x
-# CI 传真实 SHA：既让 /api/health.version 不再是 0.1.0，也让 SW 脚本字节随构建变化。
+# CI 传真实 SHA：next.config.ts 会把它内联进 /api/health 的服务端 bundle，
+# 同时让 SW 脚本字节随构建变化。
 ARG GIT_SHA=unknown
 ENV GIT_SHA=${GIT_SHA}
 COPY . .
@@ -63,7 +64,8 @@ ENV HOSTNAME=0.0.0.0
 ENV TZ=Asia/Shanghai
 # ⛔ 绝对路径：相对路径会按构建期的 schema 位置解析，容器里指向不存在的目录。
 ENV DATABASE_URL="file:/app/apps/web/data/app.db"
-# /api/health 的 version 读 process.env.GIT_SHA，运行时必须可见。
+# 保留 GIT_SHA 便于 docker inspect 查看镜像构建信息；注意 /api/health 已改为
+# 读取构建时内联值，DC 继承旧容器的 GIT_SHA 不会再影响 health.version。
 ARG GIT_SHA=unknown
 ENV GIT_SHA=${GIT_SHA}
 
