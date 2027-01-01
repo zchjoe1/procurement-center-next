@@ -43,12 +43,10 @@ function PlanCard({
   line,
   expanded,
   onToggle,
-  isChild,
 }: {
   line: IFinanceLine
   expanded: boolean
   onToggle?: () => void
-  isChild: boolean
 }) {
   const f = line.planFields
   const unit = f?.unit && f.unit !== "—" ? f.unit : ""
@@ -61,28 +59,21 @@ function PlanCard({
   ]
 
   return (
-    <Card size="sm" className={cn("w-full", isChild && "bg-muted/20")}>
+    <Card size="sm" className="w-full">
       <div className="flex min-w-0 items-center gap-2 px-3">
-        {isChild ? (
-          <span className="size-6 shrink-0" aria-hidden="true" />
-        ) : (
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-label={`${expanded ? "收起" : "展开"}${line.label}的明细`}
-            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 outline-none"
-          >
-            <ChevronRightIcon
-              className={cn("size-4 transition-transform", expanded && "rotate-90")}
-              aria-hidden="true"
-            />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={`${expanded ? "收起" : "展开"}${line.label}的明细`}
+          className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 outline-none"
+        >
+          <ChevronRightIcon
+            className={cn("size-4 transition-transform", expanded && "rotate-90")}
+            aria-hidden="true"
+          />
+        </button>
         <span
-          className={cn(
-            "min-w-0 flex-1 truncate",
-            isChild ? "text-xs text-muted-foreground" : "text-sm font-semibold text-foreground"
-          )}
+          className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground"
           title={line.label}
         >
           {line.label}
@@ -117,6 +108,35 @@ function PlanCard({
             </div>
           ))}
         </div>
+        {/* 与 MobileMethodCards 同款节奏：子行在父卡内用发丝线相连，不另起独立卡片 */}
+        {expanded && (line.children?.length ?? 0) > 0 ? (
+          <div className="border-t border-border divide-y divide-border">
+            {(line.children ?? []).map((child) => {
+              const cf = child.planFields
+              return (
+                <div
+                  key={child.id}
+                  className="flex items-center justify-between gap-2 py-2 text-xs"
+                >
+                  <span
+                    className="min-w-0 truncate text-muted-foreground"
+                    title={child.label}
+                  >
+                    {child.label}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-foreground">
+                    {amountText(cf?.amount)}
+                    {cf?.qty != null ? (
+                      <span className="ms-1.5 text-muted-foreground">
+                        {numText(cf.qty)}
+                      </span>
+                    ) : null}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   )
@@ -146,21 +166,12 @@ export function MobilePlanCards({
           expandedIds[line.id] || (search && rootMatches.has(line.id))
         )
         return (
-          <div key={line.id} className="flex flex-col gap-2">
-            <PlanCard
-              line={line}
-              isChild={false}
-              expanded={expanded}
-              onToggle={() => onToggle(line.id)}
-            />
-            {expanded && (line.children?.length ?? 0) > 0 ? (
-              <div className="flex flex-col gap-2 ps-3">
-                {line.children?.map((child: IFinanceLine) => (
-                  <PlanCard key={child.id} line={child} isChild expanded={false} />
-                ))}
-              </div>
-            ) : null}
-          </div>
+          <PlanCard
+            key={line.id}
+            line={line}
+            expanded={expanded}
+            onToggle={() => onToggle(line.id)}
+          />
         )
       })}
     </div>
