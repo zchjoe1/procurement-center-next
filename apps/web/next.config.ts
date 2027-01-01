@@ -1,6 +1,16 @@
 import type { NextConfig } from "next"
 
+/** Docker build-arg 默认值是 unknown；只有真实提交号才写进服务端构建值。 */
+const rawGitSha = process.env.GIT_SHA?.trim()
+const buildSha =
+  rawGitSha && rawGitSha.toLowerCase() !== "unknown" ? rawGitSha : ""
+
 const nextConfig: NextConfig = {
+  // 构建时内联，供 /api/health 读取。dc 更新容器会沿用旧容器的 GIT_SHA，
+  // 但 Next 构建产物里已经固化了镜像自己的提交号，运行时 env 无法覆盖它。
+  env: {
+    PCN_BUILD_SHA: buildSha,
+  },
   // 关闭 X-Powered-By: Next.js 响应头，避免对外暴露框架指纹。
   poweredByHeader: false,
   // Prisma 带原生查询引擎（.node 文件），不能进 webpack/turbopack 打包，
