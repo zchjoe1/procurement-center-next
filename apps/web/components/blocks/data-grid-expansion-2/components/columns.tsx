@@ -717,7 +717,6 @@ export function createSummaryColumns({
   }
   const pointOf = (row: FinanceTableRow) => row.line.values[SUMMARY_KEY]
   const yoyCell = (row: FinanceTableRow) => {
-    if (isDetailRow(row)) return "—"
     const point = pointOf(row)
     if (!point || !point.plan) return "—"
     const pct = ((point.actual - point.plan) / Math.abs(point.plan)) * 100
@@ -726,11 +725,13 @@ export function createSummaryColumns({
 
   const rightCell = (
     render: (row: FinanceTableRow) => string,
-    color?: (row: FinanceTableRow) => string | undefined
+    color?: (row: FinanceTableRow) => string | undefined,
+    cellTitle?: (row: FinanceTableRow) => string | undefined
   ) => ({
     cell: ({ row }: { row: { original: FinanceTableRow } }) => (
       <div className="flex w-full justify-end">
         <span
+          title={cellTitle?.(row.original)}
           className={cn(
             "text-sm tabular-nums",
             color?.(row.original) ?? "text-foreground",
@@ -811,10 +812,31 @@ export function createSummaryColumns({
         title="占比"
         column={column}
         className="w-full justify-end text-right"
+        icon={
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <span
+                  className="inline-flex items-center text-muted-foreground"
+                  aria-label="占比口径说明"
+                >
+                  <InfoIcon className="size-3.5" />
+                </span>
+              }
+            />
+            <TooltipContent>
+              父行为占全表采购金额的比例；展开子行为占所属采购方式金额的比例（方式内占比）
+            </TooltipContent>
+          </Tooltip>
+        }
       />
     ),
     accessorFn: (row) => row.line.share ?? 0,
-    ...rightCell(shareCell),
+    ...rightCell(shareCell, undefined, (row) =>
+      isDetailRow(row)
+        ? "占所属采购方式金额的比例（方式内占比）"
+        : "占全表采购金额的比例"
+    ),
   }
 
   const planColumn: ColumnDef<DataGridFeatures, FinanceTableRow> = {
