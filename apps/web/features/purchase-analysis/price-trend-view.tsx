@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react"
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import {
   Area,
@@ -33,6 +33,14 @@ import { toast } from "sonner"
 
 import { useIsMobile } from "@/hooks/use-mobile"
 
+import {
+  Autocomplete,
+  AutocompleteContent,
+  AutocompleteEmpty,
+  AutocompleteInput,
+  AutocompleteItem,
+  AutocompleteList,
+} from "@/components/reui/autocomplete"
 import { Badge, type BadgeProps } from "@/components/reui/badge"
 import {
   Frame,
@@ -52,12 +60,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group"
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 import { Spinner } from "@/components/ui/spinner"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -131,9 +134,9 @@ const SWATCHES = {
 } as const
 
 const BAR_TONE = {
-  primary: "[&_[data-slot=progress-indicator]]:bg-(--color-indigo-500)",
-  high: "[&_[data-slot=progress-indicator]]:bg-warning",
-  low: "[&_[data-slot=progress-indicator]]:bg-success",
+  primary: "bg-(--color-indigo-500)",
+  high: "bg-warning",
+  low: "bg-success",
 } as const
 
 export type PctBand = "high" | "mid" | "low"
@@ -465,24 +468,6 @@ function WatchSearch({
 }) {
   const [q, setQ] = useState("")
   const [open, setOpen] = useState(false)
-  const [activeIdx, setActiveIdx] = useState(-1)
-  const wrapRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false)
-    }
-    document.addEventListener("mousedown", onDown)
-    document.addEventListener("keydown", onKey)
-    return () => {
-      document.removeEventListener("mousedown", onDown)
-      document.removeEventListener("keydown", onKey)
-    }
-  }, [open])
 
   const scope = cat ? `${cat}样本` : "指数样本"
   const hasKw = q.trim().length > 0
@@ -501,58 +486,46 @@ function WatchSearch({
     onPick(name)
     setOpen(false)
     setQ("")
-    setActiveIdx(-1)
   }
 
   return (
-    <div ref={wrapRef} className="relative max-sm:w-full sm:w-64">
-      <InputGroup className="h-7 w-full">
-        <InputGroupAddon align="inline-start">
-          <SearchIcon />
-        </InputGroupAddon>
-        <InputGroupInput
-          aria-label="查询材料"
-          role="combobox"
-          aria-expanded={open}
-          aria-controls="watch-search-listbox"
-          aria-autocomplete="list"
-          aria-activedescendant={
-            open && activeIdx >= 0 ? `watch-search-opt-${activeIdx}` : undefined
-          }
-          placeholder="查材料价格，如 萤石"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value)
-            setOpen(true)
-            setActiveIdx(-1)
-          }}
-          onFocus={() => setOpen(true)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault()
-              setOpen(true)
-              setActiveIdx((i) =>
-                list.length ? Math.min(list.length - 1, i + 1) : -1
-              )
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault()
-              setActiveIdx((i) => Math.max(0, i - 1))
-            } else if (e.key === "Enter" && list.length > 0) {
-              e.preventDefault()
-              pick(list[activeIdx >= 0 ? activeIdx : 0].name)
-            }
-          }}
-        />
-      </InputGroup>
-      {open ? (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-50 mt-1 w-full min-w-72 rounded-lg border p-1 shadow-md">
-          {list.length === 0 ? (
-            <div className="text-muted-foreground px-2 py-6 text-center text-xs">
-              {cat
-                ? `当前品类（${cat}）内没有匹配材料`
-                : "没有匹配的指数样本材料"}
-            </div>
-          ) : (
+    <div className="relative max-sm:w-full sm:w-64">
+      <Autocomplete
+        items={list}
+        filter={null}
+        value={q}
+        onValueChange={(value, details) => {
+          // 选中候选项后由 pick 清空输入；忽略 Base UI 回填的 item label。
+          if (details.reason === "item-press") return
+          setQ(value)
+          setOpen(true)
+        }}
+        open={open}
+        onOpenChange={setOpen}
+        openOnInputClick
+        itemToStringValue={(item: PriceCandidate) => item.name}
+      >
+        <div className="relative">
+          <SearchIcon
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 z-10 size-3.5 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <AutocompleteInput
+            aria-label="查询材料"
+            placeholder="查材料价格，如 萤石"
+            className="h-7 pl-7 text-xs"
+          />
+        </div>
+        <AutocompleteContent
+          align="end"
+          className="w-72 max-w-[calc(100vw-1rem)] p-1"
+        >
+          <AutocompleteEmpty className="px-2 py-6 text-xs">
+            {cat
+              ? `当前品类（${cat}）内没有匹配材料`
+              : "没有匹配的指数样本材料"}
+          </AutocompleteEmpty>
+          {list.length > 0 ? (
             <>
               <div className="text-muted-foreground flex items-center justify-between gap-2 px-2 py-1.5 text-[11px]">
                 <span>
@@ -566,35 +539,22 @@ function WatchSearch({
                 </span>
                 <span className="shrink-0">近 12 月采购额</span>
               </div>
-              <div
-                id="watch-search-listbox"
-                role="listbox"
-                aria-label="材料查询结果"
-                className="max-h-64 overflow-y-auto"
-              >
-                {list.map((c, i) => {
+              <AutocompleteList scrollAreaClassName="max-h-64">
+                {(c) => {
                   const inWatch = watchedNames.has(c.name)
                   return (
-                    <div
+                    <AutocompleteItem
                       key={c.name}
-                      id={`watch-search-opt-${i}`}
-                      role="option"
-                      aria-selected={i === activeIdx}
-                      onMouseEnter={() => setActiveIdx(i)}
-                      className={`group/row flex items-center justify-between gap-2 rounded-md ps-2 pe-1 ${
-                        i === activeIdx ? "bg-muted" : "hover:bg-muted"
-                      }`}
+                      value={c}
+                      onClick={() => pick(c.name)}
+                      className="group/row flex items-center justify-between gap-2 rounded-md px-2 py-0.5 text-xs"
                     >
-                      <button
-                        type="button"
-                        onClick={() => pick(c.name)}
-                        className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left text-xs"
-                      >
+                      <div className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left">
                         <span className="truncate font-medium">{c.name}</span>
                         <span className="text-muted-foreground shrink-0">
                           {c.category}
                         </span>
-                      </button>
+                      </div>
                       {isAdmin && !inWatch ? (
                         <Button
                           type="button"
@@ -602,10 +562,11 @@ function WatchSearch({
                           size="xs"
                           disabled={busy != null}
                           aria-label={`把 ${c.name} 加入盯盘`}
-                          onClick={() => onAdd(c.name)}
-                          className={`shrink-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none ${
-                            i === activeIdx ? "opacity-100" : "opacity-0"
-                          }`}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onAdd(c.name)
+                          }}
+                          className="shrink-0 opacity-0 transition-opacity group-hover/row:opacity-100 group-data-[highlighted]/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none"
                         >
                           <PlusIcon />
                           加入盯盘
@@ -618,18 +579,17 @@ function WatchSearch({
                       <span className="text-muted-foreground w-14 shrink-0 text-right text-xs tabular-nums">
                         {c.amount12Wan.toLocaleString("zh-CN")} 万
                       </span>
-                    </div>
+                    </AutocompleteItem>
                   )
-                })}
-              </div>
+                }}
+              </AutocompleteList>
             </>
-          )}
-        </div>
-      ) : null}
+          ) : null}
+        </AutocompleteContent>
+      </Autocomplete>
     </div>
   )
 }
-
 /**
  * 重点材料盯盘下钻抽屉：house sheet 壳层（line-sheet-shared），右侧浮动 31rem。
  * 两种来源共用同一抽屉：
@@ -1605,11 +1565,13 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
                           {row.name}
                         </span>
                         <div className="relative flex min-w-0 flex-1 items-center">
-                          <Progress
-                            value={row.bar}
-                            aria-label={`${row.name} 价格指数`}
-                            className={`min-w-0 flex-1 ${BAR_TONE.primary} [&_[data-slot=progress-indicator]]:transition-none`}
-                          />
+                          <div className="bg-muted h-1 w-full min-w-0 flex-1 overflow-hidden rounded-md">
+                            <Progress
+                              value={row.bar}
+                              aria-label={`${row.name} 价格指数`}
+                              className={`h-full rounded-md ${BAR_TONE.primary}`}
+                            />
+                          </div>
                           <span
                             aria-hidden="true"
                             data-slot="category-base-tick"
@@ -1750,11 +1712,13 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
                         </span>
                       ) : (
                         <div className="flex items-center gap-2">
-                          <Progress
-                            value={row.pct}
-                            aria-label={`${row.name} 历史分位`}
-                            className={`w-20 ${PCT_BAR[pctBand(row.pct) ?? "mid"]} [&_[data-slot=progress-indicator]]:transition-none`}
-                          />
+                          <div className="bg-muted h-1 w-20 overflow-hidden rounded-md">
+                            <Progress
+                              value={row.pct}
+                              aria-label={`${row.name} 历史分位`}
+                              className={`h-full rounded-md ${PCT_BAR[pctBand(row.pct) ?? "mid"]}`}
+                            />
+                          </div>
                           <span className="w-10 text-right text-xs tabular-nums">
                             {row.pct}%
                           </span>

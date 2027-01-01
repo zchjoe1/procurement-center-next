@@ -38,6 +38,11 @@ import {
 import { IconTile } from "@/components/reui/icon-tile";
 import { Button } from "@/components/ui/button";
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -646,20 +651,19 @@ export function SupplierCertView({
           <FramePanel className="p-0">
             <div className="border-border flex flex-col gap-2 border-b px-4 py-2.5 @3xl:min-h-12 @3xl:flex-row @3xl:items-center @3xl:gap-2 @3xl:py-0">
               <div className="flex items-center gap-2 @3xl:contents">
-                <div className="relative min-w-0 flex-1 @3xl:w-[272px] @3xl:flex-none">
-                  <Search
-                    className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
-                    aria-hidden="true"
-                  />
-                  <input
+                <InputGroup className="border-border bg-card h-8 min-w-0 flex-1 @3xl:w-[272px] @3xl:flex-none">
+                  <InputGroupAddon align="inline-start">
+                    <Search aria-hidden="true" />
+                  </InputGroupAddon>
+                  <InputGroupInput
                     type="search"
                     value={search}
                     onChange={(event) => changeSearch(event.target.value)}
                     placeholder="搜索供应商、证件名称或证号"
                     aria-label="搜索供应商、证件名称或证号"
-                    className="border-border bg-card placeholder:text-muted-foreground focus-visible:ring-ring h-8 w-full border pr-2.5 pl-8 text-xs focus-visible:ring-2 focus-visible:outline-none"
+                    className="text-xs"
                   />
-                </div>
+                </InputGroup>
                 <div className="shrink-0 @3xl:order-3 @3xl:ml-auto">
                   <Select
                     value={type}

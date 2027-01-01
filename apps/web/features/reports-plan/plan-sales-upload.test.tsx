@@ -166,4 +166,29 @@ describe("年度计划 · 上传销售计划入口与弹窗", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/仅支持 \.xlsx/)
     expect(screen.getByRole("button", { name: "确认并重算" })).toBeDisabled()
   })
+
+  it("上传区为隐藏 input + 自定义按钮/拖放区，拖放文件同样触发预览", async () => {
+    const fetchMock = mockPreviewResponse()
+    render(<PlanSalesUploadDialog open onOpenChange={() => {}} />)
+
+    const input = screen.getByLabelText("销售计划文件")
+    expect(input).toHaveAttribute("type", "file")
+    expect(input).toHaveClass("hidden")
+    expect(
+      screen.getByRole("button", { name: /选择文件/ })
+    ).toBeInTheDocument()
+
+    const file = new File(["xlsx-bytes"], "2027年内销销售计划.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    })
+    fireEvent.drop(
+      screen.getByText(/拖到此处，或点击选择/).closest("div")!,
+      { dataTransfer: { files: [file] } }
+    )
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(
+      screen.getByText(/识别结果：2027年内销销售计划\.xlsx/)
+    ).toBeInTheDocument()
+  })
 })

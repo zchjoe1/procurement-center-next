@@ -11,7 +11,7 @@ import { cn } from "cn"
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
 
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 
 import {
   AGGREGATION_LABEL,
@@ -133,11 +133,13 @@ export function MetricNode({
           </span>
           {data.goal ? (
             <>
-              <Progress
-                value={data.goal.progress}
-                aria-label={`${data.goal.progress}% toward ${data.goal.label}`}
-                className="ms-auto w-10 shrink-0"
-              />
+              <div className="bg-muted ms-auto h-1 w-10 shrink-0 overflow-hidden rounded-md">
+                <Progress
+                  value={data.goal.progress}
+                  aria-label={`${data.goal.progress}% toward ${data.goal.label}`}
+                  className="h-full rounded-md"
+                />
+              </div>
               <span className="shrink-0 tabular-nums">
                 {data.goal.progress}%
               </span>

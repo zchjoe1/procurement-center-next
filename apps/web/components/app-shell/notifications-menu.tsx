@@ -43,7 +43,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import {
@@ -173,10 +173,10 @@ function MiniProgress({
 }) {
   const indicatorColor =
     variant === "success"
-      ? "**:data-[slot=progress-indicator]:bg-success"
+      ? "bg-success"
       : value >= 80
-        ? "**:data-[slot=progress-indicator]:bg-warning"
-        : "**:data-[slot=progress-indicator]:bg-primary"
+        ? "bg-warning"
+        : "bg-primary"
 
   return (
     <div className="relative mt-1.5 h-1 overflow-hidden rounded-full bg-muted/55">
@@ -190,12 +190,7 @@ function MiniProgress({
       />
       <Progress
         value={value}
-        className={cn(
-          "absolute inset-0 gap-0",
-          "**:data-[slot=progress-track]:h-full **:data-[slot=progress-track]:bg-transparent",
-          "**:data-[slot=progress-indicator]:h-full",
-          indicatorColor
-        )}
+        className={cn("absolute inset-0 h-full rounded-full", indicatorColor)}
       />
     </div>
   )

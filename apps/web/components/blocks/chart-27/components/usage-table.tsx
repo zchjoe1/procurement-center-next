@@ -3,7 +3,7 @@ import { cn } from "cn"
 
 import { Badge } from "@/components/reui/badge"
 import { Button } from "@/components/ui/button"
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 import {
   Table,
   TableBody,
@@ -172,12 +172,14 @@ export function UsageTable({
                   </span>
                 ) : (
                   <span className="flex h-5 items-center gap-2.5">
-                    <Progress
-                      value={slice.share * 100}
-                      aria-label={`${slice.name}, ${formatShare(slice.share)}`}
-                      style={barStyle(slice.color)}
-                      className="**:data-[slot=progress-track]:bg-muted-foreground/15 flex-1 gap-0 **:data-[slot=progress-indicator]:bg-(--c27-bar) **:data-[slot=progress-track]:h-1.5"
-                    />
+                    <div className="bg-muted-foreground/15 h-1.5 min-w-0 flex-1 overflow-hidden rounded-md">
+                      <Progress
+                        value={slice.share * 100}
+                        aria-label={`${slice.name}, ${formatShare(slice.share)}`}
+                        style={barStyle(slice.color)}
+                        className="h-full rounded-md bg-(--c27-bar)"
+                      />
+                    </div>
                     <span className={cn("w-11 text-end tabular-nums", CAP_BOX)}>
                       {formatShare(slice.share)}
                     </span>

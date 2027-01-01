@@ -2,7 +2,7 @@ import { type ReactNode } from "react"
 import { IconTile } from "@/components/reui/icon-tile"
 import { cn } from "cn"
 
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import { INVENTORY_TILES_STUB, type InventoryTilesStub } from "./kpi-stub"
@@ -40,29 +40,25 @@ const TONES: Record<
     card: "border-violet-500/20 bg-violet-500/5",
     ink: "text-violet-600 dark:text-violet-400",
     bar: "bg-violet-500",
-    meter:
-      "**:data-[slot=progress-track]:bg-violet-500/15 **:data-[slot=progress-indicator]:bg-violet-500",
+    meter: "bg-violet-500/15",
   },
   emerald: {
     card: "border-emerald-500/20 bg-emerald-500/5",
     ink: "text-emerald-600 dark:text-emerald-400",
     bar: "bg-emerald-500",
-    meter:
-      "**:data-[slot=progress-track]:bg-emerald-500/15 **:data-[slot=progress-indicator]:bg-emerald-500",
+    meter: "bg-emerald-500/15",
   },
   blue: {
     card: "border-blue-500/20 bg-blue-500/5",
     ink: "text-blue-600 dark:text-blue-400",
     bar: "bg-blue-500",
-    meter:
-      "**:data-[slot=progress-track]:bg-blue-500/15 **:data-[slot=progress-indicator]:bg-blue-500",
+    meter: "bg-blue-500/15",
   },
   red: {
     card: "border-red-500/20 bg-red-500/5",
     ink: "text-red-600 dark:text-red-400",
     bar: "bg-red-500",
-    meter:
-      "**:data-[slot=progress-track]:bg-red-500/15 **:data-[slot=progress-indicator]:bg-red-500",
+    meter: "bg-red-500/15",
   },
 }
 
@@ -180,11 +176,18 @@ function Card({
         </div>
         {chart}
       </div>
-      <Progress
-        aria-hidden="true"
-        value={Math.round(Math.min(1, meter) * 100)}
-        className={cn("**:data-[slot=progress-track]:h-1.5", TONES[tone].meter)}
-      />
+      <div
+        className={cn(
+          "h-1.5 w-full overflow-hidden rounded-md",
+          TONES[tone].meter
+        )}
+      >
+        <Progress
+          aria-hidden="true"
+          value={Math.round(Math.min(1, meter) * 100)}
+          className={cn("h-full rounded-md", TONES[tone].bar)}
+        />
+      </div>
       <span
         aria-hidden="true"
         className={cn("text-xs text-muted-foreground tabular-nums", CAP_BOX)}

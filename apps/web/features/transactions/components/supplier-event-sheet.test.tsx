@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SupplierEventSheet, type EventSheetProps } from "./supplier-event-sheet"
@@ -173,5 +174,114 @@ describe("SupplierSheetBody 资质页签", () => {
 
     expect(screen.getByRole("button", { name: "上传资料" })).toBeTruthy()
     expect(screen.queryByText("过程资料")).toBeNull()
+  })
+})
+
+describe("SupplierSheetBody 开票抬头 Autocomplete", () => {
+  function mockAliasCandidates(
+    candidates: {
+      name: string
+      cents: number
+      docs: number
+      hasProfile: boolean
+    }[]
+  ) {
+    const spy = vi.fn().mockImplementation(
+      async (_url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          return { ok: true, status: 200, json: async () => ({ ok: true }) }
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ ok: true, aliases: [], candidates }),
+        }
+      }
+    )
+    vi.stubGlobal("fetch", spy)
+    return spy
+  }
+
+  it("候选展示已有档案，输入过滤后点击关联会提交所选抬头", async () => {
+    const user = userEvent.setup()
+    const spy = mockAliasCandidates([
+      {
+        name: "锦州惠仁新材料科技有限公司",
+        cents: 123400,
+        docs: 2,
+        hasProfile: true,
+      },
+      {
+        name: "锦州惠仁代理有限公司",
+        cents: 5000,
+        docs: 1,
+        hasProfile: false,
+      },
+    ])
+    render(<SupplierEventSheet {...makeProps()} />)
+
+    const input = await screen.findByLabelText("输入或选择开票抬头")
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith("/api/suppliers/64/aliases")
+    )
+    const trigger = screen.getByRole("button", { name: "展开开票抬头候选" })
+    await user.click(trigger)
+    expect(await screen.findAllByRole("option")).toHaveLength(2)
+    await user.click(trigger)
+    await waitFor(() =>
+      expect(screen.queryAllByRole("option")).toHaveLength(0)
+    )
+    await user.click(input)
+    expect(await screen.findAllByRole("option")).toHaveLength(2)
+    expect(
+      screen.getByRole("option", {
+        name: /锦州惠仁新材料科技有限公司.*已有档案/,
+      })
+    ).toBeInTheDocument()
+
+    await user.type(input, "代理")
+    const option = await screen.findByRole("option", {
+      name: /锦州惠仁代理有限公司/,
+    })
+    expect(screen.getAllByRole("option")).toHaveLength(1)
+    await user.click(option)
+
+    await waitFor(() => {
+      const post = spy.mock.calls.find(
+        (call) =>
+          (call[1] as { method?: string } | undefined)?.method === "POST"
+      )
+      expect(post).toBeDefined()
+      expect(String(post?.[0])).toBe("/api/suppliers/64/aliases")
+      expect(JSON.parse(String((post?.[1] as { body?: string }).body))).toEqual(
+        { alias: "锦州惠仁代理有限公司" }
+      )
+    })
+  })
+
+  it("候选最多显示 30 条，无匹配时显示空态", async () => {
+    const user = userEvent.setup()
+    mockAliasCandidates(
+      Array.from({ length: 35 }, (_, index) => ({
+        name: `候选抬头 ${index + 1}`,
+        cents: 0,
+        docs: 0,
+        hasProfile: false,
+      }))
+    )
+    render(<SupplierEventSheet {...makeProps()} />)
+
+    const input = await screen.findByLabelText("输入或选择开票抬头")
+    await waitFor(() =>
+      expect(screen.queryByRole("option")).not.toBeInTheDocument()
+    )
+    await user.click(input)
+    expect(await screen.findAllByRole("option")).toHaveLength(30)
+
+    await user.type(input, "不存在")
+    expect(
+      await screen.findByText("无匹配抬头，可直接点「关联」新增")
+    ).toBeInTheDocument()
+    expect(screen.queryAllByRole("option")).toHaveLength(0)
   })
 })

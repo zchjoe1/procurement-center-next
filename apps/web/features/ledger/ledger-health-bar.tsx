@@ -1,14 +1,13 @@
 import { Frame, FramePanel } from "@/components/reui/frame"
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 import { Separator } from "@/components/ui/separator"
 
 import type { LedgerSummary } from "@/lib/ledger-data"
 import { CONTRACT_HEALTH_SEGMENTS } from "./ledger-status-style"
 import { formatAmount } from "./ledger-stats"
 
-/** 分段条用原生 Progress：轨道透明、指示条撑满，色相走模板原色。 */
-const SEGMENT_BAR =
-  "min-w-0 **:data-[slot=progress-track]:h-1.5 **:data-[slot=progress-track]:rounded-full **:data-[slot=progress-track]:bg-transparent **:data-[slot=progress-indicator]:rounded-full"
+/** 分段条用 ReUI Progress：轨道由外层提供，填充撑满，色相走模板原色。 */
+const SEGMENT_BAR = "min-w-0 h-full w-auto rounded-full"
 
 /**
  * 台账合同健康条：版式照 ReUI `solution-inventory-2` 的 `StatsHeader`——

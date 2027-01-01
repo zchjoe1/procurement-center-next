@@ -20,24 +20,24 @@ export const CONTRACT_HEALTH_SEGMENTS = [
     code: "1",
     label: "生效",
     dot: "bg-info",
-    indicator: "**:data-[slot=progress-indicator]:bg-info",
+    indicator: "bg-info",
   },
   {
     code: "3",
     label: "审批通过",
     dot: "bg-success",
-    indicator: "**:data-[slot=progress-indicator]:bg-success",
+    indicator: "bg-success",
   },
   {
     code: "2",
     label: "审批中",
     dot: "bg-warning",
-    indicator: "**:data-[slot=progress-indicator]:bg-warning",
+    indicator: "bg-warning",
   },
   {
     code: "other",
     label: "其他",
     dot: "bg-muted-foreground/40",
-    indicator: "**:data-[slot=progress-indicator]:bg-muted-foreground/40",
+    indicator: "bg-muted-foreground/40",
   },
 ] as const

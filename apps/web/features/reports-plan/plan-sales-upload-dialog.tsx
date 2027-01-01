@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import { PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -51,6 +52,7 @@ export function PlanSalesUploadDialog({
   const [error, setError] = useState<string | null>(null)
   const [previewing, setPreviewing] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [dragging, setDragging] = useState(false)
 
   const busy = previewing || saving
 
@@ -64,6 +66,7 @@ export function PlanSalesUploadDialog({
     setError(null)
     setPreviewing(false)
     setSaving(false)
+    setDragging(false)
     if (fileRef.current) fileRef.current.value = ""
   }
 
@@ -165,10 +168,38 @@ export function PlanSalesUploadDialog({
               name="sales-plan-file"
               aria-label="销售计划文件"
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              className="text-sm"
+              className="hidden"
               disabled={busy}
               onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
             />
+            <div
+              onDragOver={(event) => {
+                event.preventDefault()
+                if (!busy) setDragging(true)
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(event) => {
+                event.preventDefault()
+                setDragging(false)
+                if (!busy) void handleFile(event.dataTransfer.files?.[0] ?? null)
+              }}
+              className={`flex flex-wrap items-center gap-3 rounded-md border border-dashed px-4 py-4 ${
+                dragging ? "border-foreground bg-muted/50" : "border-border"
+              }`}
+            >
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => fileRef.current?.click()}
+              >
+                <PlusIcon className="size-3.5" aria-hidden="true" />
+                选择文件
+              </Button>
+              <span className="text-muted-foreground text-xs">
+                拖到此处，或点击选择 · .xlsx，≤ 10 MB
+              </span>
+            </div>
           </Field>
 
           {file ? (
