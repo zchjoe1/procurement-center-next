@@ -57,6 +57,7 @@ import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardList, PlusIco
 
 import { createPlanColumns, createSummaryColumns, createTreasuryColumns } from "./columns"
 import { MobileMethodCards } from "./mobile-method-cards"
+import { MobilePlanCards } from "./mobile-plan-cards"
 import {
   DEFAULT_RANGE_START,
   FINANCE_MONTHS,
@@ -828,15 +829,25 @@ export function TreasuryGridView({
 
             <Separator />
 
-            {summaryMode === true && isMobile ? (
-              <MobileMethodCards
-                lines={paginatedRootLines}
-                showShareRing={showShareRing}
-                expandedIds={expandedLineIds}
-                onToggle={toggleLineExpanded}
-                search={search}
-                rootMatches={filteredRootLines.rootMatches}
-              />
+            {isMobile && (summaryMode === true || isPlan) ? (
+              isPlan ? (
+                <MobilePlanCards
+                  lines={paginatedRootLines}
+                  expandedIds={expandedLineIds}
+                  onToggle={toggleLineExpanded}
+                  search={search}
+                  rootMatches={filteredRootLines.rootMatches}
+                />
+              ) : (
+                <MobileMethodCards
+                  lines={paginatedRootLines}
+                  showShareRing={showShareRing}
+                  expandedIds={expandedLineIds}
+                  onToggle={toggleLineExpanded}
+                  search={search}
+                  rootMatches={filteredRootLines.rootMatches}
+                />
+              )
             ) : (
               <>
                 <DataGridScrollArea>
