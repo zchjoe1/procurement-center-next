@@ -28,9 +28,11 @@ import {
 export type HomeQualitySummary = {
   period: string
   prevPeriod: string
-  rate: number
-  prevRate: number
-  diff: number
+  /** 无已判定批次时为 null，不显示 0%（跨年首月/无数据月防误报）。 */
+  rate: number | null
+  prevRate: number | null
+  /** 任一侧无已判定批次时为 null。 */
+  diff: number | null
   pass: number
   fail: number
   batches: number
@@ -147,7 +149,7 @@ export async function getHomeQualitySummaryBaseline(): Promise<HomeQualitySummar
       batches: s.batches,
       pass: s.pass,
       fail: s.fail,
-      rate: s.rate ?? 0,
+      rate: s.rate,
     }
   }
   const cur = kpiOf(period)
@@ -192,7 +194,10 @@ export async function getHomeQualitySummaryBaseline(): Promise<HomeQualitySummar
     prevPeriod,
     rate: cur.rate,
     prevRate: pre.rate,
-    diff: +(cur.rate - pre.rate).toFixed(1),
+    diff:
+      cur.rate != null && pre.rate != null
+        ? +(cur.rate - pre.rate).toFixed(1)
+        : null,
     pass: cur.pass,
     fail: cur.fail,
     batches: cur.batches,
@@ -328,7 +333,7 @@ async function computeHomeQualitySummary(): Promise<HomeQualitySummary> {
       batches,
       pass,
       fail,
-      rate: batches ? +((pass / batches) * 100).toFixed(1) : 0,
+      rate: batches ? +((pass / batches) * 100).toFixed(1) : null,
     }
   }
   const cur = kpiOf(period)
@@ -379,7 +384,10 @@ async function computeHomeQualitySummary(): Promise<HomeQualitySummary> {
     prevPeriod,
     rate: cur.rate,
     prevRate: pre.rate,
-    diff: +(cur.rate - pre.rate).toFixed(1),
+    diff:
+      cur.rate != null && pre.rate != null
+        ? +(cur.rate - pre.rate).toFixed(1)
+        : null,
     pass: cur.pass,
     fail: cur.fail,
     batches: cur.batches,

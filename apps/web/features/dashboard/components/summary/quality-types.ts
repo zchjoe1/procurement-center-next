@@ -4,11 +4,11 @@ export interface QualitySummaryPayload {
   period: string
   /** 上一月，YYYY-MM。 */
   prevPeriod: string
-  /** 本月 / 上月合格率（百分数，如 94.5）。 */
-  rate: number
-  prevRate: number
-  /** 本月 - 上月，百分点。 */
-  diff: number
+  /** 本月 / 上月合格率（百分数，如 94.5）；无已判定批次时为 null。 */
+  rate: number | null
+  prevRate: number | null
+  /** 本月 - 上月，百分点；任一侧无已判定批次时为 null。 */
+  diff: number | null
   /** 本月合格 / 不合格 / 总批。 */
   pass: number
   fail: number

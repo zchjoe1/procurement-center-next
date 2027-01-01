@@ -126,22 +126,36 @@ export async function categoryLookup(): Promise<Map<string, string>> {
   return map
 }
 
-/** 默认年份：SQL 只取 DISTINCT 月份（几行），不拉 23.4 万原始行。 */
+/**
+ * 默认年份：SQL 只取 DISTINCT 年份（几行），不拉 23.4 万原始行。
+ * ⛔ 只纳入「有已判定批次」的年份：判定关键词与 verdictOf / 首页快版 SQL 一致。
+ *    跨年后新一年若只有未判定批（如元旦 LIMS 尚无结果），不能把整页 KPI 与
+ *    趋势切到空年，否则合格率归零、图表空白、出现虚假的「最低点」告警。
+ */
 async function defaultQualityYear(): Promise<string> {
   const cached = globalCache.__qualityYearsCache
   if (cached && Date.now() - cached.at < SNAPSHOT_TTL_MS) {
     return pickYear(cached.years)
   }
   const found = await prisma.$queryRawUnsafe<{ ym: string }[]>(
-    `SELECT DISTINCT month AS ym FROM quality_tests
-      WHERE month <> '' AND stale_at IS NULL ORDER BY month`
+    `SELECT DISTINCT substr(month, 1, 4) AS ym FROM quality_tests
+      WHERE month <> '' AND stale_at IS NULL
+        AND (lab_verdict LIKE '%让步%' OR lab_verdict LIKE '%特采%'
+             OR lab_verdict LIKE '%降级%' OR lab_verdict LIKE '%放行使用%'
+             OR lab_verdict LIKE '%不合格%' OR lab_verdict LIKE '%不符合%'
+             OR lab_verdict LIKE '%判退%' OR lab_verdict LIKE '%拒收%'
+             OR lab_verdict LIKE '%退货%' OR lab_verdict LIKE '%合格%'
+             OR lab_verdict LIKE '%符合%' OR lab_verdict LIKE '%通过%'
+             OR lab_verdict LIKE '%正常%')
+      ORDER BY ym`
   )
-  const years = found.map((row) => row.ym.slice(0, 4))
+  const years = found.map((row) => row.ym)
   globalCache.__qualityYearsCache = { at: Date.now(), years }
   return pickYear(years)
 }
 
-function pickYear(years: string[]): string {
+/** years 已限定有已判定批次：当前年有判定数据才切当年，否则取最近一个有效年。 */
+export function pickYear(years: string[]): string {
   const current = String(new Date().getFullYear())
   if (years.includes(current)) return current
   return years.reduce((max, y) => (y > max ? y : max), "")
