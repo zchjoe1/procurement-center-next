@@ -265,7 +265,8 @@ describe("价格趋势视图", () => {
       screen.getByRole("button", { name: /把 候选料 加入盯盘/ })
     ).toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: /^候选料/ }))
+    await user.click(screen.getByRole("option", { name: /^候选料/ }))
+    expect(screen.getByLabelText("查询材料")).toHaveValue("")
     const sheet = await screen.findByRole("dialog")
     expect(within(sheet).getByText("材料查询")).toBeInTheDocument()
     const matCall = fetchMock.mock.calls.find((c) =>
@@ -329,7 +330,7 @@ describe("价格趋势视图", () => {
       screen.queryByRole("button", { name: /加入盯盘/ })
     ).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: /^候选料/ }))
+    await user.click(screen.getByRole("option", { name: /^候选料/ }))
     const sheet = await screen.findByRole("dialog")
     await waitFor(() =>
       expect(

@@ -1,12 +1,21 @@
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
 import { cn } from "cn"
 import { toast } from "sonner"
 
+import {
+  Autocomplete,
+  AutocompleteContent,
+  AutocompleteEmpty,
+  AutocompleteInput,
+  AutocompleteItem,
+  AutocompleteList,
+  AutocompleteTrigger,
+} from "@/components/reui/autocomplete"
 import { Badge } from "@/components/reui/badge"
 import {
   Frame,
@@ -27,7 +36,6 @@ import {
   TimelineTitle,
 } from "@/components/reui/timeline"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import {
   Popover,
   PopoverContent,
@@ -274,24 +282,6 @@ export function SupplierSheetBody({
   >([])
   const [aliasText, setAliasText] = useState("")
   const [aliasOpen, setAliasOpen] = useState(false)
-  const aliasAnchorRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    if (!aliasOpen) return
-    function onPointerDown(event: PointerEvent) {
-      const target = event.target
-      if (!(target instanceof Node)) return
-      if (aliasAnchorRef.current?.contains(target)) return
-      if (
-        target instanceof Element &&
-        target.closest('[data-slot="popover-content"]')
-      ) {
-        return
-      }
-      setAliasOpen(false)
-    }
-    document.addEventListener("pointerdown", onPointerDown)
-    return () => document.removeEventListener("pointerdown", onPointerDown)
-  }, [aliasOpen])
   const [aliasBusy, setAliasBusy] = useState(false)
   const [aliasLoaded, setAliasLoaded] = useState(false)
   const [aliasRefreshKey, setAliasRefreshKey] = useState(0)
@@ -301,6 +291,12 @@ export function SupplierSheetBody({
     docs: number
   } | null>(null)
   const supplierId = supplier?.id
+  const aliasMatches = aliasCandidates
+    .filter((item) => {
+      const q = aliasText.trim()
+      return !q || item.name.includes(q)
+    })
+    .slice(0, 30)
 
   useEffect(() => {
     if (!canEditSupplier || !supplierId) return
@@ -729,65 +725,52 @@ export function SupplierSheetBody({
                         </p>
                       )}
                       <div className="flex flex-col gap-2 @[380px]:flex-row @[380px]:items-center">
-                        <Popover
-                          open={aliasOpen && aliasCandidates.length > 0}
-                          onOpenChange={(open) => {
-                            if (open) setAliasOpen(true)
-                          }}
-                        >
-                          <div
-                            ref={aliasAnchorRef}
-                            className="relative w-full min-w-0 @[380px]:flex-1"
+                        <div className="relative w-full min-w-0 @[380px]:flex-1">
+                          <Autocomplete
+                            items={aliasMatches}
+                            filter={null}
+                            value={aliasText}
+                            onValueChange={(value) => {
+                              setAliasText(value)
+                              setAliasOpen(true)
+                            }}
+                            open={aliasOpen && aliasCandidates.length > 0}
+                            onOpenChange={setAliasOpen}
+                            disabled={aliasBusy}
+                            openOnInputClick
+                            itemToStringValue={(item: { name: string; cents: number; docs: number; hasProfile: boolean }) => item.name}
                           >
-                            <Input
-                              value={aliasText}
-                              onChange={(event) => {
-                                setAliasText(event.target.value)
-                                setAliasOpen(true)
-                              }}
-                              onClick={() => setAliasOpen(true)}
+                            <AutocompleteInput
                               placeholder="输入或选择开票抬头"
                               aria-label="输入或选择开票抬头"
                               maxLength={120}
                               disabled={aliasBusy}
+                              onClick={() => setAliasOpen(true)}
                               className="border-border bg-card h-8 w-full min-w-0 pe-8 text-xs"
                             />
-                            <button
-                              type="button"
+                            <AutocompleteTrigger
                               aria-label="展开开票抬头候选"
-                              disabled={aliasBusy}
-                              onClick={() => setAliasOpen((open) => !open)}
-                              className="text-muted-foreground absolute inset-y-0 end-0 flex items-center px-2 disabled:opacity-50"
+                              className="text-muted-foreground end-2"
+                            />
+                            <AutocompleteContent
+                              side="top"
+                              align="start"
+                              className="p-0"
                             >
-                              <ChevronDown
-                                className="size-3.5"
-                                aria-hidden="true"
-                              />
-                            </button>
-                          </div>
-                          <PopoverContent
-                            anchor={aliasAnchorRef}
-                            align="start"
-                            side="top"
-                            className="w-[var(--anchor-width,20rem)] p-0"
-                          >
-                            <div className="max-h-56 overflow-y-auto p-1">
-                              {aliasCandidates
-                                .filter((item) => {
-                                  const q = aliasText.trim()
-                                  return !q || item.name.includes(q)
-                                })
-                                .slice(0, 30)
-                                .map((item) => (
-                                  <button
+                              <AutocompleteEmpty className="p-2 text-xs">
+                                无匹配抬头，可直接点「关联」新增
+                              </AutocompleteEmpty>
+                              <AutocompleteList scrollAreaClassName="max-h-56">
+                                {(item) => (
+                                  <AutocompleteItem
                                     key={item.name}
-                                    type="button"
+                                    value={item}
                                     onClick={() => {
                                       setAliasText(item.name)
                                       setAliasOpen(false)
                                       requestAlias(item.name)
                                     }}
-                                    className="hover:bg-accent hover:text-accent-foreground flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs"
+                                    className="gap-2 rounded-sm px-2 py-1.5 text-left text-xs"
                                   >
                                     <span className="min-w-0 flex-1 truncate">
                                       {item.name}
@@ -796,20 +779,12 @@ export function SupplierSheetBody({
                                       {aliasAmountLabel(item.cents)}
                                       {item.hasProfile ? "（已有档案）" : ""}
                                     </span>
-                                  </button>
-                                ))}
-                              {!aliasCandidates.some((item) =>
-                                aliasText.trim()
-                                  ? item.name.includes(aliasText.trim())
-                                  : true
-                              ) ? (
-                                <p className="text-muted-foreground p-2 text-xs">
-                                  无匹配抬头，可直接点「关联」新增
-                                </p>
-                              ) : null}
-                            </div>
-                          </PopoverContent>
-                        </Popover>
+                                  </AutocompleteItem>
+                                )}
+                              </AutocompleteList>
+                            </AutocompleteContent>
+                          </Autocomplete>
+                        </div>
                         <Button
                           type="button"
                           variant="outline"

@@ -1,6 +1,6 @@
 import { Building2, Layers, ShieldCheck, TriangleAlert } from "lucide-react"
 
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 
 import { KpiCard } from "./kpi-card"
 import type { SupplierCoverage, SupplierStats } from "@/lib/supplier-data"
@@ -90,11 +90,13 @@ export function SupplierKpiCards({
             </>
           }
         >
-          <Progress
-            value={certRate}
-            aria-label="资质覆盖率"
-            className="h-1 [&_[data-slot=progress-indicator]]:bg-success [&>span:not([data-slot])]:hidden"
-          />
+          <div className="bg-muted h-1 w-full overflow-hidden rounded-md">
+            <Progress
+              value={certRate}
+              aria-label="资质覆盖率"
+              className="bg-success h-full rounded-md"
+            />
+          </div>
           <span>
             有效 {stats.certDocs - stats.certExpired} 张 · 已过期 {stats.certExpired} 张 · 覆盖{" "}
             {rateText}

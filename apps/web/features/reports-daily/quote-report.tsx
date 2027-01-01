@@ -63,7 +63,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
@@ -217,9 +217,8 @@ function conclusionOf(summary: QuoteGroupSummary, own: QuoteRow[]): Conclusion {
 }
 
 /** 涨跌分布条：涨红跌绿，长度按品种数占比，和四卡底部的计数同源。
- *  每段走原生 Progress：轨道透明、指示条撑满。 */
-const SPLIT_BAR =
-  "min-w-1.5 **:data-[slot=progress-track]:h-1.5 **:data-[slot=progress-track]:rounded-full **:data-[slot=progress-track]:bg-transparent **:data-[slot=progress-indicator]:rounded-full"
+ *  每段走 ReUI Progress：轨道由外层提供，填充撑满。 */
+const SPLIT_BAR = "min-w-1.5 h-full w-auto rounded-full"
 
 function DirectionSplit({ summary }: { summary: QuoteGroupSummary }) {
   const rising = summary.up
@@ -233,7 +232,7 @@ function DirectionSplit({ summary }: { summary: QuoteGroupSummary }) {
         <Progress
           value={100}
           aria-hidden="true"
-          className={`${SPLIT_BAR} **:data-[slot=progress-indicator]:bg-destructive/80`}
+          className={`${SPLIT_BAR} bg-destructive/80`}
           style={{ flex: `${rising} 1 0%` }}
         />
       ) : null}
@@ -241,7 +240,7 @@ function DirectionSplit({ summary }: { summary: QuoteGroupSummary }) {
         <Progress
           value={100}
           aria-hidden="true"
-          className={`${SPLIT_BAR} **:data-[slot=progress-indicator]:bg-success/80`}
+          className={`${SPLIT_BAR} bg-success/80`}
           style={{ flex: `${falling} 1 0%` }}
         />
       ) : null}

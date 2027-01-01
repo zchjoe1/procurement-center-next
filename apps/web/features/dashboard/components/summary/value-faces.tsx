@@ -1,7 +1,7 @@
 import { cn } from "cn"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 
 import { MARGIN_TARGET, type Person } from "./data"
 
@@ -14,10 +14,10 @@ export type Tone = "good" | "warn" | "risk" | "void"
 
 /** Mini bar tone; one recipe on every surface. */
 const TONE_BAR: Record<Tone, string> = {
-  good: "**:data-[slot=progress-indicator]:bg-success",
-  warn: "**:data-[slot=progress-indicator]:bg-warning",
-  risk: "**:data-[slot=progress-indicator]:bg-destructive",
-  void: "**:data-[slot=progress-indicator]:bg-muted-foreground/60",
+  good: "bg-success",
+  warn: "bg-warning",
+  risk: "bg-destructive",
+  void: "bg-muted-foreground/60",
 }
 
 /** Margin words turn amber under the target, on rows and the summary. */
@@ -73,15 +73,18 @@ export function ToneBar({
   className?: string
 }) {
   return (
-    <Progress
-      value={value}
-      aria-label={label}
-      getAriaValueText={() => label}
+    <div
       className={cn(
-        "min-w-0 gap-0 **:data-[slot=progress-track]:h-1.5 **:data-[slot=progress-track]:bg-muted-foreground/15",
-        TONE_BAR[tone],
+        "bg-muted-foreground/15 relative h-1.5 w-full min-w-0 overflow-hidden rounded-full",
         className
       )}
-    />
+    >
+      <Progress
+        value={value}
+        aria-label={label}
+        aria-valuetext={label}
+        className={cn("h-full rounded-full", TONE_BAR[tone])}
+      />
+    </div>
   )
 }

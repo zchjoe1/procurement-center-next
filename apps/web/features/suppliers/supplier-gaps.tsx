@@ -9,7 +9,7 @@ import {
   FrameTitle,
 } from "@/components/reui/frame"
 import { IconTile } from "@/components/reui/icon-tile"
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 import type { SupplierCoverage } from "@/lib/supplier-data"
 
 /**
@@ -58,11 +58,13 @@ export function SupplierGapsPanel({ data }: { data: SupplierCoverage }) {
                   {row.value} / {data.total}
                 </span>
               </div>
-              <Progress
-                value={percent(row.value)}
-                className="[&_[data-slot=progress-indicator]]:bg-info [&>span:not([data-slot])]:hidden"
-                aria-label={row.label}
-              />
+              <div className="bg-muted h-1 w-full overflow-hidden rounded-md">
+                <Progress
+                  value={percent(row.value)}
+                  aria-label={row.label}
+                  className="bg-info h-full rounded-md"
+                />
+              </div>
             </div>
           ))}
         </div>

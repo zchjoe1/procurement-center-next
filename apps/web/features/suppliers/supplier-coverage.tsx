@@ -13,7 +13,7 @@ import {
   FrameTitle,
 } from "@/components/reui/frame"
 import { IconTile } from "@/components/reui/icon-tile"
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 import type { SupplierCoverage } from "@/lib/supplier-data"
 
 /**
@@ -117,11 +117,13 @@ export function SupplierCoveragePanel({ data }: { data: SupplierCoverage }) {
                 <span className="text-muted-foreground">{row.label}</span>
                 <span className="tabular-nums">{row.value}</span>
               </div>
-              <Progress
-                value={row.percent}
-                className="[&_[data-slot=progress-indicator]]:bg-info [&>span:not([data-slot])]:hidden"
-                aria-label={row.label}
-              />
+              <div className="bg-muted h-1 w-full overflow-hidden rounded-md">
+                <Progress
+                  value={row.percent}
+                  aria-label={row.label}
+                  className="bg-info h-full rounded-md"
+                />
+              </div>
             </div>
           ))}
         </div>

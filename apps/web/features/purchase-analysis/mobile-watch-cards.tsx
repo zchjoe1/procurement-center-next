@@ -11,7 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 
 import type { PriceWatchRow } from "@/lib/price-trend"
 
@@ -82,11 +82,13 @@ export function MobileWatchCards({
                     <span className="tabular-nums">—</span>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <Progress
-                        value={row.pct}
-                        aria-label={`${row.name} 历史分位`}
-                        className={`w-20 ${band ? PCT_BAR[band] : ""} [&_[data-slot=progress-indicator]]:transition-none`}
-                      />
+                      <div className="bg-muted h-1 w-20 overflow-hidden rounded-md">
+                        <Progress
+                          value={row.pct}
+                          aria-label={`${row.name} 历史分位`}
+                          className={`h-full rounded-md ${band ? PCT_BAR[band] : ""}`}
+                        />
+                      </div>
                       <span className="w-9 text-right text-xs tabular-nums">
                         {row.pct}%
                       </span>

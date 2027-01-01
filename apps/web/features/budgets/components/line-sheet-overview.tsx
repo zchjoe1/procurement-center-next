@@ -96,7 +96,8 @@ function SpendCard({ line }: { line: Line }) {
           ) : null}
         </p>
         {/* The track is the budget: spent solid, still to come a soft tint,
-            and any overrun runs past the track's end in red. */}
+            and any overrun runs past the track's end in red. 这是预算/预测/超支/
+            实际的叠加刻度，不是单一填充比例，保留手写叠层而不套 ReUI Progress。 */}
         <div aria-hidden="true" className="relative h-2">
           <span
             className="absolute inset-y-0 start-0 rounded-full bg-muted"

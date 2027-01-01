@@ -1,5 +1,5 @@
 import { Frame, FramePanel } from "@/components/reui/frame"
-import { Progress } from "@/components/ui/progress"
+import { Progress } from "@/components/reui/progress"
 import { Separator } from "@/components/ui/separator"
 
 import type { LedgerSummary } from "@/components/blocks/solution-inventory-2/data"
@@ -15,12 +15,12 @@ import type { LedgerSummary } from "@/components/blocks/solution-inventory-2/dat
  * 分段条用原生 Progress：轨道透明、指示条撑满。
  */
 const BAR_TONES = [
-  "**:data-[slot=progress-indicator]:bg-violet-500",
-  "**:data-[slot=progress-indicator]:bg-amber-500",
-  "**:data-[slot=progress-indicator]:bg-emerald-500",
-  "**:data-[slot=progress-indicator]:bg-rose-500",
-  "**:data-[slot=progress-indicator]:bg-cyan-500",
-  "**:data-[slot=progress-indicator]:bg-indigo-500",
+  "bg-violet-500",
+  "bg-amber-500",
+  "bg-emerald-500",
+  "bg-rose-500",
+  "bg-cyan-500",
+  "bg-indigo-500",
 ] as const
 
 const BAR_DOTS = [
@@ -32,8 +32,7 @@ const BAR_DOTS = [
   "bg-indigo-500",
 ] as const
 
-const SEGMENT_BAR =
-  "min-w-0 **:data-[slot=progress-track]:h-1.5 **:data-[slot=progress-track]:rounded-full **:data-[slot=progress-track]:bg-transparent **:data-[slot=progress-indicator]:rounded-full"
+const SEGMENT_BAR = "min-w-0 h-full w-auto rounded-full"
 
 export function StandardsHealthBar({ summary }: { summary: LedgerSummary }) {
   const segments = summary.categoryDistribution.map((entry, index) => {
