@@ -305,16 +305,17 @@ function LineView({
               <ul className="flex flex-col">
                 {sources.map((source) => (
                   <li key={source.id} className="border-b last:border-b-0">
-                    <button
+                    <Button
+                      variant="ghost"
                       type="button"
                       onClick={() => onOpenLine(source.id)}
-                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors outline-none hover:bg-muted/50 focus-visible:bg-muted/50"
+                      className="flex h-auto w-full shrink items-center justify-between gap-3 rounded-none border-0 bg-transparent px-3 py-2 text-left text-sm font-normal whitespace-normal transition-colors outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-0 active:not-aria-[haspopup]:translate-y-0"
                     >
                       <span className="min-w-0 truncate">{source.label}</span>
                       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                         {formatFinanceCurrency(totalsOf(source).actual)}
                       </span>
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>

@@ -106,4 +106,17 @@ describe("质量分析明细表的真实数据", () => {
     expect(screen.getByText("数据加载失败")).toBeInTheDocument()
     expect(screen.queryByText("铝矾土")).not.toBeInTheDocument()
   })
+
+  it("批次行按钮保留 data-focus-key 与 data-line-id", async () => {
+    await act(async () => {
+      render(<TreasuryGridView data={payload} />)
+    })
+    const view = document.querySelector(
+      '[data-focus-key^="view:"]'
+    ) as HTMLButtonElement | null
+    expect(view).not.toBeNull()
+    expect(view?.tagName).toBe("BUTTON")
+    expect(view).toHaveAttribute("data-line-id")
+    expect(view).toHaveAttribute("data-slot", "button")
+  })
 })

@@ -295,10 +295,11 @@ export function MarginSummary({
                 )
                 return (
                   <li key={category.name}>
-                    <button
+                    <Button
+                      variant="ghost"
                       type="button"
                       onClick={onOpenDetail}
-                      className="group/row flex h-[26px] w-full items-center gap-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                      className="group/row flex h-[26px] w-full shrink items-center justify-start gap-2 rounded-none border-0 bg-transparent p-0 text-start font-normal whitespace-normal outline-none hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-0"
                     >
                       <span className="min-w-0 flex-1 truncate text-xs leading-4 text-foreground underline-offset-4 group-hover/row:underline">
                         {category.name}
@@ -320,7 +321,7 @@ export function MarginSummary({
                       >
                         {formatPercent(margin)}
                       </span>
-                    </button>
+                    </Button>
                   </li>
                 )
               })}

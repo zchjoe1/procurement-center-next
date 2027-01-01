@@ -8,6 +8,7 @@
 
 import { Badge } from "@/components/reui/badge"
 import { Card } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { GradeBadge } from "@/features/suppliers/grade-badge"
 import { supplierInitialOf } from "@/features/suppliers/supplier-initial"
 import { cn } from "cn"
@@ -160,12 +161,13 @@ export function SupplierCompactList({
       {events.map((event) => {
         const supplier = supplierFields(event)
         return (
-          <button
+          <Button
             key={event.id}
+            variant="ghost"
             type="button"
             onClick={() => onOpen(event.id)}
             className={cn(
-              "flex w-full items-center justify-between gap-2.5 border-b border-border px-3 py-2.5 text-left transition-colors last:border-b-0 hover:bg-muted/30 focus-visible:bg-muted/30 focus-visible:outline-none"
+              "flex h-auto w-full shrink items-center justify-between gap-2.5 rounded-none border-x-0 border-t-0 border-b border-border bg-transparent px-3 py-2.5 text-left font-normal whitespace-normal transition-colors last:border-b-0 hover:bg-muted/30 focus-visible:bg-muted/30 focus-visible:ring-0 focus-visible:outline-none active:not-aria-[haspopup]:translate-y-0"
             )}
           >
             <span className="min-w-0 flex-1">
@@ -194,7 +196,7 @@ export function SupplierCompactList({
                 {supplier.designated || "—"}
               </Badge>
             </span>
-          </button>
+          </Button>
         )
       })}
     </div>

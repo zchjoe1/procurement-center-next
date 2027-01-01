@@ -9,6 +9,7 @@ import {
   SidebarHeader,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { Button } from "@/components/ui/button"
 import { cn } from "cn"
 
 import { BRAND } from "./data"
@@ -26,7 +27,8 @@ function SidebarRailToggle() {
   const label = isExpanded ? "收起侧栏" : "展开侧栏"
 
   return (
-    <button
+    <Button
+      variant="ghost"
       type="button"
       aria-label={label}
       onClick={toggleSidebar}
@@ -35,7 +37,7 @@ function SidebarRailToggle() {
           ? "var(--sidebar-width)"
           : "calc(var(--sidebar-width-icon) + 16px)",
       }}
-      className="group/rail fixed top-1/2 z-30 flex h-12 w-7 -translate-y-1/2 cursor-pointer items-center pl-2 outline-none transition-[left] duration-200 ease-linear motion-reduce:transition-none"
+      className="group/rail fixed top-1/2 z-30 flex h-12 w-7 -translate-y-1/2 shrink-0 cursor-pointer items-center justify-start rounded-none border-0 bg-transparent p-0 pl-2 text-left font-normal outline-none transition-[left] duration-200 ease-linear hover:bg-transparent motion-reduce:transition-none active:not-aria-[haspopup]:-translate-y-1/2"
     >
       <span className="flex flex-col items-center">
         <span
@@ -65,7 +67,7 @@ function SidebarRailToggle() {
       >
         {label}
       </span>
-    </button>
+    </Button>
   )
 }
 
