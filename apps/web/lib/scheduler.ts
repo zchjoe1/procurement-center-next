@@ -589,6 +589,8 @@ export function startScheduler() {
       shadow,
       run: async () => {
         const result = await runDbBackup()
+        // 已有备份在跑（例如管理员刚点了「立即备份」）：跳过本次，不把互斥当成失败。
+        if (result.busy) return { ok: true, message: result.message }
         return { ok: result.ok, message: result.message }
       },
     },

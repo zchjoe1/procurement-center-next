@@ -85,6 +85,46 @@ describe("数据库备份", () => {
     expect(result.message).toContain("数据库不存在")
   })
 
+  it("并发调用只执行一次，第二次返回正在备份，结束后锁释放", async () => {
+    const dbPath = path.join(dir, "app.db")
+    const backupDir = path.join(dir, "bk")
+    makeDb(dbPath)
+    const now = new Date(2026, 11, 19)
+
+    const [first, second] = await Promise.all([
+      runDbBackup({ dbPath, backupDir, now }),
+      runDbBackup({ dbPath, backupDir, now }),
+    ])
+    const results = [first, second]
+    expect(results.filter((result) => result.ok)).toHaveLength(1)
+    const busy = results.find((result) => !result.ok)
+    expect(busy?.busy).toBe(true)
+    expect(busy?.message).toContain("正在备份")
+
+    // 锁释放后再次调用不会误报“正在备份”；当天已有快照时仍走原幂等跳过逻辑。
+    const after = await runDbBackup({ dbPath, backupDir, now })
+    expect(after.ok).toBe(true)
+    expect(after.busy).toBeUndefined()
+    expect(after.skipped).toBe(true)
+  })
+
+  it("备份失败后也会释放锁", async () => {
+    const missing = path.join(dir, "missing.db")
+    const options = {
+      dbPath: missing,
+      backupDir: path.join(dir, "bk"),
+      now: new Date(2026, 11, 19),
+    }
+    const first = await runDbBackup(options)
+    expect(first.ok).toBe(false)
+    expect(first.busy).toBeUndefined()
+
+    const second = await runDbBackup(options)
+    expect(second.ok).toBe(false)
+    expect(second.busy).toBeUndefined()
+    expect(second.message).toContain("数据库不存在")
+  })
+
   it("备份文件名按本地日期", () => {
     expect(backupStamp(new Date(2026, 0, 5))).toBe("20260105")
   })

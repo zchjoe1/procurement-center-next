@@ -32,10 +32,11 @@ export async function POST(request: NextRequest) {
       ok: result.ok,
       message: result.message,
       skipped: Boolean(result.skipped),
+      busy: Boolean(result.busy),
       file: result.file ?? "",
       count: result.count ?? 0,
       ...(result.ok ? {} : { error: result.message }),
     },
-    { status: result.ok ? 200 : 500, headers: NO_STORE_HEADERS }
+    { status: result.busy ? 409 : result.ok ? 200 : 500, headers: NO_STORE_HEADERS }
   )
 }
