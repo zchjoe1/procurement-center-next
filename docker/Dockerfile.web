@@ -75,6 +75,7 @@ COPY --from=build /repo/apps/web/.next/standalone ./
 COPY --from=build /repo/apps/web/prisma ./apps/web/prisma
 # 启动入口：安全闸 → db push 自动建表 → 起服务。
 COPY scripts/docker-entrypoint.sh /app/docker-entrypoint.sh
+COPY scripts/align-additive-columns.mjs /app/scripts/align-additive-columns.mjs
 RUN chmod +x /app/docker-entrypoint.sh
 
 EXPOSE 3000

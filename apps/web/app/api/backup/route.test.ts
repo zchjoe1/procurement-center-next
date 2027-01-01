@@ -82,4 +82,22 @@ describe("/api/backup", () => {
     expect(body.ok).toBe(false)
     expect(body.error).toContain("数据库不存在")
   })
+
+  it("POST 并发备份中返回 409 与正在备份提示", async () => {
+    mocks.runDbBackup.mockResolvedValue({
+      ok: false,
+      busy: true,
+      message: "正在备份，请稍后再试",
+    })
+    const res = await POST(req())
+    expect(res.status).toBe(409)
+    const body = (await res.json()) as {
+      ok: boolean
+      busy: boolean
+      error: string
+    }
+    expect(body.ok).toBe(false)
+    expect(body.busy).toBe(true)
+    expect(body.error).toContain("正在备份")
+  })
 })

@@ -17,34 +17,12 @@ echo "[migrate] 检查表结构与 schema 差异…"
 # （CREATE new_users / DROP TABLE users / RENAME），会被下面的安全闸误拦。
 # 这里先用与 apps/web/lib/user-columns.ts 同一份清单把已知加法列补上，
 # 让后续 diff 为空。只做 ALTER TABLE ADD COLUMN，不删不改任何既有列。
-node - <<'NODE' || { echo "[migrate] ✗ 预对齐加法列失败" >&2; exit 1; }
-const { existsSync } = require("node:fs")
-const { DatabaseSync } = require("node:sqlite")
-const url = process.env.DATABASE_URL || ""
-const file = url.startsWith("file:") ? url.slice(5).split("?")[0] : url
-if (file && file !== ":memory:" && existsSync(file)) {
-  const db = new DatabaseSync(file)
-  try {
-    const hasUsers = db
-      .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'")
-      .get()
-    if (hasUsers) {
-      const cols = new Set(db.prepare("PRAGMA table_info(users)").all().map((c) => c.name))
-      const add = [
-        ["nc_person", "TEXT NOT NULL DEFAULT ''"],
-        ["email", "TEXT NOT NULL DEFAULT ''"],
-        ["avatar", "TEXT NOT NULL DEFAULT ''"],
-        ["last_login_ip", "TEXT NOT NULL DEFAULT ''"],
-      ]
-      for (const [name, ddl] of add) {
-        if (!cols.has(name)) db.exec(`ALTER TABLE "users" ADD COLUMN "${name}" ${ddl}`)
-      }
-    }
-  } finally {
-    db.close()
-  }
+# ⛔ 必须经 Prisma（与应用同一 SQLite 引擎）执行，绝不用 node:sqlite 碰 live 库
+#    （2026-12-19 曾因 SQLite 3.54 与 Prisma 引擎混用同一 WAL 库导致页损坏）。
+node /app/scripts/align-additive-columns.mjs || {
+  echo "[migrate] ✗ 预对齐加法列失败" >&2
+  exit 1
 }
-NODE
 
 DIFF_FILE=/tmp/pcn-schema-diff.sql
 if ! $PRISMA migrate diff \

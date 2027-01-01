@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import { PrismaClient } from "@prisma/client"
@@ -157,6 +158,8 @@ export type DbBackupResult = {
   file?: string
   skipped?: boolean
   count?: number
+  /** 已有备份在运行：本次没有执行，调用方据此返回 409/跳过，不当作备份失败。 */
+  busy?: boolean
 }
 
 function listBackups(dir: string): string[] {
@@ -202,7 +205,37 @@ async function vacuumInto(dbPath: string, target: string): Promise<void> {
   }
 }
 
+/**
+ * 进程内备份锁：调度器与 /api/backup 共用。
+ * 挂到 globalThis 是因为 Next 的 route handler 与 instrumentation 可能加载不同的模块实例，
+ * 模块级变量无法保证互斥；同一 Node 进程内必须只允许一个 VACUUM INTO 在跑。
+ */
+const globalForBackup = globalThis as unknown as {
+  __pcnDbBackupRunning?: boolean
+}
+
+function tryAcquireBackupLock(): boolean {
+  if (globalForBackup.__pcnDbBackupRunning) return false
+  globalForBackup.__pcnDbBackupRunning = true
+  return true
+}
+
+function releaseBackupLock(): void {
+  globalForBackup.__pcnDbBackupRunning = false
+}
+
 export async function runDbBackup(options: DbBackupOptions = {}): Promise<DbBackupResult> {
+  if (!tryAcquireBackupLock()) {
+    return { ok: false, busy: true, message: "正在备份，请稍后再试" }
+  }
+  try {
+    return await runDbBackupUnlocked(options)
+  } finally {
+    releaseBackupLock()
+  }
+}
+
+async function runDbBackupUnlocked(options: DbBackupOptions = {}): Promise<DbBackupResult> {
   const now = options.now ?? new Date()
   const dbPath = options.dbPath ?? resolveDbPath()
   // ⛔ turbopackIgnore：dbPath 与 backupDir 均为运行期数据卷路径，不纳入 build 文件追踪。
@@ -241,7 +274,11 @@ export async function runDbBackup(options: DbBackupOptions = {}): Promise<DbBack
     }
     fs.rmSync(/* turbopackIgnore: true */ target, { force: true })
 
-    const tmp = path.join(/* turbopackIgnore: true */ backupDir, `.${name}.tmp-${process.pid}`)
+    // 唯一临时名：并发请求即使绕过锁（或同进程多实例）也不会撞同一临时文件。
+    const tmp = path.join(
+      /* turbopackIgnore: true */ backupDir,
+      `.${name}.tmp-${process.pid}-${randomUUID()}`
+    )
     fs.rmSync(/* turbopackIgnore: true */ tmp, { force: true })
     await vacuumInto(dbPath, tmp)
 
