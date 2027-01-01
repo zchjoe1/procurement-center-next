@@ -394,10 +394,10 @@ export function toMethodLines(analysis: PurchaseAnalysis) {
       }
     }
 
-    const children = [...catTotals.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
-      .map(([name]) => {
+    // 子行占比口径：该品类在该采购方式金额中的份额（不是全表占比）。
+    // 前 5 品类之外合并成「其他 N 类」兜底，避免展开后子行金额合计对不上父行。
+    const catStats = [...catTotals.keys()]
+      .map((name) => {
         let childActual = 0
         let childPlan = 0
         for (const ym of months) {
@@ -406,20 +406,35 @@ export function toMethodLines(analysis: PurchaseAnalysis) {
           childActual += hit?.cents ?? 0
           childPlan += prevHit?.cents ?? 0
         }
-        return {
-          id: `${method.name}__${name}`,
-          label: name,
-          section: "operating" as const,
-          // 子行占比口径：该品类在该采购方式金额中的份额（不是全表占比）。
-          share: actualCents > 0 ? (childActual / actualCents) * 100 : 0,
-          values: {
-            [SUMMARY_KEY]: {
-              actual: wan(childActual),
-              plan: wan(childPlan),
-            },
-          },
-        }
+        return { name, childActual, childPlan }
       })
+      .sort((a, b) => b.childActual - a.childActual)
+    const head = catStats.slice(0, 5)
+    const rest = catStats.slice(5)
+    // 兜底行同时吸收「仅上年出现、当期无金额」的品类，保证子行上年同期合计与父行对齐。
+    const headPlan = head.reduce((sum, item) => sum + item.childPlan, 0)
+    const groups = rest.length
+      ? [
+          ...head,
+          {
+            name: `其他 ${rest.length} 类`,
+            childActual: rest.reduce((sum, item) => sum + item.childActual, 0),
+            childPlan: Math.max(0, planCents - headPlan),
+          },
+        ]
+      : head
+    const children = groups.map((item) => ({
+      id: `${method.name}__${item.name}`,
+      label: item.name,
+      section: "operating" as const,
+      share: actualCents > 0 ? (item.childActual / actualCents) * 100 : 0,
+      values: {
+        [SUMMARY_KEY]: {
+          actual: wan(item.childActual),
+          plan: wan(item.childPlan),
+        },
+      },
+    }))
 
     return {
       id: method.name,

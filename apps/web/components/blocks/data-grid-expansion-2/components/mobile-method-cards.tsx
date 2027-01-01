@@ -116,7 +116,10 @@ export function MobileMethodCards({
                         <span className="shrink-0 tabular-nums text-foreground">
                           {formatFinanceCurrency(cp?.actual ?? 0)}
                           {child.share != null ? (
-                            <span className="ms-1.5 text-muted-foreground">
+                            <span
+                              className="ms-1.5 text-muted-foreground"
+                              title="占所属采购方式金额的比例（方式内占比）"
+                            >
                               {child.share.toFixed(1)}%
                             </span>
                           ) : null}
