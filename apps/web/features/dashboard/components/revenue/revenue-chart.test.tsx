@@ -185,6 +185,36 @@ describe("RevenueChart", () => {
     ).toBeInTheDocument()
   })
 
+  it("keeps the centred four-column stat strip while range and plan use ReUI Selects", async () => {
+    const { user } = renderChart()
+
+    const range = screen.getByRole("combobox", { name: /^Month range:/ })
+    await user.click(range)
+    await user.click(await screen.findByRole("option", { name: /^3 Months/ }))
+    expect(
+      screen.getByRole("combobox", { name: /^Month range: 3 Months/ })
+    ).toBeInTheDocument()
+
+    const plan = screen.getByRole("combobox", { name: /^Plan shown:/ })
+    await user.click(plan)
+    await user.click(await screen.findByRole("option", { name: /^Scale Plan/ }))
+    expect(
+      screen.getByRole("combobox", { name: /^Plan shown: Scale Plan/ })
+    ).toBeInTheDocument()
+
+    // 采购趋势的统计条保持居中 4 列与 1px 分隔线，只增加 IconTile/Badge。
+    const label = screen.getByText("Oct Revenue")
+    expect(label.closest("div")?.className).toContain("text-center")
+    const strip = label.closest("dl")
+    expect(strip?.className).toContain("@[41rem]:grid-cols-4")
+    expect(
+      strip?.querySelectorAll('[data-slot="icon-tile"]').length
+    ).toBeGreaterThanOrEqual(4)
+    expect(
+      strip?.querySelectorAll('[data-slot="badge"]').length
+    ).toBeGreaterThanOrEqual(1)
+  })
+
   it("follows the picked month, the open one to date", async () => {
     const { user } = renderChart()
 

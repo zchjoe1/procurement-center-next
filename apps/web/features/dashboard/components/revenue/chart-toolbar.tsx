@@ -16,6 +16,14 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -159,7 +167,7 @@ const spanOf = (months: number, source: ChartSource) => {
     : `${formatMonth(from)} to ${formatMonth(to)}`
 }
 
-// A single choice, so a pick closes the menu.
+// A single choice in a ReUI Select.
 function RangeMenu({
   range,
   onRangeChange,
@@ -174,48 +182,36 @@ function RangeMenu({
     source.ranges.find((option) => option.value === range) ??
     source.ranges[source.ranges.length - 1]
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label={`${zh ? "月份范围" : "Month range"}: ${current.label}, ${spanOf(current.months, source)}`}
-          />
-        }
+    <Select
+      value={range}
+      onValueChange={(value: string | null) => {
+        const next = source.ranges.find((option) => option.value === value)
+        if (next) onRangeChange(next.value)
+      }}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={`${zh ? "月份范围" : "Month range"}: ${current.label}, ${spanOf(current.months, source)}`}
       >
-        <span className="inline-flex max-sm:hidden">{UI_ICONS.calendar}</span>
-        <span className={CAP_BOX}>{current.label}</span>
-        {UI_ICONS.chevron}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-auto">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{zh ? "月份范围" : "Month Range"}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={range}
-            onValueChange={(value: string) => {
-              const next = source.ranges.find((option) => option.value === value)
-              if (next) onRangeChange(next.value)
-            }}
-          >
-            {source.ranges.map((option) => (
-              <DropdownMenuRadioItem
-                key={option.value}
-                value={option.value}
-                closeOnClick
-              >
-                {RANGE_ICONS[option.value]}
-                {option.label}
-                <span className="ms-auto ps-6 text-xs text-muted-foreground tabular-nums">
-                  {spanOf(option.months, source)}
-                </span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        <SelectValue>
+          <span className="inline-flex max-sm:hidden">{UI_ICONS.calendar}</span>
+          <span className={CAP_BOX}>{current.label}</span>
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent align="start" alignItemWithTrigger={false}>
+        <SelectGroup>
+          {source.ranges.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {RANGE_ICONS[option.value]}
+              {option.label}
+              <span className="ms-auto ps-6 text-xs text-muted-foreground tabular-nums">
+                {spanOf(option.months, source)}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -283,7 +279,7 @@ function DisplayMenu({
   )
 }
 
-// A single choice, so a pick closes the menu.
+// A single choice in a ReUI Select.
 function PlanMenu({
   filter,
   onFilterChange,
@@ -298,57 +294,49 @@ function PlanMenu({
   const zh = source.locale === "zh"
   const plan = source.plans.find((item) => item.id === filter)
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            aria-label={`${zh ? "品类" : "Plan shown"}: ${plan?.name ?? (zh ? "全部品类" : "All plans")}`}
-          />
-        }
+    <Select
+      value={filter}
+      disabled={disabled}
+      onValueChange={(value: string | null) => {
+        const next = source.plans.find((item) => item.id === value)
+        onFilterChange(next?.id ?? "all")
+      }}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={`${zh ? "品类" : "Plan shown"}: ${plan?.name ?? (zh ? "全部品类" : "All plans")}`}
       >
-        {/* The swatch takes an icon's slot, so it centres like the other
-            triggers' leading glyphs. */}
-        <span className="flex size-4 items-center justify-center max-sm:hidden">
-          <PlanSwatch color={plan?.color ?? TOTAL_COLOR} />
-        </span>
-        <span className={CAP_BOX}>
-          {plan?.name ?? (zh ? "全部品类" : "All Plans")}
-        </span>
-        {UI_ICONS.chevron}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{zh ? "品类" : "Plan"}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={filter}
-            onValueChange={(value: string) => {
-              const next = source.plans.find((item) => item.id === value)
-              onFilterChange(next?.id ?? "all")
-            }}
-          >
-            <DropdownMenuRadioItem value="all" closeOnClick>
-              {/* The swatch stands in for an icon, centred in its slot. */}
+        <SelectValue>
+          {/* The swatch takes an icon's slot, so it centres like the other
+              triggers' leading glyphs. */}
+          <span className="flex size-4 items-center justify-center max-sm:hidden">
+            <PlanSwatch color={plan?.color ?? TOTAL_COLOR} />
+          </span>
+          <span className={CAP_BOX}>
+            {plan?.name ?? (zh ? "全部品类" : "All Plans")}
+          </span>
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent align="end" alignItemWithTrigger={false}>
+        <SelectGroup>
+          <SelectItem value="all">
+            {/* The swatch stands in for an icon, centred in its slot. */}
+            <span className="flex size-4 items-center justify-center">
+              <PlanSwatch color={TOTAL_COLOR} />
+            </span>
+            {zh ? "全部品类" : "All Plans"}
+          </SelectItem>
+          {source.plans.map((item) => (
+            <SelectItem key={item.id} value={item.id}>
               <span className="flex size-4 items-center justify-center">
-                <PlanSwatch color={TOTAL_COLOR} />
+                <PlanSwatch color={item.color} />
               </span>
-              {zh ? "全部品类" : "All Plans"}
-            </DropdownMenuRadioItem>
-            {source.plans.map((item) => (
-              <DropdownMenuRadioItem key={item.id} value={item.id} closeOnClick>
-                <span className="flex size-4 items-center justify-center">
-                  <PlanSwatch color={item.color} />
-                </span>
-                {item.name}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+              {item.name}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   )
 }
 
