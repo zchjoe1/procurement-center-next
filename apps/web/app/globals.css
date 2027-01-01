@@ -595,27 +595,26 @@
   }
 }
 
-/* 采购方式构成：数值列套用同样三档，首列吸收余量、末列贴齐。
- * 首列走 fillWidth（--col-line-size = 240 + --data-grid-fill），让 col/th
- * 常驻 auto 后由浏览器按余量分配，避免 JS 仍按 112 算 fill 导致溢出。 */
+/* 采购方式构成：首列定宽（不吸收整行余量），四个数值列平分剩余空间，
+ * 避免首列被拉到 675px、中间空一大片；窄屏首列同步收窄。 */
 [data-summary-grid] [data-slot="data-grid-table"] col[style*="--col-line-size"],
 [data-summary-grid] [data-slot="data-grid-table"] thead th[data-col-id="line"] {
+  width: 300px !important;
+}
+[data-summary-grid] [data-slot="data-grid-table"] col[style*="--col-actual-size"],
+[data-summary-grid] [data-slot="data-grid-table"] col[style*="--col-share-size"],
+[data-summary-grid] [data-slot="data-grid-table"] col[style*="--col-plan-size"],
+[data-summary-grid] [data-slot="data-grid-table"] col[style*="--col-yoy-size"],
+[data-summary-grid] [data-slot="data-grid-table"] thead th[data-col-id="actual"],
+[data-summary-grid] [data-slot="data-grid-table"] thead th[data-col-id="share"],
+[data-summary-grid] [data-slot="data-grid-table"] thead th[data-col-id="plan"],
+[data-summary-grid] [data-slot="data-grid-table"] thead th[data-col-id="yoy"] {
   width: auto !important;
 }
 @media (max-width: 1199px) {
-  [data-summary-grid] [data-slot="data-grid-table"] {
-    --col-actual-size: 96 !important;
-    --col-share-size: 96 !important;
-    --col-plan-size: 96 !important;
-    --col-yoy-size: 96 !important;
-  }
-}
-@media (min-width: 1600px) {
-  [data-summary-grid] [data-slot="data-grid-table"] {
-    --col-actual-size: 140 !important;
-    --col-share-size: 140 !important;
-    --col-plan-size: 140 !important;
-    --col-yoy-size: 140 !important;
+  [data-summary-grid] [data-slot="data-grid-table"] col[style*="--col-line-size"],
+  [data-summary-grid] [data-slot="data-grid-table"] thead th[data-col-id="line"] {
+    width: 220px !important;
   }
 }
 
