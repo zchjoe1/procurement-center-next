@@ -5,6 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { Badge } from "@/components/reui/badge"
 import type { DataGridFeatures } from "@/components/reui/data-grid/data-grid"
 import { DataGridColumnHeader } from "@/components/reui/data-grid/data-grid-column-header"
+import { Button } from "@/components/ui/button"
 
 import type { ContractRow, InvoiceRow } from "@/lib/ledger-data"
 
@@ -51,29 +52,31 @@ function InvoiceStatus({ row }: { row: InvoiceRow }) {
 function ArchiveCell({ count, onOpen }: { count: number; onOpen?: () => void }) {
   if (!count) {
     return (
-      <button
+      <Button
+        variant="ghost"
         type="button"
         onClick={onOpen}
         disabled={!onOpen}
         title="查看或上传附件"
-        className="text-muted-foreground hover:text-foreground cursor-pointer text-xs underline-offset-4 hover:underline disabled:cursor-default disabled:no-underline"
+        className="inline-block h-auto shrink cursor-pointer rounded-none border-0 bg-transparent p-0 text-xs font-normal text-muted-foreground underline-offset-4 hover:bg-transparent hover:text-foreground hover:underline disabled:pointer-events-auto disabled:cursor-default disabled:opacity-100 disabled:no-underline active:not-aria-[haspopup]:translate-y-0"
       >
         未归档
-      </button>
+      </Button>
     )
   }
   return (
-    <button
+    <Button
+      variant="ghost"
       type="button"
       onClick={onOpen}
       disabled={!onOpen}
       title="查看附件"
-      className="cursor-pointer disabled:cursor-default"
+      className="inline-block h-auto shrink cursor-pointer rounded-none border-0 bg-transparent p-0 font-normal hover:bg-transparent disabled:pointer-events-auto disabled:cursor-default disabled:opacity-100 active:not-aria-[haspopup]:translate-y-0"
     >
       <Badge variant="success-light">
         已归档{count > 1 ? ` ${count}` : ""}
       </Badge>
-    </button>
+    </Button>
   )
 }
 

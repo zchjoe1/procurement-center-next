@@ -1,5 +1,6 @@
 import { Badge } from "@/components/reui/badge"
 import { Frame, FramePanel } from "@/components/reui/frame"
+import { Button } from "@/components/ui/button"
 import { cn } from "cn"
 
 import { BudgetForecast } from "./budget-forecast"
@@ -207,10 +208,11 @@ export function OverviewTab({
               const balance = overUnderOf(item)
               return (
                 <li key={item.id} className="border-b last:border-b-0">
-                  <button
+                  <Button
+                    variant="ghost"
                     type="button"
                     onClick={() => onOpenLine(item.id)}
-                    className="grid w-full grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 px-4 py-3 text-start text-sm outline-none hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+                    className="grid h-auto w-full shrink grid-cols-[minmax(0,1fr)_6rem] items-center justify-start gap-3 rounded-none border-0 bg-transparent px-4 py-3 text-start text-sm font-normal whitespace-normal outline-none hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset active:not-aria-[haspopup]:translate-y-0"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <LineMark line={item} />
@@ -250,7 +252,7 @@ export function OverviewTab({
                     >
                       {formatSigned(balance)}
                     </Badge>
-                  </button>
+                  </Button>
                 </li>
               )
             })}

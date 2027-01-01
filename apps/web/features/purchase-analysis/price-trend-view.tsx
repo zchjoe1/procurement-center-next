@@ -1681,17 +1681,18 @@ export function PriceTrendView({ data }: { data: PriceTrendData }) {
                     className="cursor-pointer"
                   >
                     <TableCell className="pl-4 font-medium">
-                      <button
+                      <Button
+                        variant="ghost"
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation()
                           openMaterial(row.name)
                         }}
                         aria-label={`查看 ${row.name} 价格走势`}
-                        className="rounded-sm text-left font-medium underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-block h-auto shrink rounded-none border-0 bg-transparent p-0 text-left text-xs underline-offset-4 outline-none hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-0"
                       >
                         {row.name}
-                      </button>
+                      </Button>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {row.category}

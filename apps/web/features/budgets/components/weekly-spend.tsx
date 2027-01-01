@@ -16,6 +16,7 @@ import {
   ChartTooltip,
   type ChartConfig,
 } from "@/components/ui/chart"
+import { Button } from "@/components/ui/button"
 
 import { spendOf, type SpendEntry } from "./budget-math"
 import { addDays, aheadOf, fridayOf } from "./burn-math"
@@ -257,13 +258,14 @@ export function WeeklySpend({ line, lines }: { line: Line; lines: Line[] }) {
           {tiles.map((tile) => {
             const active = tile.value === measure
             return (
-              <button
+              <Button
                 key={tile.value}
+                variant="ghost"
                 type="button"
                 aria-pressed={active}
                 onClick={() => setPicked(tile.value)}
                 className={cn(
-                  "flex min-w-0 flex-col items-start gap-2.5 rounded-(--frame-panel-radius) border px-3 py-3 text-start transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  "flex h-auto min-w-0 shrink flex-col items-start justify-start gap-2.5 rounded-(--frame-panel-radius) bg-transparent px-3 py-3 text-start font-normal whitespace-normal transition-colors outline-none hover:bg-transparent focus-visible:ring-[3px] focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-0",
                   active
                     ? "border-(--frame-panel-border-color) bg-(--frame-panel-bg)"
                     : "border-transparent hover:bg-muted/40"
@@ -294,7 +296,7 @@ export function WeeklySpend({ line, lines }: { line: Line; lines: Line[] }) {
                     </span>
                   )}
                 </span>
-              </button>
+              </Button>
             )
           })}
         </div>

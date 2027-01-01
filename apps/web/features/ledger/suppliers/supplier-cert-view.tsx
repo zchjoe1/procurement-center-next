@@ -601,14 +601,15 @@ export function SupplierCertView({
               </span>
             ) : null}
           </span>
-          <button
+          <Button
+            variant="ghost"
             type="button"
             onClick={() => selectStatus(alertIsExpired ? "expired" : "due")}
-            className="focus-visible:ring-ring ml-auto inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            className="focus-visible:ring-ring ml-auto inline-flex h-auto shrink-0 items-center justify-center gap-1 rounded-none border-0 bg-transparent p-0 text-[11.5px] font-semibold underline-offset-2 hover:bg-transparent hover:underline focus-visible:ring-2 focus-visible:outline-none active:not-aria-[haspopup]:translate-y-0"
           >
             {alertIsExpired ? "只看已过期" : "只看临期"}
             <ChevronRight className="size-3" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       ) : null}
 
@@ -731,15 +732,16 @@ export function SupplierCertView({
                 {statusOptions.map((item) => {
                   const active = status === item.value;
                   return (
-                    <button
+                    <Button
                       key={item.value}
+                      variant="ghost"
                       type="button"
                       aria-pressed={active}
                       onClick={() => selectStatus(item.value)}
                       className={cn(
-                        "focus-visible:ring-ring inline-flex h-7 shrink-0 items-center gap-1.5 border px-2.5 text-xs whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                        "focus-visible:ring-ring inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-none border px-2.5 text-xs font-normal whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none active:not-aria-[haspopup]:translate-y-0",
                         active
-                          ? "border-foreground bg-foreground font-semibold text-background"
+                          ? "border-foreground bg-foreground font-semibold text-background hover:bg-foreground hover:text-background"
                           : "border-border bg-card text-foreground/70 hover:bg-muted/50"
                       )}
                     >
@@ -760,7 +762,7 @@ export function SupplierCertView({
                       >
                         {item.count}
                       </span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>

@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/reui/progress"
 
 import type { PriceWatchRow } from "@/lib/price-trend"
@@ -40,11 +41,12 @@ export function MobileWatchCards({
       {rows.map((row) => {
         const band = pctBand(row.pct)
         return (
-          <button
+          <Button
             key={row.name}
+            variant="ghost"
             type="button"
             onClick={() => onOpen(row.name)}
-            className="block w-full rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+            className="block h-auto w-full shrink rounded-sm border-0 bg-transparent p-0 text-left font-normal whitespace-normal outline-none hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring/30 active:not-aria-[haspopup]:translate-y-0"
           >
             <Card size="sm" className="w-full transition-colors hover:bg-muted/30">
               <CardHeader>
@@ -97,7 +99,7 @@ export function MobileWatchCards({
                 </div>
               </CardContent>
             </Card>
-          </button>
+          </Button>
         )
       })}
     </div>

@@ -21,6 +21,7 @@ import {
   FrameTitle,
 } from "@/components/reui/frame"
 import { IconTile } from "@/components/reui/icon-tile"
+import { Button } from "@/components/ui/button"
 import {
   DataGrid,
   dataGridFeatures,
@@ -455,14 +456,17 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
               {data.top.map((province, index) => {
                 const on = province.name === selected
                 return (
-                  <button
+                  <Button
                     key={province.name}
+                    variant="ghost"
                     type="button"
                     aria-pressed={on}
                     onClick={() => setSelected(province.name)}
                     className={cn(
-                      "focus-visible:ring-ring flex h-8 w-full items-center gap-2 px-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
-                      on ? "bg-muted/70 font-semibold" : "hover:bg-muted/40"
+                      "focus-visible:ring-ring flex h-8 w-full shrink items-center justify-start gap-2 rounded-none border-0 bg-transparent px-2 text-left font-normal whitespace-normal transition-colors focus-visible:ring-2 focus-visible:outline-none active:not-aria-[haspopup]:translate-y-0",
+                      on
+                        ? "bg-muted/70 font-semibold hover:bg-muted/70"
+                        : "hover:bg-muted/40"
                     )}
                   >
                     <span className="text-muted-foreground w-4 shrink-0 text-[11px] tabular-nums">
@@ -488,7 +492,7 @@ export function SupplierGeoView({ data }: { data: SupplierGeoData }) {
                     <span className="text-muted-foreground w-10 shrink-0 text-right text-[11px] tabular-nums">
                       {pctOf(province.n, data.located)}
                     </span>
-                  </button>
+                  </Button>
                 )
               })}
             </FramePanel>

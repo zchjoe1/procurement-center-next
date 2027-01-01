@@ -176,16 +176,17 @@ export function LineCell({ row }: { row: BudgetRow }) {
           </TooltipTrigger>
           <TooltipContent>{whoOf(line)}</TooltipContent>
         </Tooltip>
-        <button
+        <Button
+          variant="ghost"
           type="button"
           onClick={(event) => onView(line.id, event.currentTarget)}
           className={cn(
-            "min-w-0 text-start text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "inline-block h-auto min-w-0 shrink cursor-pointer rounded-sm border-0 bg-transparent p-0 text-start text-xs font-normal text-foreground underline-offset-4 outline-none hover:bg-transparent hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-0",
             CAP_TRUNCATE
           )}
         >
           {line.name}
-        </button>
+        </Button>
       </span>
     </span>
   )

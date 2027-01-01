@@ -236,6 +236,15 @@ describe("台账页（合同 / 发票）", () => {
     expect(screen.queryByText("同步中…")).toBeNull()
   })
 
+  it("归档列由 Button 承载，保留标题与可用状态", async () => {
+    render(<LedgerView initial={initial} />)
+
+    const archive = await screen.findByRole("button", { name: "未归档" })
+    expect(archive).toHaveAttribute("data-slot", "button")
+    expect(archive).toHaveAttribute("title", "查看或上传附件")
+    expect(archive).toBeEnabled()
+  })
+
   it("同步台账成功：轮询到结束提示已同步并刷新当前列表", async () => {
     const user = userEvent.setup()
     render(<LedgerView initial={initial} />)

@@ -115,7 +115,8 @@ function TimeCell({
     (sheet) => currentEventOf(sheet) === event.id
   )
   return (
-    <button
+    <Button
+      variant="ghost"
       type="button"
       aria-label={`${formatTime(event.at)}, open ${event.id}`}
       aria-current={current ? "true" : undefined}
@@ -123,10 +124,10 @@ function TimeCell({
         e.stopPropagation()
         onOpen(event.id)
       }}
-      className="text-xs tabular-nums underline-offset-4 outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring/50"
+      className="inline-block h-auto shrink rounded-none border-0 bg-transparent p-0 text-xs font-normal tabular-nums underline-offset-4 outline-offset-2 hover:bg-transparent hover:underline focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-ring/50 active:not-aria-[haspopup]:translate-y-0"
     >
       {formatTime(event.at)}
-    </button>
+    </Button>
   )
 }
 

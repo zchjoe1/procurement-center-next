@@ -100,11 +100,12 @@ function InlineSearchResults({
             </p>
             <div className="grid gap-1">
               {group.items.map((item) => (
-                <button
+                <Button
                   key={item.id}
+                  variant="ghost"
                   type="button"
                   onClick={() => onSelect(item)}
-                  className="flex min-w-0 flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                  className="flex h-auto min-w-0 shrink flex-col items-start justify-start gap-0.5 rounded-lg border-0 bg-transparent px-3 py-2 text-left font-normal whitespace-normal transition-colors hover:bg-muted focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-ring active:not-aria-[haspopup]:translate-y-0"
                 >
                   <span className="text-foreground text-sm leading-5">
                     {item.title}
@@ -114,7 +115,7 @@ function InlineSearchResults({
                       {item.subtitle}
                     </span>
                   ) : null}
-                </button>
+                </Button>
               ))}
             </div>
           </section>

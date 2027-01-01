@@ -3,6 +3,7 @@
 import { Badge, type BadgeProps } from "@/components/reui/badge"
 import { type DataGridFeatures } from "@/components/reui/data-grid/data-grid"
 import { DataGridColumnHeader } from "@/components/reui/data-grid/data-grid-column-header"
+import { Button } from "@/components/ui/button"
 import { type ColumnDef } from "@tanstack/react-table"
 import { cn } from "cn"
 
@@ -108,30 +109,32 @@ function MaterialCell({
   const detail = isDetailRow(row)
   return (
     <div className="flex w-full min-w-0 items-center justify-center gap-2">
-      <button
+      <Button
+        variant="ghost"
         type="button"
         data-line-id={row.line.id}
         data-focus-key={`view:${row.line.id}`}
         onClick={onView}
         className={cn(
-          "block min-w-0 cursor-pointer truncate rounded-sm text-left underline-offset-4 transition-colors outline-none hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30",
+          "block h-auto min-w-0 shrink cursor-pointer truncate rounded-sm border-0 bg-transparent p-0 text-left font-normal underline-offset-4 transition-colors outline-none hover:bg-transparent hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 active:not-aria-[haspopup]:translate-y-0",
           detail
             ? "text-sm text-muted-foreground"
             : "text-sm font-semibold text-foreground"
         )}
       >
         {row.line.label}
-      </button>
+      </Button>
       {onEdit ? (
-        <button
+        <Button
+          variant="ghost"
           type="button"
           aria-label={`编辑 ${row.line.label}`}
           data-focus-key={`edit:${row.line.id}`}
           onClick={onEdit}
-          className="-ms-2 inline-flex h-5 w-0 shrink-0 items-center justify-center overflow-hidden rounded-sm text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 in-[tr:focus-within]:ms-0 in-[tr:focus-within]:w-5 in-[tr:focus-within]:opacity-100 in-[tr:hover]:ms-0 in-[tr:hover]:w-5 in-[tr:hover]:opacity-100 pointer-coarse:ms-0 pointer-coarse:w-5 pointer-coarse:opacity-100"
+          className="-ms-2 inline-flex h-5 w-0 shrink-0 items-center justify-center overflow-hidden rounded-sm border-0 bg-transparent p-0 text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 in-[tr:focus-within]:ms-0 in-[tr:focus-within]:w-5 in-[tr:focus-within]:opacity-100 in-[tr:hover]:ms-0 in-[tr:hover]:w-5 in-[tr:hover]:opacity-100 pointer-coarse:ms-0 pointer-coarse:w-5 pointer-coarse:opacity-100 active:not-aria-[haspopup]:translate-y-0"
         >
           <PencilIcon className="size-3 shrink-0" aria-hidden="true" />
-        </button>
+        </Button>
       ) : null}
     </div>
   )
