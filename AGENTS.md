@@ -37,7 +37,7 @@ export XDG_CONFIG_HOME="$PWD/.cache/xdg-config"
 
 1. 改代码前先 `pull` 最新 `main`，开自己的分支：`opencode/<任务>`、`dsh/<任务>`、`agy/<任务>`、`hermes/<任务>`。
 2. 改完推自己的分支并开 PR，PR 描述写清改了什么、为什么；本地先跑 `pnpm typecheck`、`pnpm test`。
-3. **不许直推 `main`，不许自己合并 PR。** 合并与部署由老板拍板。
+3. **不许直推 `main`，不许自己合并 PR。** 合并与部署由老板拍板。**PR 合并后必须删掉源分支**（含远端），保持分支列表干净；只留 `main` 与确有未合改动的分支。
 4. 检查三层：CI 门禁（lint/类型/测试）→ Muse 复核 diff → 老板决定合并。
 5. 意图性设计不算 bug：查看者自绑 NC 工号、Docker root 保持不变，改之前先问老板。
 
@@ -61,7 +61,7 @@ export XDG_CONFIG_HOME="$PWD/.cache/xdg-config"
 - **Prisma client 要先手动生成**（见 §1），否则类型检查报一片 `TS7006`。
 - **ReUI 组件走 shadcn registry**：`components.json` 里配了 `@reui`，`REUI_LICENSE_KEY` 只在安装组件时用，应用运行时不读；`.env.local` 已被 `.gitignore` 忽略。
 - **生产镜像启动自动对齐表结构**：`scripts/docker-entrypoint.sh` 启动前会跑 `prisma migrate diff` 安全闸（检测到 `DROP` / `ALTER COLUMN` / `RENAME TO` 直接拒启）再执行 `prisma db push --skip-generate`；`lib/scheduler.ts` 的 `ensureJobStateTable()` 保留为调度器幂等兜底。
-- 备份是 `VACUUM INTO` 一致快照 + `quick_check`，每天一份、保留 3 天（`BACKUP_KEEP_DAYS`）；别用 `node:sqlite` 直接打开 live 库。
+- 备份是 `VACUUM INTO` 一致快照 + `quick_check`，每天一份、保留 3 天（`BACKUP_KEEP_DAYS`）；**仅生产库 `/app/apps/web/data/app.db` 默认开启，测试/开发库自动跳过**（`DB_BACKUP_ENABLED=0/1` 可覆盖）；别用 `node:sqlite` 直接打开 live 库。
 
 ## 4. 数据现状
 

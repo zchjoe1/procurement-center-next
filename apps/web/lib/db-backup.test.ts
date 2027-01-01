@@ -6,15 +6,27 @@ import { DatabaseSync } from "node:sqlite"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { backupStamp, listBackupListing, resolveDbPath, runDbBackup } from "./db-backup"
+import {
+  PROD_DB_PATH,
+  backupStamp,
+  isBackupEnabled,
+  listBackupListing,
+  resolveDbPath,
+  runDbBackup,
+} from "./db-backup"
 
 let dir = ""
+const prevBackupEnabled = process.env.DB_BACKUP_ENABLED
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "pcn-backup-"))
+  // 现有用例用临时库路径验证备份逻辑，统一显式开启；门禁行为单独测。
+  process.env.DB_BACKUP_ENABLED = "1"
 })
 
 afterEach(() => {
+  if (prevBackupEnabled === undefined) delete process.env.DB_BACKUP_ENABLED
+  else process.env.DB_BACKUP_ENABLED = prevBackupEnabled
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
@@ -161,5 +173,28 @@ describe("数据库备份", () => {
     expect(listing.count).toBe(0)
     expect(listing.files).toEqual([])
     expect(listing.totalBytes).toBe(0)
+  })
+})
+
+describe("仅生产库备份", () => {
+  it("默认只有生产挂载路径开启，测试库跳过且不建备份目录", async () => {
+    delete process.env.DB_BACKUP_ENABLED
+    const dbPath = path.join(dir, "app.db")
+    const backupDir = path.join(dir, "bk")
+    makeDb(dbPath)
+
+    const result = await runDbBackup({ dbPath, backupDir, now: new Date(2026, 11, 19) })
+
+    expect(result.ok).toBe(true)
+    expect(result.skipped).toBe(true)
+    expect(result.message).toContain("非生产库")
+    expect(fs.existsSync(backupDir)).toBe(false)
+    expect(isBackupEnabled(PROD_DB_PATH, {})).toBe(true)
+    expect(isBackupEnabled(dbPath, {})).toBe(false)
+  })
+
+  it("DB_BACKUP_ENABLED=0/1 可覆盖路径判定", () => {
+    expect(isBackupEnabled(PROD_DB_PATH, { DB_BACKUP_ENABLED: "0" })).toBe(false)
+    expect(isBackupEnabled("/tmp/dev/app.db", { DB_BACKUP_ENABLED: "1" })).toBe(true)
   })
 })
