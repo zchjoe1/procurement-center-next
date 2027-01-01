@@ -297,7 +297,8 @@ describe("Dashboard type", () => {
     const files = readdirSync(dir, { recursive: true })
       .map(String)
       .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
-    expect(files.length).toBeGreaterThanOrEqual(20)
+    // 删除未使用的 value-faces.tsx 后目录内还有 19 个非测试 .tsx。
+    expect(files.length).toBeGreaterThanOrEqual(19)
     for (const file of files) {
       const source = readFileSync(`${dir}/${file}`, "utf8")
       expect(source, file).not.toMatch(

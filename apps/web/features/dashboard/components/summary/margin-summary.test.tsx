@@ -4,28 +4,51 @@ import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
 import { CHANNELS, ORDERS, PLANS } from "../data"
-import { monthFigures, REFERENCE_MONTH } from "../kpi/data"
-import { MARGIN_LINES, MARGIN_TARGET } from "./data"
+import { MARGIN_LINES } from "./data"
 import { MarginSummary } from "./margin-summary"
-import { QUALITY_SUMMARY_STUB } from "./quality-stub"
-import { customerProgress, isDisputed, lowestMargin, summarize } from "./selectors"
+import { type QualitySummaryPayload } from "./quality-types"
 
 /** The queue's month to date: the sixteen invoices issued in November. */
 const MONTH_INVOICES = ORDERS.filter((order) => order.date >= "2026-11-01")
 
+/** Local fixture with the API payload's shape; the old quality stub is gone. */
+const QUALITY_SUMMARY: QualitySummaryPayload = {
+  period: "2026-12",
+  prevPeriod: "2026-11",
+  rate: 94.6,
+  prevRate: 94.8,
+  diff: -0.2,
+  pass: 212,
+  fail: 12,
+  batches: 224,
+  mom: 1.2,
+  momPartial: true,
+  categories: [
+    { name: "碳钢盘条", batches: 80, rate: 100 },
+    { name: "不锈钢丝", batches: 32, rate: 100 },
+    { name: "矿石粉", batches: 29, rate: 96.6 },
+    { name: "铁合金粉", batches: 28, rate: 89.3 },
+  ],
+  categoryTotalBatches: 224,
+  lowest: { name: "化工粉料", batches: 27, rate: 77.8 },
+  failBatches: [
+    { no: "A67373", material: "萤石", failItems: "失重（100）°C ×（1）h" },
+    { no: "A68251", material: "钾水玻璃", failItems: "" },
+    { no: "YA66200", material: "钼铁(药B)", failItems: "粒度" },
+    { no: "YA66084", material: "钼铁(药B)", failItems: "C" },
+    {
+      no: "A68239",
+      material: "冰晶粉",
+      failItems: "烧减量550±5℃×0.5h；Fe2O3；CaO",
+    },
+    { no: "A68228", material: "钛白粉", failItems: "P" },
+  ],
+  fetchedAt: "2026-12-26T08:20:00.000Z",
+}
+
 describe("Margin summary data", () => {
   // The demo catalog still backs the revenue chart; the summary now reads
   // quality figures, but these data helpers stay covered where they are used.
-  it("adds its lines up to the KPI row's November", () => {
-    const month = monthFigures(REFERENCE_MONTH)
-    const { revenue, cost, margin } = summarize(MARGIN_LINES)
-
-    expect(revenue).toBe(month.netRevenue)
-    expect(revenue - cost).toBe(month.grossProfit)
-    expect(((margin ?? 0) * 100).toFixed(1)).toBe(month.grossMargin.toFixed(1))
-    expect(MARGIN_TARGET * 100).toBe(month.marginTarget)
-  })
-
   it("takes every line's revenue from the month's invoices", () => {
     const issued = new Map<string, number>()
     for (const invoice of MONTH_INVOICES) {
@@ -53,30 +76,6 @@ describe("Margin summary data", () => {
       expect(MARGIN_LINES.some((line) => line.channel === channel)).toBe(true)
     }
   })
-
-  it("finds the line under the target with the thinnest margin", () => {
-    const lowest = lowestMargin(MARGIN_LINES)
-
-    expect(lowest?.line).toMatchObject({
-      plan: "Onboarding Pack",
-      channel: "Marketplace",
-    })
-    expect(((lowest?.margin ?? 0) * 100).toFixed(1)).toBe("58.0")
-    expect(
-      lowestMargin(MARGIN_LINES.filter((line) => line.channel === "Direct"))
-        ?.line.plan
-    ).toBe("Advisory Retainer")
-    expect(lowestMargin(MARGIN_LINES.slice(0, 2))).toBeNull()
-  })
-
-  it("counts collections by customer", () => {
-    const rows = customerProgress(MONTH_INVOICES)
-
-    expect(MONTH_INVOICES).toHaveLength(16)
-    expect(rows).toHaveLength(16)
-    expect(rows.filter((row) => row.paid < row.total)).toHaveLength(7)
-    expect(MONTH_INVOICES.filter(isDisputed)).toHaveLength(2)
-  })
 })
 
 describe("MarginSummary", () => {
@@ -85,7 +84,7 @@ describe("MarginSummary", () => {
   ) {
     const user = userEvent.setup()
     const props = {
-      metrics: QUALITY_SUMMARY_STUB,
+      metrics: QUALITY_SUMMARY,
       state: "ready" as const,
       onOpenFailures: vi.fn(),
       onOpenDetail: vi.fn(),
@@ -106,7 +105,7 @@ describe("MarginSummary", () => {
     )
   }
 
-  it("reads the stub's quality rate, batches, categories and failing rows", () => {
+  it("reads the sample's quality rate, batches, categories and failing rows", () => {
     renderSummary()
 
     expect(screen.getByText("本月亮点")).toBeInTheDocument()
@@ -160,7 +159,7 @@ describe("MarginSummary", () => {
 
   it("hides the partial-month mark when the month is complete", () => {
     renderSummary({
-      metrics: { ...QUALITY_SUMMARY_STUB, momPartial: false },
+      metrics: { ...QUALITY_SUMMARY, momPartial: false },
     })
 
     expect(screen.queryByText("· 未完月")).not.toBeInTheDocument()
@@ -178,7 +177,7 @@ describe("MarginSummary", () => {
 
   it("shows an empty state when the month has no failing batches", () => {
     renderSummary({
-      metrics: { ...QUALITY_SUMMARY_STUB, failBatches: [] },
+      metrics: { ...QUALITY_SUMMARY, failBatches: [] },
     })
 
     expect(screen.getByText("本月无不合格批次")).toBeInTheDocument()
@@ -187,7 +186,7 @@ describe("MarginSummary", () => {
   it("零批次时显示「—」且不显示较上月差值", () => {
     renderSummary({
       metrics: {
-        ...QUALITY_SUMMARY_STUB,
+        ...QUALITY_SUMMARY,
         rate: null,
         prevRate: null,
         diff: null,
