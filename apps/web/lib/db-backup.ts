@@ -13,6 +13,9 @@ import { PrismaClient } from "@prisma/client"
  *   备份必须落在同一卷，容器重建才不丢（备份进 /tmp 等于没备）。
  * - 目录/保留天数可被 env 覆盖：BACKUP_DIR、BACKUP_KEEP_DAYS（默认 3 天，下限 3 份，
  *   与老系统 2026-09-12 起「3 天滚动」一致）。
+ * - ⛔ 仅生产库开启备份：默认只有 DATABASE_URL 指向生产挂载卷
+ *   `/app/apps/web/data/app.db` 时才跑，测试库/开发库一律跳过；
+ *   `DB_BACKUP_ENABLED=0/1` 可显式关闭/强制开启（见 isBackupEnabled）。
  * - 一天只备一份：当天文件已存在且非空 → 直接跳过（scheduler 每小时检查）。
  * - 绝不 throw 到调度链：失败返回 { ok:false }，由 job_state 留痕（日志不在卷上）。
  * - 恢复：停容器 → 把选中的 app-YYYYMMDD.db 拷回 DATABASE_URL 指向的库文件
@@ -83,6 +86,23 @@ export function resolveDbPath(
     if (fs.existsSync(/* turbopackIgnore: true */ viaRoot)) return viaRoot
   }
   return viaPrisma
+}
+
+/** 生产库绝对路径（docker-compose 挂载卷；见 AGENTS.md 与 .env.deploy.example）。 */
+export const PROD_DB_PATH = "/app/apps/web/data/app.db"
+
+/**
+ * 是否允许备份：默认仅生产库开启，测试库/开发库不产生备份；
+ * DB_BACKUP_ENABLED=0 显式关、=1 显式开（覆盖路径判定）。
+ */
+export function isBackupEnabled(
+  dbPath: string = resolveDbPath(),
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  const flag = env.DB_BACKUP_ENABLED?.trim().toLowerCase()
+  if (flag === "1" || flag === "true") return true
+  if (flag === "0" || flag === "false") return false
+  return path.resolve(dbPath) === PROD_DB_PATH
 }
 
 export type DbBackupOptions = {
@@ -205,6 +225,13 @@ async function vacuumInto(dbPath: string, target: string): Promise<void> {
 export async function runDbBackup(options: DbBackupOptions = {}): Promise<DbBackupResult> {
   const now = options.now ?? new Date()
   const dbPath = options.dbPath ?? resolveDbPath()
+  if (!isBackupEnabled(dbPath)) {
+    return {
+      ok: true,
+      skipped: true,
+      message: "非生产库，已跳过备份（设 DB_BACKUP_ENABLED=1 可强制开启）",
+    }
+  }
   // ⛔ turbopackIgnore：dbPath 与 backupDir 均为运行期数据卷路径，不纳入 build 文件追踪。
   if (!fs.existsSync(/* turbopackIgnore: true */ dbPath)) {
     return { ok: false, message: `数据库不存在：${dbPath}` }
