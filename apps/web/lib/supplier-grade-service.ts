@@ -52,6 +52,17 @@ async function resolveContext() {
   const invoiceByNorm = new Map(
     invoices.map((inv) => [normalizeInvoiceSupplier(inv.name), inv])
   )
+  // 评审表用供方主体名，发票可能开给已绑定的别名抬头（如宝山钢铁 ← 成都宝钢西部贸易）。
+  // 仅补充未与抬头原名冲突的归一键，原名精确匹配仍优先。
+  const invoiceByCanonicalNorm = new Map<string, (typeof invoices)[number]>()
+  for (const inv of invoices) {
+    const canonical = aliasMap.get(inv.name)
+    if (!canonical || canonical === inv.name) continue
+    const key = normalizeInvoiceSupplier(canonical)
+    if (!invoiceByNorm.has(key) && !invoiceByCanonicalNorm.has(key)) {
+      invoiceByCanonicalNorm.set(key, inv)
+    }
+  }
   // 每个发票抬头的材料候选键集合（用于预览材料等级能否命中发票材料名）。
   const materialKeysByInvoice = new Map(
     invoices.map((inv) => [
@@ -65,6 +76,7 @@ async function resolveContext() {
   }
   return {
     invoiceByNorm,
+    invoiceByCanonicalNorm,
     materialKeysByInvoice,
     supplierIdOfInvoice,
     invoiceSupplierOptions: invoices.map((i) => i.name).sort(),
@@ -89,7 +101,8 @@ export async function buildGradeImport(
       ctx.invoiceByNorm.get(normSupplier) ??
       (bindingByNorm.has(normSupplier)
         ? ctx.invoiceByNorm.get(normalizeInvoiceSupplier(bindingByNorm.get(normSupplier)!))
-        : undefined)
+        : undefined) ??
+      ctx.invoiceByCanonicalNorm.get(normSupplier)
     const invoiceSupplier = invoice?.name ?? ""
     const supplierId = invoiceSupplier
       ? ctx.supplierIdOfInvoice(invoiceSupplier)
