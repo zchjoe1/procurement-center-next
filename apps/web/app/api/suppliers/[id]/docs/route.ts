@@ -1,9 +1,10 @@
-import { randomUUID } from "node:crypto"
-import { mkdir, unlink, writeFile } from "node:fs/promises"
+import { createHash, randomUUID } from "node:crypto"
+import { mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 
 import { NextRequest, NextResponse } from "next/server"
 
+import { classifyDocKind } from "@/lib/cert-ocr"
 import { prisma } from "@/lib/db"
 import { checkFileSignature } from "@/lib/file-signature"
 import { requireAdminUser } from "@/lib/require-admin"
@@ -28,7 +29,9 @@ import {
  * ⛔ 供应商从 URL 的 id 取（强制归当前这家），不信任表单里的供应商名——
  *    与老项目「弹窗内上传强制归当前供应商」同口径。
  * ⛔ 新证日期早于同类型旧证时返回 409，不替换、不删旧证（防误传旧证）。
- * ⛔ survey（调查评价表/考察报告）不参与替换，同家可有多份，名称保留原件标题。
+ * ⛔ survey（调查评价表/考察报告）不参与替换，同家可有多份，名称保留原件标题；
+ *    但同供应商同内容 survey（按 SHA-256）拒绝重复上传，返回 409 不落盘。
+ * ⛔ 过程资料分类以 classifyDocKind 规则为准（OCR 漏判或表单错传 cert 也归 survey）。
  * ⛔ cert 的 name 统一走 normalizeCertName 收敛到规范中文名，列表与归档文件名一致。
  * ⛔ 写开关 ALLOW_SUPPLIER_DOC_WRITES 未设置即关，生产开启须用户单独批准。
  */
@@ -99,6 +102,34 @@ async function writeDocExclusive(
   return { rel, abs }
 }
 
+/** 同供应商同内容过程资料查重：先按大小过滤，再比 SHA-256；原件缺失跳过不阻断上传。 */
+async function findDuplicateSurvey(
+  supplierId: number,
+  buf: Buffer
+): Promise<{ id: number; filename: string } | null> {
+  const rows = await prisma.supplierDoc.findMany({
+    where: { supplierId, docKind: "survey" },
+    select: { id: true, filename: true },
+    orderBy: { id: "asc" },
+  })
+  const sha = createHash("sha256").update(buf).digest("hex")
+  for (const row of rows) {
+    if (!row.filename) continue
+    const abs = resolveStoredDoc(row.filename)
+    if (!abs) continue
+    try {
+      if ((await stat(abs)).size !== buf.length) continue
+      const old = await readFile(abs)
+      if (createHash("sha256").update(old).digest("hex") === sha) {
+        return { id: row.id, filename: row.filename }
+      }
+    } catch {
+      /* 原件丢失或不可读，跳过 */
+    }
+  }
+  return null
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -137,7 +168,12 @@ export async function POST(
   const issuedDate = field(form, "issuedDate")
   const expiryDate = field(form, "expiryDate")
   const note = field(form, "note")
-  const docKind = field(form, "docKind") === "survey" ? "survey" : "cert"
+  // 过程资料以规则识别为准（如「供方风险识别、分析及应对措施表」），防表单错传 cert 混入资质统计。
+  const requestedKind = field(form, "docKind") === "survey" ? "survey" : "cert"
+  const docKind =
+    requestedKind === "survey" || classifyDocKind(type, rawName, note) === "survey"
+      ? "survey"
+      : "cert"
   // 标准证件名称收敛到规范叫法（原件标题/OCR 长名不再进入列表与归档文件名）
   const name = docKind === "cert" ? normalizeCertName(type, rawName) : rawName
 
@@ -164,6 +200,12 @@ export async function POST(
     const buf = Buffer.from(await file.arrayBuffer())
     const sig = checkFileSignature(buf, ext)
     if (!sig.ok) return fail(sig.message || "文件内容与扩展名不符")
+
+    // 同供应商同内容 survey 直接拒绝，避免重复上传生成 (2) 副本；cert 仍走同类型替换。
+    const duplicate = docKind === "survey" ? await findDuplicateSurvey(id, buf) : null
+    if (duplicate) {
+      return fail(`该供应商已上传相同文件（资料 #${duplicate.id}），未重复保存`, 409)
+    }
 
     await mkdir(safe.abs, { recursive: true })
     const written = await writeDocExclusive(safe.abs, safe.rel, ext, buf)

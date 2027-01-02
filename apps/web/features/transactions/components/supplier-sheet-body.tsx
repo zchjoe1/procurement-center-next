@@ -440,13 +440,13 @@ export function SupplierSheetBody({
   const materialNote =
     materialList.length === 0
       ? "未登记供货物资"
-      : `${materialFromInvoice ? `${year} 年` : "档案登记"} · ${materialList[0]}${
+      : `${materialFromInvoice ? "近 5 年" : "档案登记"} · ${materialList[0]}${
           materialList.length > 1 ? " 等" : ""
         }`
   const materialTitle =
     materialList.length === 0
       ? undefined
-      : `${materialFromInvoice ? `${year} 年供应材料` : "档案供货物资"}：${materialList.join("、")}`
+      : `${materialFromInvoice ? "近 5 年供应材料" : "档案供货物资"}：${materialList.join("、")}`
   const amount = hasSupply ? amountOf(supplyCents) : null
   const validCertCount = certs.filter((cert) => !cert.expired).length
   const yearTotals = supplier.yearTotals ?? []
@@ -494,7 +494,7 @@ export function SupplierSheetBody({
       <>
         <PopoverHeader>
           <PopoverTitle>
-            {materialFromInvoice ? `${year} 年供应材料` : "档案供货物资"}
+            {materialFromInvoice ? "近 5 年供应材料" : "档案供货物资"}
           </PopoverTitle>
           <PopoverDescription>
             {materialFromInvoice

@@ -21,7 +21,16 @@ export const CERT_PROMPT =
   "证照类：issued/expiry 归一化为 YYYY-MM-DD，type 一律用**简称**（ISO9001/营业执照/安全生产许可证等），完整证书标题写在 name；" +
   "过程资料类：type 用文件真实类别简称（如「供方质保能力调查评价表」「考察报告」「自查报告」），name 填文件标题，issued/expiry/note 一律留空字符串；绝不编造内容。";
 
-const SURVEY_RE = /调查表|调查评价|质保能力|供方评价|供应商评价|评审表|考察报告|现场审核|质量协议|自查报告|防造假|承诺书|质量声明/;
+/**
+ * 过程资料识别规则（OCR 归一与上传写库共用，避免两处口径分叉）。
+ * 供方出具的风险识别/应对、自查、声明/承诺等没有有效期概念，不归为资质证件。
+ */
+const SURVEY_RE =
+  /调查表|调查评价|质保能力|供方评价|供应商评价|评审表|考察报告|现场审核|质量协议|自查|防造假|承诺书|质量声明|风险识别|风险分析|应对措施表|风险应对|供方风险/;
+
+export function classifyDocKind(type: string, name: string, note = ""): "cert" | "survey" {
+  return SURVEY_RE.test(`${type} ${name} ${note}`) ? "survey" : "cert"
+}
 
 export type OcrField = {
   supplier: string
@@ -84,9 +93,7 @@ export function normalizeOcrFields(rows: Record<string, string>[] | null): OcrFi
   const type = asText(r.type)
   const name = asText(r.name)
   const note = asText(r.note)
-  const docKind: OcrField["docKind"] = SURVEY_RE.test(`${type} ${name} ${note}`)
-    ? "survey"
-    : "cert"
+  const docKind: OcrField["docKind"] = classifyDocKind(type, name, note)
   return [
     {
       supplier,

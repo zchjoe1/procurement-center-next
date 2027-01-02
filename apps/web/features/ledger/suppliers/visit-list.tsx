@@ -127,7 +127,8 @@ function createColumns(): ColumnDef<DataGridFeatures, VisitListRow>[] {
           {row.original.supplier}
         </span>
       ),
-      size: 440,
+      // 1133 横屏侧栏展开后内容区右缘差 42px，压 50px 留 8px 余量
+      size: 390,
       enableSorting: false,
     },
     {

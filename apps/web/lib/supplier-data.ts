@@ -71,9 +71,9 @@ export interface SupplierRecord {
   yearSupplyCents?: number
   /** 今年采购发票张数（按 invoice_no 去重） */
   yearInvoiceCount?: number
-  /** 今年供应过的材料名（按金额降序、去重）；无发票时为空数组 */
+  /** 近 5 年（含今年）供应过的材料名（按金额降序、去重）；无发票时为空数组 */
   yearMaterials?: string[]
-  /** 今年各材料采购额（分），与 yearMaterials 同序 */
+  /** 近 5 年各材料采购额（分），与 yearMaterials 同序 */
   yearMaterialAmounts?: { name: string; cents: number }[]
   /** 近 5 年（含今年）逐年供货额（分），年份倒序；无发票年份为 0 */
   yearTotals?: { year: number; cents: number }[]
@@ -281,8 +281,9 @@ const INVOICE_BASE_FILTER =
   "(COALESCE(src,'') != 'nc' OR COALESCE(nc_status,'') IN ('2','3'))"
 
 /**
- * 今年按供应商汇总的采购发票金额（价税合计，分）与发票张数。
- * 口径与采购分析「供应商 TOP」一致：purchase_invoice、BASE_FILTER、ym 前缀。
+ * 按供应商汇总的采购发票：今年金额/张数 + 近 5 年材料与逐年供货额。
+ * 金额/张数口径与采购分析「供应商 TOP」一致：purchase_invoice、BASE_FILTER、ym 前缀；
+ * 材料与逐年供货额统一用近 5 年（year-4..year），与「近 5 年供货额」同口径。
  * 按供应商名精确匹配（与考察记录同规则）；发票表里查不到名称的档案记 0。
  * 生产库若还没同步发票表/列，降级为空（金额显示「—」），不拖垮供应商页。
  */
@@ -316,11 +317,13 @@ async function getYearSupplyBySupplier(year: number) {
         `SELECT supplier AS name, material_name AS material,
                 SUM(total_amount_cents) AS cents
            FROM purchase_invoice
-          WHERE ${INVOICE_BASE_FILTER} AND ym LIKE ? AND supplier <> ''
+          WHERE ${INVOICE_BASE_FILTER} AND supplier <> ''
+            AND substr(ym, 1, 4) BETWEEN ? AND ?
             AND material_name <> ''
           GROUP BY supplier, material_name
           ORDER BY cents DESC`,
-        `${year}-%`
+        String(firstYear),
+        String(year)
       ),
       prisma.$queryRawUnsafe<
         { name: string; year: string; cents: bigint | number }[]
@@ -567,12 +570,14 @@ async function getYearSupplyForSingleSupplier(
         `SELECT material_name AS material,
                 SUM(total_amount_cents) AS cents
            FROM purchase_invoice
-          WHERE ${INVOICE_BASE_FILTER} AND ym LIKE ?
+          WHERE ${INVOICE_BASE_FILTER}
+            AND substr(ym, 1, 4) BETWEEN ? AND ?
             AND supplier IN (${placeholders})
             AND material_name <> ''
           GROUP BY material_name
           ORDER BY cents DESC`,
-        `${year}-%`,
+        String(firstYear),
+        String(year),
         ...names
       ),
       prisma.$queryRawUnsafe<

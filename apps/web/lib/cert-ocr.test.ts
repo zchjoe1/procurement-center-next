@@ -55,6 +55,16 @@ describe("资质 OCR 字段解析（mock 模型返回）", () => {
     }
   })
 
+  it("供方风险识别、分析及应对措施表归为 survey，清空日期与备注", () => {
+    const answer =
+      '[{"supplier":"锦州特冶新材料有限公司","type":"供方风险识别、分析及应对措施表","name":"供方风险识别、分析及应对措施表","issued":"2025-01-01","expiry":"2027-01-01","note":"风险清单"}]'
+    const fields = fieldsFromAnswer(answer)
+    expect(fields[0].docKind).toBe("survey")
+    expect(fields[0].issuedDate).toBe("")
+    expect(fields[0].expiryDate).toBe("")
+    expect(fields[0].note).toBe("")
+  })
+
   it("无有效 JSON 返回空数组", () => {
     expect(fieldsFromAnswer("模型拒绝回答")).toEqual([])
     expect(parseCertJSON("not json")).toBeNull()
