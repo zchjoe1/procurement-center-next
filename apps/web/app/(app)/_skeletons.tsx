@@ -323,27 +323,211 @@ export function SuppliersSkeleton() {
           </Frame>
         ))}
       </div>
+      {/* 档案健康度条带默认收起成一行，展开明细才出两块面板；骨架不预占展开高度。 */}
       <Frame dense className="w-full">
-        <FrameHeader>
-          <div className="flex flex-col gap-1.5">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-3 w-56" />
+        <FramePanel className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+          <Skeleton className="hidden size-10 @2xl:block" />
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-3 w-48" />
+          <Skeleton className="ml-auto h-7 w-20" />
+        </FramePanel>
+      </Frame>
+      {/* 窄屏（<1024px）默认卡片视图，宽屏默认表格；骨架按同一断点切换，避免加载完跳形态。 */}
+      <Frame dense spacing="default" className="w-full">
+        <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3 max-sm:gap-x-1 max-sm:px-3">
+          <Skeleton className="h-5 w-28" />
+          <div className="ms-auto flex items-center gap-2 max-sm:gap-1">
+            <Skeleton className="h-7 w-20" />
+            <Skeleton className="h-7 w-16" />
+            <Skeleton className="size-7" />
+            <Skeleton className="h-7 w-16" />
           </div>
         </FrameHeader>
-        <FramePanel>
-          <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-5">
-            <div className="flex flex-col gap-3 @4xl:col-span-3">
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="h-48 w-full" />
-            </div>
-            <div className="flex flex-col gap-3 @4xl:col-span-2">
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="h-48 w-full" />
-            </div>
+        <FramePanel className="p-0">
+          <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+            <Skeleton className="h-8 w-48 max-sm:w-full" />
+            <Skeleton className="h-8 w-16" />
+          </div>
+          <div className="lg:hidden">
+            <SupplierCardsSkeleton />
+          </div>
+          <div className="hidden border-t lg:block">
+            <RowsSkeleton rows={6} cols={5} />
           </div>
         </FramePanel>
       </Frame>
-      <TableSkeleton rows={6} />
+    </div>
+  )
+}
+
+/** 供应商档案窄屏卡片骨架：与 SupplierCards 同网格/同卡高，避免表格骨架→卡片跳变。 */
+export function SupplierCardsSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div className="grid grid-cols-1 gap-2.5 py-2.5 lg:grid-cols-3 lg:gap-3 lg:p-3">
+      {Array.from({ length: count }, (_, index) => (
+        <div
+          key={index}
+          className="bg-muted/30 flex min-w-0 flex-col gap-2.5 rounded-xl p-3 py-3 text-xs ring-1 ring-foreground/10"
+        >
+          <div className="flex min-w-0 items-start gap-2.5">
+            <Skeleton className="size-7 flex-none rounded-md" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-3.5 w-32" />
+            </div>
+          </div>
+          <div className="grid min-w-0 grid-cols-2 gap-2 rounded-lg bg-muted/40 px-3 py-2.5">
+            <div className="flex flex-col gap-1">
+              <Skeleton className="h-5 w-10" />
+              <Skeleton className="h-3 w-7" />
+            </div>
+            <div className="flex flex-col gap-1 border-l pl-3.5">
+              <Skeleton className="h-5 w-10" />
+              <Skeleton className="h-3 w-7" />
+            </div>
+          </div>
+          <Skeleton className="h-3.5 w-48" />
+          <Skeleton className="h-3.5 w-56" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** 供应商地理分布：左省级分布图 + 右侧「数量前 6 / 省份详情」双卡。 */
+export function SupplierMapSkeleton() {
+  return (
+    <div className="grid w-full grid-cols-1 gap-3 lg:h-[586px] lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_336px] lg:grid-rows-[minmax(0,1fr)]">
+      <Frame dense variant="default" spacing="default" className="flex min-h-0 flex-col">
+        <FrameHeader>
+          <Skeleton className="h-4 w-28" />
+        </FrameHeader>
+        <FramePanel className="flex min-h-0 flex-1 flex-col p-0">
+          <Skeleton className="h-72 w-full lg:h-full" />
+        </FramePanel>
+      </Frame>
+      <div className="flex min-w-0 flex-col gap-3">
+        <Frame dense variant="default" spacing="default" className="flex-none">
+          <FrameHeader>
+            <Skeleton className="h-4 w-20" />
+          </FrameHeader>
+          <FramePanel className="flex flex-col gap-2 p-1">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className="h-9 w-full" />
+            ))}
+          </FramePanel>
+        </Frame>
+        <Frame dense variant="default" spacing="default" className="flex min-h-0 flex-1 flex-col">
+          <FrameHeader>
+            <Skeleton className="h-4 w-24" />
+          </FrameHeader>
+          <FramePanel className="flex flex-col gap-2 p-3">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-4 w-full" />
+            ))}
+          </FramePanel>
+        </Frame>
+      </div>
+    </div>
+  )
+}
+
+/** 供应商资质管理：4 张状态卡（同轮播断点）+ 证件明细表。 */
+export function SupplierCertSkeleton() {
+  return (
+    <div className="@container flex min-w-0 flex-col gap-3">
+      <div className="no-scrollbar flex snap-x snap-mandatory scroll-smooth items-stretch gap-4 overflow-x-auto @2xl:grid @2xl:grid-cols-4 @2xl:snap-none @2xl:overflow-visible">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div
+            key={i}
+            className="bg-muted/30 flex w-64 shrink-0 flex-col gap-2 rounded-xl p-3 @2xl:w-auto"
+          >
+            <div className="flex items-center gap-2">
+              <Skeleton className="size-7" />
+              <Skeleton className="h-3 w-16" />
+            </div>
+            <Skeleton className="h-7 w-20" />
+            <Skeleton className="h-3 w-40" />
+          </div>
+        ))}
+      </div>
+      <Frame dense variant="default" spacing="default" className="w-full">
+        <FrameHeader className="flex-row flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <Skeleton className="size-7" />
+            <div className="flex flex-col gap-1.5">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-3 w-56" />
+            </div>
+          </div>
+          <Skeleton className="h-7 w-20" />
+        </FrameHeader>
+        <FramePanel className="p-0">
+          <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
+            <Skeleton className="h-8 w-56" />
+            <Skeleton className="h-8 w-24" />
+            <Skeleton className="h-8 w-20" />
+          </div>
+          <RowsSkeleton rows={10} cols={6} />
+        </FramePanel>
+      </Frame>
+    </div>
+  )
+}
+
+/** 检测明细整页：四格概览 + 左栏批次信息/检测矩阵 + 右栏超标/近期批次/检测信息。 */
+export function QualityDetailSkeleton() {
+  return (
+    <div className="@container flex w-full flex-col gap-4">
+      <Frame dense spacing="default" className="w-full">
+        <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className="h-5 w-48" />
+            <Skeleton className="h-3 w-64" />
+          </div>
+          <Skeleton className="h-7 w-20" />
+        </FrameHeader>
+        <FramePanel className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex flex-col gap-2">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-6 w-20" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+          ))}
+        </FramePanel>
+      </Frame>
+      <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-4 @4xl:col-span-2">
+          <Frame dense spacing="default" className="w-full">
+            <FrameHeader><Skeleton className="h-4 w-24" /></FrameHeader>
+            <FramePanel className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {Array.from({ length: 8 }, (_, i) => (
+                <div key={i} className="flex flex-col gap-1.5">
+                  <Skeleton className="h-3 w-16" />
+                  <Skeleton className="h-4 w-24" />
+                </div>
+              ))}
+            </FramePanel>
+          </Frame>
+          <Frame dense spacing="default" className="w-full">
+            <FrameHeader><Skeleton className="h-4 w-28" /></FrameHeader>
+            <FramePanel className="p-0"><RowsSkeleton rows={8} cols={5} /></FramePanel>
+          </Frame>
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          {[24, 20, 24].map((_, i) => (
+            <Frame key={i} dense spacing="default" className="w-full">
+              <FrameHeader><Skeleton className="h-4 w-24" /></FrameHeader>
+              <FramePanel className="flex flex-col gap-2">
+                {Array.from({ length: 3 }, (__, j) => (
+                  <Skeleton key={j} className="h-4 w-full" />
+                ))}
+              </FramePanel>
+            </Frame>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
