@@ -298,11 +298,14 @@ describe.skipIf(!schemaReady)("资质写入接口闸门", () => {
     await expect(access(curFile.replace(/\.pdf$/, "(2).pdf"))).rejects.toThrow()
   })
 
-  it("survey 不参与替换，同家可留多份", async () => {
+  it("survey 不参与替换，同家不同内容可留多份", async () => {
     process.env.ALLOW_SUPPLIER_DOC_WRITES = "1"
-    for (const name of ["考察报告一", "考察报告二"]) {
+    for (const [name, content] of [
+      ["考察报告一", "%PDF-1.4 survey-content-1"],
+      ["考察报告二", "%PDF-1.4 survey-content-2"],
+    ]) {
       const res = await post(
-        multipart({ type: "考察报告", name, docKind: "survey" }, true, "survey.pdf"),
+        multipart({ type: "考察报告", name, docKind: "survey" }, true, "survey.pdf", content),
         adminCookie
       )
       expect(res.status).toBe(200)
@@ -314,6 +317,56 @@ describe.skipIf(!schemaReady)("资质写入接口闸门", () => {
       where: { supplierId, docKind: "survey" },
     })
     expect(surveys.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it("同供应商同内容重复上传返回 409，不落盘也不新增记录", async () => {
+    process.env.ALLOW_SUPPLIER_DOC_WRITES = "1"
+    const content = "%PDF-1.4 identical-survey-content"
+    const form = () =>
+      multipart(
+        { type: "自查报告", name: "关于防造假和防错混的自查报告", docKind: "survey" },
+        true,
+        "自查报告.pdf",
+        content
+      )
+    const first = await post(form(), adminCookie)
+    expect(first.status).toBe(200)
+    const firstBody = (await first.json()) as { doc: { id: number; filename: string } }
+    createdDocIds.push(firstBody.doc.id)
+    createdFiles.push(path.join(DOC_ROOT, "..", firstBody.doc.filename))
+
+    const before = await prisma.supplierDoc.count({ where: { supplierId } })
+    const second = await post(form(), adminCookie)
+    expect(second.status).toBe(409)
+    expect((await second.json()).error).toContain(`资料 #${firstBody.doc.id}`)
+    expect(await prisma.supplierDoc.count({ where: { supplierId } })).toBe(before)
+    await expect(
+      access(path.join(DOC_ROOT, "..", firstBody.doc.filename.replace(/\.pdf$/, "(2).pdf")))
+    ).rejects.toThrow()
+  })
+
+  it("过程资料即使表单传 cert 也归 survey（风险识别表）", async () => {
+    process.env.ALLOW_SUPPLIER_DOC_WRITES = "1"
+    const res = await post(
+      multipart(
+        {
+          type: "供方风险识别、分析及应对措施表",
+          name: "供方风险识别、分析及应对措施表",
+          docKind: "cert",
+        },
+        true,
+        "风险表.pdf",
+        "%PDF-1.4 risk-assessment-content"
+      ),
+      adminCookie
+    )
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { doc: { id: number; docKind: string; filename: string } }
+    createdDocIds.push(body.doc.id)
+    createdFiles.push(path.join(DOC_ROOT, "..", body.doc.filename))
+    expect(body.doc.docKind).toBe("survey")
+    const saved = await prisma.supplierDoc.findUnique({ where: { id: body.doc.id } })
+    expect(saved?.docKind).toBe("survey")
   })
 
   it("标准类型原件长标题写库自动收敛为规范名称与归档文件名", async () => {

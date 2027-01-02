@@ -1,4 +1,5 @@
 import { prisma } from "./db"
+import { designatedLabelOf } from "./supplier-designation"
 
 /**
  * 供应商地理分布：地址 → 省级行政区解析 + 按省聚合。
@@ -11,6 +12,8 @@ import { prisma } from "./db"
  *
  * ⛔ 数据诚实：分母用「已定位」家数，不用供应商总数；0 家省份是真实的 0。
  * ⛔ 只读 supplier 表；不按公司名猜地址、不做地理编码、不插值。
+ * ⛔ 定点判定统一用 supplier.status === "已定点"，与档案/考察/API 一致；
+ *   designated 是老系统第二字段，不作为独立口径。
  */
 
 /** 省级关键词（含简称），按长度降序，避免「河北」被「河」之类误中。 */
@@ -158,7 +161,7 @@ export async function getSupplierGeo(): Promise<SupplierGeoData> {
       name: true,
       address: true,
       category: true,
-      designated: true,
+      status: true,
       materials: true,
       contact: true,
       phone: true,
@@ -168,7 +171,19 @@ export async function getSupplierGeo(): Promise<SupplierGeoData> {
   const parsed: SupplierGeoRow[] = rows.map((row) => {
     const address = row.address ?? ""
     const { prov, how } = resolveProvince(address)
-    return { ...row, address, prov, how }
+    return {
+      id: row.id,
+      name: row.name,
+      address,
+      category: row.category,
+      // 定点唯一口径 status === "已定点"；designated 是老系统第二字段，不单独判定。
+      designated: designatedLabelOf(row.status),
+      materials: row.materials,
+      contact: row.contact,
+      phone: row.phone,
+      prov,
+      how,
+    }
   })
 
   const byHow: Record<ResolveHow, number> = { explicit: 0, city: 0, unknown: 0, empty: 0 }

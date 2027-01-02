@@ -153,7 +153,7 @@ export function createSupplierColumns(): ColumnDef<DataGridFeatures, AuditEvent>
       },
     },
     {
-      // 与抽屉「供应材料 N 种」同口径：今年发票材料优先，其次档案登记。
+      // 与抽屉「供应材料 N 种」同口径：近 5 年发票材料优先，其次档案登记。
       id: "materials",
       accessorFn: (event) =>
         supplierMaterialList(

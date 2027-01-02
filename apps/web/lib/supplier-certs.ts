@@ -1,4 +1,5 @@
 import { prisma } from "./db"
+import { designatedLabelOf } from "./supplier-designation"
 
 /**
  * 供应商资质（supplier_doc）取数。
@@ -98,7 +99,7 @@ export async function getSupplierCerts(): Promise<SupplierCertData> {
   const suppliers = supplierIds.length
     ? await prisma.supplier.findMany({
         where: { id: { in: supplierIds } },
-        select: { id: true, name: true, designated: true },
+        select: { id: true, name: true, status: true },
       })
     : []
   const supplierMap = new Map(suppliers.map((supplier) => [supplier.id, supplier]))
@@ -118,7 +119,7 @@ export async function getSupplierCerts(): Promise<SupplierCertData> {
       expiryDate: doc.expiryDate ?? "",
       daysLeft,
       status: statusOf(daysLeft),
-      designated: supplier?.designated ?? "",
+      designated: supplier ? designatedLabelOf(supplier.status) : "",
     }
   })
 

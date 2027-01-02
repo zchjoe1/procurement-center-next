@@ -166,7 +166,7 @@ export type AuditEvent = {
     yearInvoiceCount: number
     /** 今年供应过的材料名（按金额降序、去重）；无发票时为空数组 */
     yearMaterials: string[]
-    /** 今年各材料采购额（分），与 yearMaterials 同序；首屏摘要不传，打开抽屉时按需取 */
+    /** 近 5 年各材料采购额（分），与 yearMaterials 同序；首屏摘要不传，打开抽屉时按需取 */
     yearMaterialAmounts?: { name: string; cents: number }[]
     /** 近 5 年（含今年）逐年供货额（分），年份倒序；无发票年份为 0；首屏摘要不传，按需取 */
     yearTotals?: { year: number; cents: number }[]
