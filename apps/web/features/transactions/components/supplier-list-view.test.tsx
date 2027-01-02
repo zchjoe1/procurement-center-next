@@ -258,7 +258,7 @@ describe("供应商列表：卡片、选中态与空态", () => {
     })
   })
 
-  it("手机宽度默认卡片视图，且不渲染复选框", async () => {
+  it("手机宽度默认卡片视图，不渲染复选框，且列设置齿轮常驻", async () => {
     vi.spyOn(window, "matchMedia").mockImplementation(
       (query: string) =>
         ({
@@ -278,7 +278,7 @@ describe("供应商列表：卡片、选中态与空态", () => {
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0)
     expect(
       screen.queryByRole("button", { name: "显示设置" })
-    ).not.toBeInTheDocument()
+    ).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "列表视图" }))
     expect(
