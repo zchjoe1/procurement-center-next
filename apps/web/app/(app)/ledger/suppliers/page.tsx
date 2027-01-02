@@ -7,6 +7,7 @@ import { SupplierCoveragePanel } from "@/features/suppliers/supplier-coverage"
 import { SupplierHealthStrip } from "@/features/suppliers/supplier-health-strip"
 import { SupplierKpiCards } from "@/features/suppliers/supplier-kpi-cards"
 import { SupplierGapsPanel } from "@/features/suppliers/supplier-gaps"
+import { SupplierGradeImportButton } from "@/features/suppliers/supplier-grade-import"
 import { SupplierAuditLog } from "@/features/transactions/components/supplier-audit-log"
 import { getSupplierCoverage, getSupplierInitial } from "@/lib/supplier-data"
 import { SESSION_COOKIE, getSessionUser } from "@/lib/auth"
@@ -56,6 +57,9 @@ async function SuppliersContent({
         key={typeof q === "string" ? q : ""}
         events={events}
         canEditSupplier={canEditSupplier}
+        headerActions={
+          canEditSupplier ? <SupplierGradeImportButton /> : undefined
+        }
         initialSearch={typeof q === "string" ? q : ""}
         summaryStrip={
           <SupplierHealthStrip data={coverage} stats={initial.stats}>

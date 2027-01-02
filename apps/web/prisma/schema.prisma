@@ -312,6 +312,49 @@ model SupplierAlias {
   @@map("supplier_alias")
 }
 
+/// 年度合格定点供方评审表导入的材料等级：粒度为「供方 × 具体材料」。
+/// 等级按材料评定，不是供应商主体级；同一供方不同材料可有不同等级。
+model SupplierMaterialGrade {
+  id               Int      @id @default(autoincrement())
+  /// 评审年度（取自表头，如 2026）
+  year             Int
+  /// 物资类别（A 列）
+  category         String   @default("")
+  /// 公司物资名称（B 列）
+  companyMaterial  String   @default("")
+  /// 分类别（C 列）
+  subCategory      String   @default("")
+  /// 供方物资名称（D 列）
+  supplierMaterial String   @default("")
+  /// 最细具体材料名（D→C→B 优先级）
+  material         String
+  /// 规范化材料匹配键
+  materialKey      String
+  /// F 列供方名称或产地原文
+  supplierRaw      String   @default("")
+  /// 去括号归一后的供方主体名
+  supplierName     String
+  /// 绑定的档案供应商 id（按发票抬头对齐；未绑定为 null）
+  supplierId       Int?
+  /// 绑定的发票抬头原文
+  invoiceSupplier  String   @default("")
+  /// 原等级（AA 列）
+  originalGrade    String   @default("")
+  /// 评定等级（AB 列，A/B/C）
+  grade            String
+  /// 综合得分（Z 列）
+  totalScore       String   @default("")
+  /// 备注（AC 列）
+  note             String   @default("")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@unique([year, supplierName, materialKey, companyMaterial])
+  @@index([year])
+  @@index([supplierId])
+  @@index([materialKey])
+  @@map("supplier_material_grade")
+}
+
 /// 通用审计日志：写操作留谁、何时、旧值与新值（JSON 原文）。
 /// 供应商编辑试点引入；资质上传、考察编辑等后续写操作直接复用。
 model AuditLog {

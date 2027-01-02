@@ -84,6 +84,8 @@ export interface SupplierDetails {
   /** 过程资料明细；与 certs 分开，保证资质数/到期统计口径不变 */
   surveys?: SupplierSurveyItem[]
   visits: SupplierVisitItem[]
+  /** 年度评审表导入的「材料键 → 评定等级」，按供方 × 材料唯一 */
+  materialGrades?: Record<string, { grade: string; year: number }>
 }
 
 export interface SupplierStats {
@@ -629,7 +631,7 @@ export async function getSupplierDetailById(
   if (!s) return null
 
   const supplyYear = new Date().getFullYear()
-  const [docs, surveyDocs, visits, supply] = await Promise.all([
+  const [docs, surveyDocs, visits, supply, gradeRows] = await Promise.all([
     prisma.supplierDoc.findMany({
       where: { supplierId: id, supersededAt: "", docKind: "cert" },
       orderBy: [{ expiryDate: "asc" }, { id: "asc" }],
@@ -666,6 +668,11 @@ export async function getSupplierDetailById(
       },
     }),
     getYearSupplyForSingleSupplier(id, s.name, supplyYear),
+    prisma.supplierMaterialGrade.findMany({
+      where: { supplierId: id },
+      select: { materialKey: true, grade: true, year: true },
+      orderBy: [{ year: "desc" }, { id: "desc" }],
+    }),
   ])
 
   let expiringSoon = 0
@@ -720,5 +727,12 @@ export async function getSupplierDetailById(
     yearTotals: supply.totals,
   }
 
-  return { row, details: { certs, surveys, visits: visitItems } }
+  const materialGrades: Record<string, { grade: string; year: number }> = {}
+  for (const g of gradeRows) {
+    if (!materialGrades[g.materialKey]) {
+      materialGrades[g.materialKey] = { grade: g.grade, year: g.year }
+    }
+  }
+
+  return { row, details: { certs, surveys, visits: visitItems, materialGrades } }
 }

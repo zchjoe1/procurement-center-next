@@ -17,6 +17,7 @@ export function SupplierAuditLog({
   summaryStrip,
   initialSearch,
   canEditSupplier = false,
+  headerActions,
 }: {
   events: AuditEvent[]
   /** 供应商页用自己的两块业务模块替换审计语义的趋势图与队列。 */
@@ -27,6 +28,8 @@ export function SupplierAuditLog({
   initialSearch?: string
   /** 只有 admin 能看到抽屉里的「编辑」入口（写操作试点）。 */
   canEditSupplier?: boolean
+  /** 列表标题栏右侧的操作入口（如年度评审表导入）。 */
+  headerActions?: ReactNode
 }) {
   const columnFactory = useCallback(() => createSupplierColumns(), [])
   // 首屏事件已瘦身；打开某家抽屉前按其 id 取回明细（年度分材料金额 / 近5年 / 资质 / 考察）。
@@ -59,6 +62,7 @@ export function SupplierAuditLog({
       supplierView
       showNewEntry={false}
       canEditSupplier={canEditSupplier}
+      headerActions={headerActions}
       resolveEventDetail={resolveEventDetail}
       SheetComponent={SupplierEventSheet}
     />

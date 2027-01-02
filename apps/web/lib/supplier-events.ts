@@ -67,6 +67,7 @@ export function supplierToEvent(row: SupplierRecord, details?: SupplierDetails):
       yearMaterials: row.yearMaterials ?? [],
       yearMaterialAmounts: row.yearMaterialAmounts ?? [],
       yearTotals: row.yearTotals ?? [],
+      materialGrades: details?.materialGrades ?? {},
       certs: (details?.certs ?? []).map((cert) => ({
         id: cert.id,
         type: cert.type,

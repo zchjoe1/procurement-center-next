@@ -194,6 +194,8 @@ export type AuditEvent = {
       visitDate: string
       title: string
     }[]
+    /** 年度评审表导入的「材料键 → 评定等级」，按供方 × 材料唯一 */
+    materialGrades?: Record<string, { grade: string; year: number }>
   }
 }
 
