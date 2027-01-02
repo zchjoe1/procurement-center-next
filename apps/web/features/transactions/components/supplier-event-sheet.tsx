@@ -148,12 +148,7 @@ function SupplierEventView({
             <span className="sr-only">关闭供应商详情</span>
           </Button>
         </div>
-        <SheetDescription
-          render={<div />}
-          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs"
-        >
-          <span>已建档</span>
-        </SheetDescription>
+        <SheetDescription className="sr-only">已建档</SheetDescription>
       </div>
 
       <SupplierSheetBody

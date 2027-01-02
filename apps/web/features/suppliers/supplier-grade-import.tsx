@@ -95,7 +95,7 @@ export function SupplierGradeImportButton() {
         onClick={() => setOpen(true)}
       >
         <UploadIcon className="size-3.5" aria-hidden="true" />
-        导入
+        <span className="max-sm:sr-only">导入</span>
       </Button>
       <Dialog
         open={open}
