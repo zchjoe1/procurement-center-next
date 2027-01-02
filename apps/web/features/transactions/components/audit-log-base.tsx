@@ -102,6 +102,8 @@ export type AuditLogProps = {
   showNewEntry?: boolean
   /** 供应商抽屉是否显示「编辑」（写操作试点，仅 admin）。 */
   canEditSupplier?: boolean
+  /** 列表标题栏右侧的额外操作入口（仅供应商页传）。 */
+  headerActions?: ReactNode
   /** 供应商页启用卡片/列表视图切换（台账页保持原表格）。 */
   supplierView?: boolean
   /** 供应商保存成功后回写列表（抽屉与表格立即回显）。 */
@@ -120,6 +122,7 @@ export function AuditLogBase({
   summaryStrip,
   showNewEntry = true,
   canEditSupplier = false,
+  headerActions,
   supplierView = false,
   onSupplierSaved,
   resolveEventDetail,
@@ -771,6 +774,7 @@ export function AuditLogBase({
                   showNewEntry={showNewEntry}
                   supplierView={supplierView}
                   canEditSupplier={canEditSupplier}
+                  headerActions={headerActions}
                   onSupplierSaved={handleSupplierSaved}
                   onSupplierDeleted={handleSupplierDeleted}
                   onSupplierRefresh={handleSupplierRefresh}

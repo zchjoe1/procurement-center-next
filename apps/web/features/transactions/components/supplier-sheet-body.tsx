@@ -36,6 +36,8 @@ import {
   TimelineTitle,
 } from "@/components/reui/timeline"
 import { Button } from "@/components/ui/button"
+import { GradeBadge } from "@/features/suppliers/grade-badge"
+import { candidateMaterialKeys } from "@/lib/supplier-grade-normalize"
 import {
   Popover,
   PopoverContent,
@@ -268,6 +270,7 @@ export function SupplierSheetBody({
   const supplier = event.supplier
   const router = useRouter()
   const [tab, setTab] = useState<string>("profile")
+  const [materialExpanded, setMaterialExpanded] = useState(false)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<{
     id: number
@@ -485,6 +488,40 @@ export function SupplierSheetBody({
     materialAmounts.length > 0
       ? materialAmounts
       : materialList.map((name) => ({ name, cents: 0 }))
+  const materialGradeMap = supplier.materialGrades ?? {}
+  const materialGradeEntries = materialList.map((name) => {
+    let grade: string | null = null
+    for (const key of candidateMaterialKeys(name)) {
+      if (materialGradeMap[key]) {
+        grade = materialGradeMap[key].grade
+        break
+      }
+    }
+    return { name, grade }
+  })
+  const gradedMaterialCount = materialGradeEntries.filter((e) => e.grade).length
+  const gradeCounts: Record<"A" | "B" | "C", number> = { A: 0, B: 0, C: 0 }
+  for (const item of materialGradeEntries) {
+    if (item.grade === "A" || item.grade === "B" || item.grade === "C") {
+      gradeCounts[item.grade] += 1
+    }
+  }
+  const gradeDistribution = (["A", "B", "C"] as const)
+    .filter((g) => gradeCounts[g] > 0)
+    .map((g) => `${g}${gradeCounts[g]}`)
+    .join(" ")
+  /** 卡片底色按短板取色：有材料等级时取最差档，无等级时回退主体等级。 */
+  const qualityToneGrade =
+    gradeCounts.C > 0
+      ? "C级"
+      : gradeCounts.B > 0
+        ? "B级"
+        : gradeCounts.A > 0
+          ? "A级"
+          : supplier.grade
+  const visibleMaterialGrades = materialExpanded
+    ? materialGradeEntries
+    : materialGradeEntries.slice(0, 8)
   const materialDetails =
     materialEntries.length > 0 ? (
       <>
@@ -589,8 +626,8 @@ export function SupplierSheetBody({
             <KpiCard
               label="供应质量"
               icon={<ShieldCheck />}
-              tone={gradeTone(supplier.grade)}
-              value={supplier.grade}
+              tone={gradeTone(qualityToneGrade)}
+              value={gradeDistribution || supplier.grade}
             >
               {supplier.designated} · 有效资质 {validCertCount} 张
             </KpiCard>
@@ -642,16 +679,56 @@ export function SupplierSheetBody({
                       </div>
                     </div>
                   </FrameHeader>
-                  <FramePanel>
+                  <FramePanel className="flex flex-col gap-3">
+                    <section className="border-border min-w-0 rounded-lg border px-3.5 py-3">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-sm font-semibold">供应材料</span>
+                        <span className="text-muted-foreground text-xs">
+                          {materialFromInvoice ? "近 5 年发票" : "档案登记"}
+                          {gradedMaterialCount > 0
+                            ? ` · 已定级 ${gradedMaterialCount} / ${materialGradeEntries.length} 种`
+                            : ""}
+                        </span>
+                      </div>
+                      {materialGradeEntries.length > 0 ? (
+                        <>
+                          <ul className="mt-1.5 flex flex-col">
+                            {visibleMaterialGrades.map((item) => (
+                              <li
+                                key={item.name}
+                                className="border-border flex items-center justify-between gap-3 border-t py-1.5 text-sm first:border-t-0"
+                              >
+                                <span className="min-w-0 truncate" title={item.name}>
+                                  {item.name}
+                                </span>
+                                {item.grade ? (
+                                  <span className="shrink-0">
+                                    <GradeBadge grade={`${item.grade}级`} />
+                                  </span>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                          {materialGradeEntries.length > 8 ? (
+                            <button
+                              type="button"
+                              onClick={() => setMaterialExpanded((v) => !v)}
+                              className="text-muted-foreground hover:text-foreground mt-1.5 text-xs underline"
+                            >
+                              {materialExpanded
+                                ? "收起"
+                                : `展开全部 ${materialGradeEntries.length} 种`}
+                            </button>
+                          ) : null}
+                        </>
+                      ) : (
+                        <p className="text-muted-foreground mt-1.5 text-sm">
+                          未填写
+                        </p>
+                      )}
+                    </section>
                     <dl className={FACT_GRID}>
                       {[
-                        {
-                          label: "供应材料",
-                          value:
-                            materialList.length > 0
-                              ? materialList.join("、")
-                              : "未填写",
-                        },
                         { label: "联系人", value: orEmpty(supplier.contact) },
                         { label: "电话", value: orEmpty(supplier.phone) },
                         { label: "地址", value: orEmpty(supplier.address) },
@@ -1023,10 +1100,6 @@ export function SupplierSheetBody({
                         >
                           <span className="col-start-1 row-start-1 min-w-0 text-sm break-words sm:flex-1">
                             {doc.name}
-                          </span>
-                          <span className="text-muted-foreground col-start-1 row-start-2 text-xs">
-                            {doc.type ? `${doc.type} · ` : ""}
-                            {doc.filename ? "原件已归档" : "仅登记"}
                           </span>
                           <div className="col-start-2 row-start-1 justify-self-end sm:contents">
                             <Badge variant="secondary">过程资料</Badge>

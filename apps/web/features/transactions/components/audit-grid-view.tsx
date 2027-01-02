@@ -10,6 +10,7 @@ import {
   useState,
   type ComponentType,
   type Dispatch,
+  type ReactNode,
   type SetStateAction,
 } from "react"
 import { Badge } from "@/components/reui/badge"
@@ -225,6 +226,8 @@ type AuditGridViewProps = {
   showNewEntry?: boolean
   /** 供应商抽屉是否显示「编辑」（写操作试点，仅 admin）。 */
   canEditSupplier?: boolean
+  /** 列表标题栏右侧的额外操作入口（仅供应商页传）。 */
+  headerActions?: ReactNode
   /** 供应商保存成功后回写列表（抽屉与表格立即回显）。 */
   onSupplierSaved?: (updated: SupplierSaved) => void
   /** 供应商删除成功后从本地列表移除该行。 */
@@ -294,6 +297,7 @@ export function AuditGridView({
   supplierView = false,
   showNewEntry = true,
   canEditSupplier = false,
+  headerActions,
   onSupplierSaved,
   onSupplierDeleted,
   onSupplierRefresh,
@@ -642,6 +646,7 @@ export function AuditGridView({
                   </ToggleGroupItem>
                 </ToggleGroup>
               ) : null}
+              {headerActions}
               {TOOLS_END}
             </div>
           </FrameHeader>

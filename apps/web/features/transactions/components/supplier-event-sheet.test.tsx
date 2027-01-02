@@ -161,7 +161,7 @@ describe("SupplierSheetBody 资质页签", () => {
     expect(screen.queryByRole("button", { name: "上传证件" })).toBeNull()
     expect(screen.getByText("资质证件")).toBeTruthy()
     expect(screen.getAllByText("过程资料").length).toBeGreaterThan(0)
-    expect(screen.getByText("供方质保能力调查评价表 · 原件已归档")).toBeTruthy()
+    expect(screen.queryByText(/原件已归档/)).toBeNull()
     expect(screen.getByText("供方质保能力调查表（生产企业）.pdf")).toBeTruthy()
     expect(
       screen.getByRole("link", { name: "查看 供方质保能力调查表（生产企业）.pdf 原件" })
@@ -283,5 +283,40 @@ describe("SupplierSheetBody 开票抬头 Autocomplete", () => {
       await screen.findByText("无匹配抬头，可直接点「关联」新增")
     ).toBeInTheDocument()
     expect(screen.queryAllByRole("option")).toHaveLength(0)
+  })
+
+  it("供应质量卡显示材料等级分布（A2 C1），无等级时回退主体等级", () => {
+    const withGrades = {
+      ...event,
+      supplier: {
+        ...event.supplier,
+        yearMaterials: ["钼铁", "金属铬", "金属铬(药)", "钒铁"],
+        yearMaterialAmounts: [],
+        materialGrades: {
+          "钼铁": { grade: "A", year: 2026 },
+          "金属铬": { grade: "A", year: 2026 },
+          "金属铬(药)": { grade: "C", year: 2026 },
+        },
+      },
+    } as unknown as AuditEvent
+    render(<SupplierEventSheet {...makeProps({ event: withGrades })} />)
+    fireEvent.click(screen.getByRole("tab", { name: /资质/ }))
+    expect(screen.getByText("A2 C1")).toBeTruthy()
+    expect(screen.getByText(/已定级 3 \/ 4 种/)).toBeTruthy()
+    expect(screen.getAllByText("A级")).toHaveLength(2)
+    expect(screen.getByText("C级")).toBeTruthy()
+    // 主体等级是 A级，但分布含 C：卡片底色按短板取 destructive
+    expect(
+      screen.getByText("供应质量").closest("[class*='border-destructive/30']")
+    ).not.toBeNull()
+  })
+
+  it("供应质量卡无材料等级时回退主体等级与主体色调", () => {
+    render(<SupplierEventSheet {...makeProps({ event })} />)
+    fireEvent.click(screen.getByRole("tab", { name: /资质/ }))
+    expect(screen.getByText("A级")).toBeTruthy()
+    expect(
+      screen.getByText("供应质量").closest("[class*='border-success/30']")
+    ).not.toBeNull()
   })
 })
