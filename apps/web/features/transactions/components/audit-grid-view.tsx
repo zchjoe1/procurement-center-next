@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentType,
   type Dispatch,
   type ReactNode,
@@ -260,6 +261,9 @@ const TOOLS_AWAIT_WHOLE = "[&:not(:has(>[data-tools-end]))]:invisible"
 /** The marker TOOLS_AWAIT_WHOLE waits for. Not rendered, so it takes no gap. */
 const TOOLS_END = <span data-tools-end hidden />
 
+/** No store to subscribe to; only distinguishes SSR from the mounted client. */
+const NOOP_SUBSCRIBE = () => () => {}
+
 export function AuditGridView({
   columnsOverride,
   gridEvents,
@@ -318,14 +322,18 @@ export function AuditGridView({
   // 供应商页视图切换：默认按宽度（≥1024 列表/表格，<1024 卡片）；
   // 用户手动切过后以手动为准，resize 不再改回。
   const isMobile = useIsMobile(1024)
+  // View mode depends on matchMedia, so SSR always renders "list". Hold the
+  // view area until mount to avoid a list -> cards flash on phone/iPad.
+  const viewReady = useSyncExternalStore(
+    NOOP_SUBSCRIBE,
+    () => true,
+    () => false
+  )
   const [manualView, setManualView] = useState<"list" | "cards" | null>(null)
   const viewMode = manualView ?? (isMobile ? "cards" : "list")
   const showCards = supplierView && viewMode === "cards"
   const showCompactList = supplierView && viewMode === "list" && isMobile
   const showTable = !showCards && !showCompactList
-  // 列设置只在桌面列表显示：卡片视图和手机端（含手机紧凑列表）都隐藏。
-  const hideColumnSettings =
-    supplierView && (viewMode === "cards" || isMobile)
   const searchRef = useRef<HTMLInputElement>(null)
   const bulkCopy = useCopyFeedback(
     supplierView
@@ -516,7 +524,6 @@ export function AuditGridView({
               />
 
               {/* Display settings */}
-              {!hideColumnSettings ? (
               <Popover>
                 <PopoverTrigger
                   render={
@@ -602,7 +609,6 @@ export function AuditGridView({
                   </FieldSet>
                 </PopoverContent>
               </Popover>
-              ) : null}
 
               {/* Add: the page's one primary button, as New Invoice and New
                   Line are on the pages that hold records. Its glyph alone
@@ -634,7 +640,7 @@ export function AuditGridView({
                     title="列表视图"
                   >
                     <List aria-hidden="true" />
-                    <span className="whitespace-nowrap">列表</span>
+                    <span className="whitespace-nowrap max-sm:sr-only">列表</span>
                   </ToggleGroupItem>
                   <ToggleGroupItem
                     value="cards"
@@ -642,7 +648,7 @@ export function AuditGridView({
                     title="卡片视图"
                   >
                     <LayoutGrid aria-hidden="true" />
-                    <span className="whitespace-nowrap">卡片</span>
+                    <span className="whitespace-nowrap max-sm:sr-only">卡片</span>
                   </ToggleGroupItem>
                 </ToggleGroup>
               ) : null}
@@ -789,7 +795,9 @@ export function AuditGridView({
 
             <Separator />
 
-            {showTable ? (
+            {supplierView && !viewReady ? (
+              <div className="min-h-64" aria-hidden="true" />
+            ) : showTable ? (
               <DataGridScrollArea>
                 <DataGridTable />
               </DataGridScrollArea>

@@ -85,6 +85,10 @@ const AWAIT_WHOLE = "[&:not(:has(>[data-toolbar-end]))]:invisible"
 /** The marker AWAIT_WHOLE waits for. Not rendered, so it takes no gap. */
 const TOOLBAR_END = <span data-toolbar-end hidden />
 
+/** Shared with SelectTrigger so all three toolbar triggers render identically. */
+const TRIGGER_CLASS =
+  "flex w-fit items-center justify-between gap-1.5 rounded-md border border-input bg-input/20 px-2 py-1.5 text-xs/relaxed whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5"
+
 export function ChartToolbar({
   view,
   onViewChange,
@@ -191,6 +195,7 @@ function RangeMenu({
     >
       <SelectTrigger
         size="sm"
+        className="shrink-0 [&_[data-slot=select-value]]:flex-none [&_[data-slot=select-value]]:shrink-0 [&_[data-slot=select-value]]:overflow-visible"
         aria-label={`${zh ? "月份范围" : "Month range"}: ${current.label}, ${spanOf(current.months, source)}`}
       >
         <SelectValue>
@@ -230,11 +235,9 @@ function DisplayMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="sm"
-            className="font-normal"
+            className={`${TRIGGER_CLASS} h-6 shrink-0`}
           />
         }
       >
@@ -311,6 +314,7 @@ function PlanMenu({
     >
       <SelectTrigger
         size="sm"
+        className="shrink-0 [&_[data-slot=select-value]]:flex-none [&_[data-slot=select-value]]:shrink-0 [&_[data-slot=select-value]]:overflow-visible"
         aria-label={`${zh ? "品类" : "Plan shown"}: ${plan?.name ?? (zh ? "全部品类" : "All plans")}`}
       >
         <SelectValue>
