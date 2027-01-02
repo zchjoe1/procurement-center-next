@@ -76,4 +76,30 @@ describe("supplier-grade-match", () => {
     expect(gradeForSupplierMaterial(62, "75硅铁（药）", entries)?.grade).toBe("B")
     expect(gradeForSupplierMaterial(62, "天然金红石(95%)", entries)).toBeNull()
   })
+
+  it("发票盘条前缀命中评审表裸牌号，且按供方限定等级", () => {
+    expect(candidateMaterialKeys("盘条H08GX")).toEqual([
+      "盘条h08gx",
+      "h08gx",
+    ])
+    const entries = [
+      {
+        supplierId: 12,
+        materialKey: "h08gx",
+        grade: "A",
+        companyMaterial: "H08GX",
+        year: 2026,
+      },
+      {
+        supplierId: 99,
+        materialKey: "h08gx",
+        grade: "C",
+        companyMaterial: "H08GX",
+        year: 2026,
+      },
+    ]
+    expect(gradeForSupplierMaterial(12, "盘条H08GX", entries)?.grade).toBe("A")
+    expect(gradeForSupplierMaterial(99, "盘条H08GX", entries)?.grade).toBe("C")
+    expect(gradeForSupplierMaterial(12, "盘条H04GX", entries)).toBeNull()
+  })
 })
